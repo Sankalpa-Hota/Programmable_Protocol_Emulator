@@ -16,3 +16,6 @@ __pycache__/
 tb/*/sim_build
 tb/*/results*.xml
 pdk/
+reports/synth/ablation/engine_*.v
+reports/synth/ablation/s_*.ys
+reports/synth/ablation/log_*.txt

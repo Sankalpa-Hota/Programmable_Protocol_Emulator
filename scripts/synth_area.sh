@@ -15,7 +15,7 @@ cd "$ROOT/src"
 SRCS="project.v pemu_slice.v pemu_engine.v pemu_fifo.v pemu_sync.v pemu_host_spi.v pemu_imem.v"
 DEFS="${DEFS:-}"
 cat > "$OUT/synth_$TAG.ys" <<YS
-read_verilog -lib $ROOT/scripts/sram_blackbox.v
+read_verilog -lib $ROOT/src/sram_bb.v
 read_verilog -DSYNTHESIS $DEFS $SRCS
 synth -flatten -top tt_um_pemu_protocol_emulator
 dfflibmap -liberty $LIB

@@ -38,12 +38,12 @@ The instance names `imem0.u_sram` to `imem3.u_sram` are the names the physical d
 
 ## The block diagram
 
-The first row is the control path from the host. The second row is the pin path. The third row shows the program memories, which have two users.
+The first row is the control path from the host (register read data and MISO flow back along the same path). The second row is the pin path. The third row shows the program memories, which have two users.
 
 ```hflow
-Host | SPI controller outside the chip | you -SCK, CS_N, MOSI-> u_sync | pemu_sync, 2 flops x 16 pins -pins[8..10]-> u_host | pemu_host_spi -reg bus, tx_push, rx_pop-> Top registers + 4 slices | CTRL, CMD, IRQ; 4 x pemu_slice -reg_rdata, MISO-> u_host | read data back to the host
-Pins ui_in, uio_in | 16 engine input pins | you -2-3 clocks-> u_sync | pins[15:0] -same 16 bits to all-> 4 x pemu_slice | each engine runs its program -pins_out, pins_dir, own-> Pin crossbar | highest-numbered owner wins -pin values, oe-> Pins uo_out, uio_out, uio_oe | to the outside world | you
-u_host | program load and read-back | comp -imem_addr, imem_wdata-> imem0 .. imem3 | one SRAM per engine | hw -instr (16 bits)-> pemu_slice e | engine e fetches every clock -fetch_pc-> imem0 .. imem3 | address mux: host only while engine stopped | hw
+Host | SPI controller | you -SPI-> u_sync | 2 flops per pin -pins 8-10-> u_host | pemu_host_spi -reg bus, FIFOs-> Top + 4 slices | CTRL, CMD, IRQ, 4 x pemu_slice
+Pins ui_in, uio_in | 16 inputs | you -sync-> u_sync | pins[15:0] -to all-> 4 x pemu_slice | run programs -out, dir, own-> Pin crossbar | top owner wins -drive-> uo_out, uio_out, uio_oe | outputs | you
+u_host | program load | comp -write, read-> imem0 .. imem3 | one SRAM per engine | hw -instr-> pemu_slice e | fetches every clock -fetch_pc-> imem0 .. imem3 | host only while stopped | hw
 ```
 
 ### The connections, wire by wire

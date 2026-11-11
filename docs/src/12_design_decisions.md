@@ -45,7 +45,7 @@ Four engines give: a protocol in both directions at once (UART TX + RX), a contr
 tt_um_pemu_protocol_emulator | top: registers, pin crossbar, glue (56,823 um^2) | root
   pemu_sync | 16-pin input synchroniser (1,858 um^2) | comp
   pemu_host_spi | SPI host interface (5,949 um^2) | comp
-  pemu_engine x 4 | 55,602 um^2 each | comp
+  pemu_engine x 4 | 55,602 um^2 each, without its FIFOs | comp
     pemu_fifo x 2 | TX and RX FIFO (6,040 um^2 each) | obj
   pemu_imem x 4 | one 64 x 16 SRAM macro each (15,240 um^2 each) | hw
 ```
