@@ -1,0 +1,158 @@
+run 43098956685  commit 341646f4f63f592987aa58f199d76b39766f7854  Wed Nov 11 21:14:22 UTC 2026
+== flow steps present
+01-verilator-lint
+02-checker-linttimingconstructs
+03-checker-linterrors
+04-checker-lintwarnings
+05-yosys-jsonheader
+06-yosys-synthesis
+07-checker-yosysunmappedcells
+08-checker-yosyssynthchecks
+09-checker-netlistassignstatements
+10-openroad-checksdcfiles
+11-openroad-checkmacroinstances
+12-openroad-staprepnr
+13-openroad-floorplan
+14-openroad-dumprcvalues
+15-odb-checkmacroantennaproperties
+16-odb-setpowerconnections
+17-odb-manualmacroplacement
+18-openroad-cutrows
+19-openroad-tapendcapinsertion
+20-odb-addpdnobstructions
+21-openroad-generatepdn
+22-project-extendpowerstripes
+23-odb-removepdnobstructions
+24-odb-addroutingobstructions
+25-openroad-globalplacementskipio
+26-openroad-ioplacement
+27-odb-customioplacement
+28-odb-applydeftemplate
+29-openroad-globalplacement
+30-odb-writeverilogheader
+31-checker-powergridviolations
+32-openroad-stamidpnr
+33-openroad-repairdesignpostgpl
+34-odb-manualglobalplacement
+35-openroad-detailedplacement
+36-openroad-cts
+37-openroad-stamidpnr-1
+38-openroad-resizertimingpostcts
+39-openroad-stamidpnr-2
+40-openroad-globalrouting
+41-openroad-checkantennas
+42-odb-diodesonports
+43-openroad-repairantennas
+44-openroad-stamidpnr-3
+45-openroad-detailedrouting
+== error.log
+[PSM-0069] Check connectivity failed on VPWR.
+[PSM-0069] Check connectivity failed on VGND.
+== flow.log tail
+[DRT-0418] Term imem0.u_sram/A_DIN[8] has no pins on routing grid
+[DRT-0418] Term imem0.u_sram/A_DOUT[7] has no pins on routing grid
+[DRT-0418] Term imem0.u_sram/A_DIN[9] has no pins on routing grid
+[DRT-0418] Term imem0.u_sram/A_DIN[6] has no pins on routing grid
+[DRT-0418] Term imem0.u_sram/A_DOUT[9] has no pins on routing grid
+[DRT-0418] Term imem0.u_sram/A_DOUT[5] has no pins on routing grid
+[DRT-0418] Term imem0.u_sram/A_DIN[11] has no pins on routing grid
+[DRT-0418] Term imem0.u_sram/A_DIN[3] has no pins on routing grid
+[DRT-0418] Term imem0.u_sram/A_DOUT[12] has no pins on routing grid
+[DRT-0418] Term imem0.u_sram/A_DOUT[3] has no pins on routing grid
+[DRT-0418] Term imem0.u_sram/A_DIN[13] has no pins on routing grid
+[DRT-0418] Term imem0.u_sram/A_DIN[1] has no pins on routing grid
+[DRT-0418] Term imem0.u_sram/A_DOUT[14] has no pins on routing grid
+[DRT-0418] Term imem0.u_sram/A_DOUT[0] has no pins on routing grid
+[DRT-0418] Term imem0.u_sram/A_DLY has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DIN[8] has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DOUT[7] has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DIN[9] has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DIN[6] has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DOUT[9] has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DOUT[5] has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DIN[11] has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DIN[3] has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DOUT[12] has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DOUT[3] has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DIN[13] has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DIN[1] has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DOUT[14] has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DOUT[0] has no pins on routing grid
+[DRT-0418] Term imem1.u_sram/A_DLY has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DIN[8] has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DOUT[7] has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DIN[9] has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DIN[6] has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DOUT[9] has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DOUT[5] has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DIN[11] has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DIN[3] has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DOUT[12] has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DOUT[3] has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DIN[13] has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DIN[1] has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DOUT[14] has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DOUT[0] has no pins on routing grid
+[DRT-0418] Term imem2.u_sram/A_DLY has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DIN[8] has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DOUT[7] has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DIN[9] has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DIN[6] has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DOUT[9] has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DOUT[5] has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DIN[11] has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DIN[3] has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DOUT[12] has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DOUT[3] has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DIN[13] has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DIN[1] has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DOUT[14] has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DOUT[0] has no pins on routing grid
+[DRT-0418] Term imem3.u_sram/A_DLY has no pins on routing grid
+== synthesis
+   Chip area for module '\tt_um_pemu_protocol_emulator': 343560.911400
+== floorplan utilisation
+[INFO IFP-0102] Core area:                      1208172.672 um^2
+[INFO IFP-0104] Effective utilization:                0.335
+== global placement overflow
+[INFO GPL-0041] Total routing overflow: 25.8017
+[INFO GPL-0042] Number of overflowed tiles: 1360 (5.81%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.0957
+[INFO GPL-0041] Total routing overflow: 25.6724
+[INFO GPL-0042] Number of overflowed tiles: 1356 (5.79%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.0947
+[INFO GPL-0041] Total routing overflow: 29.2509
+[INFO GPL-0042] Number of overflowed tiles: 1386 (5.92%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.1017
+[INFO GPL-0041] Total routing overflow: 28.4502
+[INFO GPL-0042] Number of overflowed tiles: 1373 (5.86%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.1029
+== global routing congestion
+[INFO GRT-0096] Final congestion report:
+Layer         Resource        Demand        Usage (%)    Max H / Max V / Total Overflow
+---------------------------------------------------------------------------------------
+Metal1               0             0            0.00%             0 /  0 /  0
+Metal2          187698         96719           51.53%             0 /  0 /  0
+Metal3          245139        152396           62.17%             0 /  0 /  0
+Metal4          174611         24633           14.11%             0 /  0 /  0
+---------------------------------------------------------------------------------------
+Total           607448        273748           45.07%             0 /  0 /  0
+
+[INFO GRT-0018] Total wirelength: 2586420 um
+[INFO GRT-0014] Routed nets: 31947
+[INFO GRT-0303] Global routing runtime = 00:00:14
+[INFO GRT-0018] Total wirelength: 2586420 um
+== detailed routing violations per iteration
+== timing summaries
+-- runs/wokwi/12-openroad-staprepnr/summary.rpt
+┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┓
+┃                      ┃ Hold     ┃ Reg to   ┃          ┃          ┃ of which  ┃ Setup    ┃           ┃          ┃           ┃ of which ┃           ┃          ┃
+┃                      ┃ Worst    ┃ Reg      ┃          ┃ Hold Vio ┃ reg to    ┃ Worst    ┃ Reg to    ┃ Setup    ┃ Setup Vio ┃ reg to   ┃ Max Cap   ┃ Max Slew ┃
+┃ Corner/Group         ┃ Slack    ┃ Paths    ┃ Hold TNS ┃ Count    ┃ reg       ┃ Slack    ┃ Reg Paths ┃ TNS      ┃ Count     ┃ reg      ┃ Violatio… ┃ Violati… ┃
+┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━┩
+│ Overall              │ -0.5591  │ -0.5591  │ -82.0531 │ 1992     │ 1992      │ -2.1516  │ 4.9267    │ -224.93… │ 288       │ 0        │ 23        │ 2197     │
+│ nom_fast_1p32V_m40C  │ -0.4160  │ -0.4160  │ -82.0531 │ 1936     │ 1936      │ 7.9860   │ 13.6706   │ 0.0000   │ 0         │ 0        │ 23        │ 64       │
+│ nom_slow_1p08V_125C  │ -0.5591  │ -0.5591  │ -13.2799 │ 28       │ 28        │ -2.1516  │ 4.9267    │ -224.93… │ 288       │ 0        │ 18        │ 2197     │
+│ nom_typ_1p20V_25C    │ -0.4599  │ -0.4599  │ -11.4789 │ 28       │ 28        │ 4.1141   │ 10.3899   │ 0.0000   │ 0         │ 0        │ 22        │ 1443     │
+└──────────────────────┴──────────┴──────────┴──────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┘
+== final metrics
