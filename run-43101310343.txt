@@ -1,0 +1,159 @@
+run 43101310343  commit f8a87b3e510518ba3282c67b87d1bf130e4cf7f0  Wed Nov 11 21:29:28 UTC 2026
+== flow steps present
+01-verilator-lint
+02-checker-linttimingconstructs
+03-checker-linterrors
+04-checker-lintwarnings
+05-yosys-jsonheader
+06-yosys-synthesis
+07-checker-yosysunmappedcells
+08-checker-yosyssynthchecks
+09-checker-netlistassignstatements
+10-openroad-checksdcfiles
+11-openroad-checkmacroinstances
+12-openroad-staprepnr
+13-openroad-floorplan
+14-openroad-dumprcvalues
+15-odb-checkmacroantennaproperties
+16-odb-setpowerconnections
+17-odb-manualmacroplacement
+18-openroad-cutrows
+19-openroad-tapendcapinsertion
+20-odb-addpdnobstructions
+21-openroad-generatepdn
+22-project-extendpowerstripes
+23-odb-removepdnobstructions
+24-odb-addroutingobstructions
+25-openroad-globalplacementskipio
+26-openroad-ioplacement
+27-odb-customioplacement
+28-odb-applydeftemplate
+29-openroad-globalplacement
+30-odb-writeverilogheader
+31-checker-powergridviolations
+32-openroad-stamidpnr
+33-openroad-repairdesignpostgpl
+34-odb-manualglobalplacement
+35-openroad-detailedplacement
+36-openroad-cts
+37-openroad-stamidpnr-1
+38-openroad-resizertimingpostcts
+39-openroad-stamidpnr-2
+40-openroad-globalrouting
+41-openroad-checkantennas
+42-openroad-repairdesignpostgrt
+43-odb-diodesonports
+44-openroad-repairantennas
+45-openroad-resizertimingpostgrt
+== error.log
+[PSM-0069] Check connectivity failed on VPWR.
+[PSM-0069] Check connectivity failed on VGND.
+[GRT-0116] Global routing finished with congestion. Check the congestion regions in the DRC Viewer.
+== flow.log tail
+[EST-0026] Missing route to pin _30294_/Y in net _00229_.
+[EST-0026] Missing route to pin _45507_/D in net _00229_.
+[EST-0026] Missing route to pin _30294_/Y in net _00229_.
+[EST-0026] Missing route to pin _45508_/D in net _00230_.
+[EST-0026] Missing route to pin _30298_/X in net _00230_.
+[EST-0026] Missing route to pin _45508_/D in net _00230_.
+[EST-0026] Missing route to pin _30298_/X in net _00230_.
+[EST-0026] Missing route to pin _45508_/D in net _00230_.
+[EST-0026] Missing route to pin _30298_/X in net _00230_.
+[EST-0026] Missing route to pin _45509_/D in net _00231_.
+[EST-0026] Missing route to pin _30305_/Y in net _00231_.
+[EST-0026] Missing route to pin _45509_/D in net _00231_.
+[EST-0026] Missing route to pin _30305_/Y in net _00231_.
+[EST-0026] Missing route to pin _45509_/D in net _00231_.
+[EST-0026] Missing route to pin _30305_/Y in net _00231_.
+[EST-0026] Missing route to pin hold6677/A in net _00232_.
+[EST-0026] Missing route to pin _30310_/Y in net _00232_.
+[EST-0026] Missing route to pin hold6677/A in net _00232_.
+[EST-0026] Missing route to pin _30310_/Y in net _00232_.
+[EST-0026] Missing route to pin hold6677/A in net _00232_.
+[EST-0026] Missing route to pin _30310_/Y in net _00232_.
+[EST-0026] Missing route to pin _45511_/D in net _00233_.
+[EST-0026] Missing route to pin _30313_/Y in net _00233_.
+[EST-0026] Missing route to pin _45511_/D in net _00233_.
+[EST-0026] Missing route to pin _30313_/Y in net _00233_.
+[EST-0026] Missing route to pin _45511_/D in net _00233_.
+[EST-0026] Missing route to pin _30313_/Y in net _00233_.
+[EST-0026] Missing route to pin hold5981/A in net _00234_.
+[EST-0026] Missing route to pin _30318_/Y in net _00234_.
+[EST-0026] Missing route to pin hold5981/A in net _00234_.
+[EST-0026] Missing route to pin _30318_/Y in net _00234_.
+[EST-0026] Missing route to pin hold5981/A in net _00234_.
+[EST-0026] Missing route to pin _30318_/Y in net _00234_.
+[EST-0026] Missing route to pin _45516_/D in net _00238_.
+[EST-0026] Missing route to pin _30348_/Y in net _00238_.
+[EST-0026] Missing route to pin _45516_/D in net _00238_.
+[EST-0026] Missing route to pin _30348_/Y in net _00238_.
+[EST-0026] Missing route to pin _45516_/D in net _00238_.
+[EST-0026] Missing route to pin _30348_/Y in net _00238_.
+[EST-0026] Missing route to pin _45517_/D in net _00239_.
+[EST-0026] Missing route to pin _30355_/Y in net _00239_.
+[EST-0026] Missing route to pin _45517_/D in net _00239_.
+[EST-0026] Missing route to pin _30355_/Y in net _00239_.
+[EST-0026] message limit (1000) reached. This message will no longer print.
+Running 'Odb.DiodesOnPorts' at 'runs/wokwi/43-odb-diodesonports'…
+'DIODE_ON_PORTS' is set to 'none': skipping 'Odb.DiodesOnPorts'…
+Gating variable for step 'Odb.HeuristicDiodeInsertion' set to 'False'- the step will be skipped.
+Skipping step 'Heuristic Diode Insertion'…
+Running 'OpenROAD.RepairAntennas' at 'runs/wokwi/44-openroad-repairantennas'…
+Running 'OpenROAD.DiodeInsertion' at 'runs/wokwi/44-openroad-repairantennas/1-openroad-diodeinsertion'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/44-openroad-repairantennas/1-openroad-diodeinsertion/openroad-diodeinsertion.log'[/repr.filename]…
+Running 'OpenROAD.CheckAntennas' at 'runs/wokwi/44-openroad-repairantennas/2-openroad-checkantennas'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/44-openroad-repairantennas/2-openroad-checkantennas/openroad-checkantennas.log'[/repr.filename]…
+Running 'OpenROAD.ResizerTimingPostGRT' at 'runs/wokwi/45-openroad-resizertimingpostgrt'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/45-openroad-resizertimingpostgrt/openroad-resizertimingpostgrt.log'[/repr.filename]…
+[GRT-0704] Try reduce the layer adjustment from 30.000002% to 26%
+[GRT-0116] Global routing finished with congestion. Check the congestion regions in the DRC Viewer.
+== synthesis
+   Chip area for module '\tt_um_pemu_protocol_emulator': 342748.022400
+== floorplan utilisation
+[INFO IFP-0102] Core area:                      1208172.672 um^2
+[INFO IFP-0104] Effective utilization:                0.334
+== global placement overflow
+[INFO GPL-0041] Total routing overflow: 30.9655
+[INFO GPL-0042] Number of overflowed tiles: 1456 (6.22%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.1051
+[INFO GPL-0041] Total routing overflow: 33.6255
+[INFO GPL-0042] Number of overflowed tiles: 1503 (6.42%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.1112
+[INFO GPL-0041] Total routing overflow: 32.1097
+[INFO GPL-0042] Number of overflowed tiles: 1464 (6.25%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.1098
+[INFO GPL-0041] Total routing overflow: 29.9654
+[INFO GPL-0042] Number of overflowed tiles: 1427 (6.09%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.1050
+== global routing congestion
+[INFO GRT-0096] Final congestion report:
+Layer         Resource        Demand        Usage (%)    Max H / Max V / Total Overflow
+---------------------------------------------------------------------------------------
+Metal1               0             0            0.00%             0 /  0 /  0
+Metal2          187698         97120           51.74%             0 /  0 /  0
+Metal3          245139        156223           63.73%             0 /  0 /  0
+Metal4          174611         27564           15.79%             0 /  0 /  0
+---------------------------------------------------------------------------------------
+Total           607448        280907           46.24%             0 /  0 /  0
+
+[INFO GRT-0018] Total wirelength: 2650557 um
+[INFO GRT-0014] Routed nets: 31858
+[INFO GRT-0303] Global routing runtime = 00:00:28
+[INFO GRT-0018] Total wirelength: 2650557 um
+== detailed routing violations per iteration
+== timing summaries
+-- runs/wokwi/12-openroad-staprepnr/summary.rpt
+┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┓
+┃                      ┃ Hold     ┃ Reg to   ┃          ┃          ┃ of which  ┃ Setup    ┃           ┃          ┃           ┃ of which ┃           ┃          ┃
+┃                      ┃ Worst    ┃ Reg      ┃          ┃ Hold Vio ┃ reg to    ┃ Worst    ┃ Reg to    ┃ Setup    ┃ Setup Vio ┃ reg to   ┃ Max Cap   ┃ Max Slew ┃
+┃ Corner/Group         ┃ Slack    ┃ Paths    ┃ Hold TNS ┃ Count    ┃ reg       ┃ Slack    ┃ Reg Paths ┃ TNS      ┃ Count     ┃ reg      ┃ Violatio… ┃ Violati… ┃
+┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━┩
+│ Overall              │ -0.5912  │ -0.5912  │ -81.3269 │ 2092     │ 2092      │ 2.1977   │ 10.4215   │ 0.0000   │ 0         │ 0        │ 21        │ 1953     │
+│ nom_fast_1p32V_m40C  │ -0.4284  │ -0.4284  │ -81.3269 │ 1976     │ 1976      │ 12.0561  │ 20.3508   │ 0.0000   │ 0         │ 0        │ 21        │ 37       │
+│ nom_slow_1p08V_125C  │ -0.5912  │ -0.5912  │ -18.7815 │ 54       │ 54        │ 2.1977   │ 10.4215   │ 0.0000   │ 0         │ 0        │ 19        │ 1953     │
+│ nom_typ_1p20V_25C    │ -0.4778  │ -0.4778  │ -17.3281 │ 62       │ 62        │ 8.2559   │ 16.2604   │ 0.0000   │ 0         │ 0        │ 19        │ 1312     │
+└──────────────────────┴──────────┴──────────┴──────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┘
+== final metrics
