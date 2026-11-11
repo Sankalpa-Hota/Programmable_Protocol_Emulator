@@ -33,6 +33,54 @@
 
   "//": "Configuration docs: https://librelane.readthedocs.io/en/latest/reference/configuration.html",
 
+  "//": "---------------- IHP SRAM macros (program memories) ----------------",
+  "//": "Recipe from the Tiny Tapeout CMOS5L SRAM example (ttcodebot/ttihp-cmos5l-sram-example),",
+  "//": "adapted from Ken Pettit's CMOS5L SRAM design: the stripe step below powers each macro",
+  "//": "through the tile's Metal4 stripes. Four RM_IHPSG13_1P_64x16_c2 macros (236.8 x 64.36 um)",
+  "//": "side by side at the bottom, flipped (FS) so their pins face the logic, at x = 3.36 + 24n x 11.24 um",
+  "//": "so the stripes land on their power columns.",
+  "meta": {
+    "flow": "Classic",
+    "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes" }
+  },
+
+  "MACROS": {
+    "RM_IHPSG13_1P_64x16_c2": {
+      "instances": {
+        "imem0.u_sram": { "location": [3.36, 3.78], "orientation": "FS" },
+        "imem1.u_sram": { "location": [273.12, 3.78], "orientation": "FS" },
+        "imem2.u_sram": { "location": [542.88, 3.78], "orientation": "FS" },
+        "imem3.u_sram": { "location": [812.64, 3.78], "orientation": "FS" }
+      },
+      "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_64x16_c2.gds"],
+      "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_64x16_c2.lef"],
+      "lib": {
+        "*_typ_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_typ_1p20V_25C.lib"],
+        "*_fast_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_fast_1p32V_m55C.lib"],
+        "*_slow_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_slow_1p08V_125C.lib"]
+      }
+    }
+  },
+
+  "PDN_MACRO_CONNECTIONS": [
+    "imem0.u_sram VPWR VGND VDD! VSS!",
+    "imem0.u_sram VPWR VGND VDDARRAY! VSS!",
+    "imem1.u_sram VPWR VGND VDD! VSS!",
+    "imem1.u_sram VPWR VGND VDDARRAY! VSS!",
+    "imem2.u_sram VPWR VGND VDD! VSS!",
+    "imem2.u_sram VPWR VGND VDDARRAY! VSS!",
+    "imem3.u_sram VPWR VGND VDD! VSS!",
+    "imem3.u_sram VPWR VGND VDDARRAY! VSS!"
+  ],
+
+  "PDN_CFG": "dir::pdn_cfg.tcl",
+  "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": true,
+  "ERROR_ON_PDN_VIOLATIONS": 0,
+
+  "//": "Magic DRC does not handle the SRAM macro (as in the example); KLayout DRC in precheck covers it",
+  "RUN_MAGIC_DRC": 0,
+  "ERROR_ON_ILLEGAL_OVERLAPS": 0,
+
   "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
   "//": "!!! DO NOT CHANGE ANYTHING BELOW THIS POINT !!!",
   "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
@@ -58,8 +106,11 @@
   "FP_IO_HLENGTH": 2,
   "FP_IO_VLENGTH": 2,
 
-  "FP_PDN_VPITCH": 50.0,
+  "//": "PDN stripes matched to the SRAM power columns (4 x 11.24 um pitch)",
+  "FP_PDN_VPITCH": 44.96,
   "FP_PDN_VWIDTH": 2.1,
+  "FP_PDN_VSPACING": 3.52,
+  "FP_PDN_VOFFSET": 6.15,
 
   "//": "Clock",
   "RUN_CTS": 1,

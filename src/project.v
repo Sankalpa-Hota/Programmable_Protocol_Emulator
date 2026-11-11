@@ -185,17 +185,28 @@ module tt_um_pemu_protocol_emulator (
           .stalled(e_stall[g]), .dly_pending(e_dly[g])
       );
 
-      // the engine's private program memory: the host uses the port only while the engine is stopped
-      wire host_here = imem_access && (imem_sel == g) && !en[g];
-      pemu_imem u_imem (
-          .clk(clk),
-          .addr(host_here ? imem_addr[5:0] : e_fetch[g]),
-          .wen(host_here && imem_we),
-          .wdata(imem_wdata),
-          .rdata(imem_q[g])
-      );
     end
   endgenerate
+
+  // ------------------------------------------------------------------
+  // program memories: one IHP SRAM macro per engine (explicit instances so the
+  // macro names in src/config.json are simple: imem0.u_sram ... imem3.u_sram).
+  // The host uses an engine's memory port only while that engine is stopped.
+  // ------------------------------------------------------------------
+  wire [3:0] host_here;
+  assign host_here[0] = imem_access && (imem_sel == 2'd0) && !en[0];
+  assign host_here[1] = imem_access && (imem_sel == 2'd1) && !en[1];
+  assign host_here[2] = imem_access && (imem_sel == 2'd2) && !en[2];
+  assign host_here[3] = imem_access && (imem_sel == 2'd3) && !en[3];
+
+  pemu_imem imem0 (.clk(clk), .addr(host_here[0] ? imem_addr[5:0] : e_fetch[0]),
+                   .wen(host_here[0] && imem_we), .wdata(imem_wdata), .rdata(imem_q[0]));
+  pemu_imem imem1 (.clk(clk), .addr(host_here[1] ? imem_addr[5:0] : e_fetch[1]),
+                   .wen(host_here[1] && imem_we), .wdata(imem_wdata), .rdata(imem_q[1]));
+  pemu_imem imem2 (.clk(clk), .addr(host_here[2] ? imem_addr[5:0] : e_fetch[2]),
+                   .wen(host_here[2] && imem_we), .wdata(imem_wdata), .rdata(imem_q[2]));
+  pemu_imem imem3 (.clk(clk), .addr(host_here[3] ? imem_addr[5:0] : e_fetch[3]),
+                   .wen(host_here[3] && imem_we), .wdata(imem_wdata), .rdata(imem_q[3]));
 
   // ------------------------------------------------------------------
   // IRQ flags: set wins over clear in the same cycle

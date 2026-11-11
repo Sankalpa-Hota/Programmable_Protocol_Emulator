@@ -13,5 +13,13 @@
  "i2c_400k": 0,
  "i2c_stretch": 0,
  "i2c_nack_addr": 0,
- "i2c_repeated_start": 0
+ "i2c_repeated_start": 0,
+ "spi_target": 0,
+ "spi_target_filler": 0,
+ "uart_autobaud": 0,
+ "ps2_rx": 0,
+ "ps2_bad_parity_seen": 0,
+ "ws2812": 0,
+ "jtag_idcode": 0,
+ "jtag_bypass": 0
 }

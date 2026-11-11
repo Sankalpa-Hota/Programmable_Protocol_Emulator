@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = project.v pemu_engine.v pemu_fifo.v pemu_sync.v pemu_host_spi.v pemu_imem.v
+PROJECT_SOURCES = project.v pemu_engine.v pemu_fifo.v pemu_sync.v pemu_host_spi.v pemu_imem.v sram_bb.v
 
 ifneq ($(GATES),yes)
 
@@ -19,7 +19,7 @@ else
 # Gate level simulation:
 SIM_BUILD				= sim_build/gl
 COMPILE_ARGS    += -DGL_TEST
-COMPILE_ARGS    += -DFUNCTIONAL
+COMPILE_ARGS    += -DFUNCTIONAL -DSIM
 COMPILE_ARGS    += -DSIM
 # Cell models for the PDK in $(PDK) (ihp-sg13cmos5l or ihp-sg13g2), e.g. sg13cmos5l_stdcell.v
 PDK ?= ihp-sg13cmos5l
@@ -37,7 +37,7 @@ endif
 
 # IHP SRAM macro simulation models (functional view), needed for RTL and gate level
 VERILOG_SOURCES += $(PWD)/models/RM_IHPSG13_1P_64x16_c2.v $(PWD)/models/RM_IHPSG13_1P_core_behavioral.v
-COMPILE_ARGS    += -DFUNCTIONAL
+COMPILE_ARGS    += -DFUNCTIONAL -DSIM
 
 # Allow sharing configuration between design and testbench via `include`:
 COMPILE_ARGS 		+= -I$(SRC_DIR)
