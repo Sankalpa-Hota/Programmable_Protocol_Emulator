@@ -32,10 +32,12 @@ module pemu_engine (
     input  wire [3:0]  jmp_pin,
     input  wire [13:0] shiftcfg,
     input  wire [31:0] poly,
+    input  wire [15:0] own,          // owned pins: they become outputs on restart
 
-    // program memory
-    output wire [5:0]  pc_out,
+    // program memory (synchronous read: instr is the word at the fetch_pc of the previous clock)
+    output wire [5:0]  fetch_pc,
     input  wire [15:0] instr,
+    output wire [5:0]  dbg_pc,
 
     // pins
     input  wire [15:0] pins_in,
@@ -111,7 +113,7 @@ module pemu_engine (
   reg        irq_waiting;
   reg        stall_q;
 
-  assign pc_out      = pc;
+  assign dbg_pc      = pc;
   assign dbg_x       = x;
   assign dbg_y       = y;
   assign dbg_crc     = crc;
@@ -162,20 +164,25 @@ module pemu_engine (
     end
   endfunction
 
-  // write the low n bits of val into vec starting at position base (wrapping)
+  function [15:0] rotl16;
+    input [15:0] v;
+    input [3:0]  s;
+    begin
+      rotl16 = (v << s) | (v >> (5'd16 - {1'b0, s}));
+    end
+  endfunction
+
+  // write the low n bits of val into vec starting at position base (wrapping):
+  // rotate the value and a mask of n ones by base, then merge
   function [15:0] put_bits;
     input [15:0] vec;
     input [15:0] val;
     input [3:0]  base;
     input [4:0]  n;
-    integer k;
-    reg [3:0] p;
+    reg   [15:0] m;
     begin
-      put_bits = vec;
-      for (k = 0; k < 16; k = k + 1) begin
-        p = base + k[3:0];
-        if (k < n) put_bits[p] = val[k];
-      end
+      m        = rotl16(lowmask(n), base);
+      put_bits = (vec & ~m) | (rotl16(val, base) & m);
     end
   endfunction
 
@@ -239,6 +246,13 @@ module pemu_engine (
   reg        cond;
   reg [3:0]  wpin;
   reg [2:0]  mov_dst;
+  // one shared pin-write unit for OUT / MOV / SET to pins or pin directions
+  reg [15:0] side_res;
+  reg        pw_en;
+  reg        pw_dir;
+  reg [15:0] pw_val;
+  reg [3:0]  pw_base;
+  reg [4:0]  pw_n;
 
   always @* begin
     done           = 1'b0;
@@ -262,6 +276,12 @@ module pemu_engine (
     crc_load_n     = 5'd0;
     mark           = 1'b0;
     nx_irq_waiting = irq_waiting;
+    side_res       = 16'd0;
+    pw_en          = 1'b0;
+    pw_dir         = 1'b0;
+    pw_val         = 16'd0;
+    pw_base        = 4'd0;
+    pw_n           = 5'd0;
     irq_set        = 8'd0;
     irq_clr        = 8'd0;
     tx_pop_eng     = 1'b0;
@@ -292,8 +312,9 @@ module pemu_engine (
 
     if (exec) begin
       // side-set is applied every time the instruction is tried
-      if (side_dir) side_pdir = put_bits(pins_dir, {13'd0, side_val}, side_base, {3'd0, side_count});
-      else          nx_pout   = put_bits(pins_out, {13'd0, side_val}, side_base, {3'd0, side_count});
+      side_res = put_bits(side_dir ? pins_dir : pins_out, {13'd0, side_val}, side_base, {3'd0, side_count});
+      if (side_dir) side_pdir = side_res;
+      else          nx_pout   = side_res;
       nx_pdir = side_pdir;
 
       case (op)
@@ -415,10 +436,10 @@ module pemu_engine (
               crc_load_n    = nbit;
             end
             case (arg[8:6])
-              3'd0: nx_pout = put_bits(nx_pout, val, out_base, nbit);
+              3'd0: begin pw_en = 1'b1; pw_val = val; pw_base = out_base; pw_n = nbit; end
               3'd1: nx_x = val;
               3'd2: nx_y = val;
-              3'd4: nx_pdir = put_bits(nx_pdir, val, out_base, nbit);
+              3'd4: begin pw_en = 1'b1; pw_dir = 1'b1; pw_val = val; pw_base = out_base; pw_n = nbit; end
               3'd5: nx_pc = val[5:0];
               3'd6: begin nx_isr = val; nx_isr_cnt = nbit; end
               default: ;
@@ -478,11 +499,11 @@ module pemu_engine (
           end else begin
             done = 1'b1;
             case (mov_dst)
-              3'd0: nx_pout = put_bits(nx_pout, val, out_base, out_count);
+              3'd0: begin pw_en = 1'b1; pw_val = val; pw_base = out_base; pw_n = out_count; end
               3'd1: nx_x = val;
               3'd2: nx_y = val;
               3'd3: nx_crc = {((arg[5:4] == 2'd1) ? 16'hFFFF : 16'h0000), val} & crc_mask;
-              3'd4: nx_pdir = put_bits(nx_pdir, val, out_base, out_count);
+              3'd4: begin pw_en = 1'b1; pw_dir = 1'b1; pw_val = val; pw_base = out_base; pw_n = out_count; end
               3'd5: nx_pc = val[5:0];
               3'd6: begin nx_isr = val; nx_isr_cnt = 5'd0; end
               3'd7: begin nx_osr = val; nx_osr_cnt = 5'd0; end
@@ -512,10 +533,10 @@ module pemu_engine (
         OP_SET: begin
           done = 1'b1;
           case (arg[8:6])
-            3'd0: nx_pout = put_bits(nx_pout, {10'd0, arg[5:0]}, set_base, {2'd0, set_count});
+            3'd0: begin pw_en = 1'b1; pw_val = {10'd0, arg[5:0]}; pw_base = set_base; pw_n = {2'd0, set_count}; end
             3'd1: nx_x = {10'd0, arg[5:0]};
             3'd2: nx_y = {10'd0, arg[5:0]};
-            3'd4: nx_pdir = put_bits(nx_pdir, {10'd0, arg[5:0]}, set_base, {2'd0, set_count});
+            3'd4: begin pw_en = 1'b1; pw_dir = 1'b1; pw_val = {10'd0, arg[5:0]}; pw_base = set_base; pw_n = {2'd0, set_count}; end
             default: ;
           endcase
         end
@@ -534,8 +555,18 @@ module pemu_engine (
 
         default: done = 1'b1;   // reserved opcodes act as NOP
       endcase
+
+      // the single shared pin-write unit (instruction writes win over side-set)
+      if (pw_en) begin
+        if (pw_dir) nx_pdir = put_bits(nx_pdir, pw_val, pw_base, pw_n);
+        else        nx_pout = put_bits(nx_pout, pw_val, pw_base, pw_n);
+      end
     end
   end
+
+  // Address for the synchronous program memory: the PC this engine will have after the
+  // coming clock edge, so the memory output always holds the instruction at PC.
+  assign fetch_pc = restart ? start_pc : ((exec && done) ? nx_pc : pc);
 
   // ------------------------------------------------------------------
   // registers
@@ -569,13 +600,14 @@ module pemu_engine (
       isr         <= 16'd0;
       isr_cnt     <= 5'd0;
       dly         <= 3'd0;
-      div_cnt     <= 16'd0;
+      div_cnt     <= clkdiv;        // first instruction runs on the next clock after a restart
       timer       <= 16'd0;
       crc_buf     <= 16'd0;
       crc_n       <= 5'd0;
       last_pins   <= pins_in;
       irq_waiting <= 1'b0;
       stall_q     <= 1'b0;
+      pins_dir    <= own;
     end else begin
       // timer counts system clocks while enabled
       if (enable) begin

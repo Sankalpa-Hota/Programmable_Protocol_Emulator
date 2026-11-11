@@ -1,0 +1,17 @@
+{
+ "uart_tx_115200": 0,
+ "uart_tx_1M": 0,
+ "uart_rx_115200": 0,
+ "uart_rx_1M": 0,
+ "uart_rx_framing_error": 0,
+ "uart_concurrent": 0,
+ "spi_mode0": 1,
+ "spi_mode1": 1,
+ "spi_mode2": 1,
+ "spi_mode3": 1,
+ "i2c_100k": 0,
+ "i2c_400k": 0,
+ "i2c_stretch": 0,
+ "i2c_nack_addr": 0,
+ "i2c_repeated_start": 0
+}

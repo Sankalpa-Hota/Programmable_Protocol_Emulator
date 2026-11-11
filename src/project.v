@@ -37,7 +37,8 @@ module tt_um_pemu_protocol_emulator (
   wire [15:0] reg_wdata;
   reg  [15:0] reg_rdata;
   wire        imem_we;
-  wire [5:0]  imem_addr;
+  wire        imem_re;
+  wire [7:0]  imem_addr;
   wire [15:0] imem_wdata;
   wire [3:0]  tx_push;
   wire [15:0] tx_wdata;
@@ -48,27 +49,34 @@ module tt_um_pemu_protocol_emulator (
   wire        host_err_set;
   wire        miso;
 
-  reg  [15:0] imem [0:63];
+  reg  [3:0]  en;                       // engine enables (CTRL register)
+  wire [15:0] imem_q [0:NE-1];          // each engine's program memory output
+  reg  [1:0]  imem_sel_q;               // engine whose memory answers a host read
 
   pemu_host_spi u_host (
       .clk(clk), .rst_n(rst_n),
       .sck(pins[8]), .csn(pins[9]), .mosi(pins[10]), .miso(miso),
       .reg_we(reg_we), .reg_addr(reg_addr), .reg_wdata(reg_wdata), .reg_rdata(reg_rdata),
-      .imem_we(imem_we), .imem_addr(imem_addr), .imem_wdata(imem_wdata),
-      .imem_rdata(imem[imem_addr]),
+      .imem_we(imem_we), .imem_re(imem_re), .imem_addr(imem_addr), .imem_wdata(imem_wdata),
+      .imem_rdata(imem_q[imem_sel_q]),
       .tx_push(tx_push), .tx_wdata(tx_wdata), .tx_full(tx_full),
       .rx_pop(rx_pop), .rx_rdata(rx_rdata), .rx_empty(rx_empty),
       .err_set(host_err_set)
   );
 
+  // Program memory access by the host is only allowed while that engine is stopped
+  // (the memory has one port, used by the engine for fetching while it runs).
+  wire [1:0] imem_sel     = imem_addr[7:6];
+  wire       imem_access  = imem_we || imem_re;
+  wire       imem_blocked = imem_access && en[imem_sel];
   always @(posedge clk) begin
-    if (imem_we) imem[imem_addr] <= imem_wdata;
+    if (!rst_n)          imem_sel_q <= 2'd0;
+    else if (imem_re)    imem_sel_q <= imem_sel;
   end
 
   // ------------------------------------------------------------------
   // global registers
   // ------------------------------------------------------------------
-  reg [3:0] en;
   reg [7:0] irq;
   reg       host_err;
 
@@ -112,7 +120,7 @@ module tt_um_pemu_protocol_emulator (
       end
     end else begin
       if (wr_ctrl) en <= reg_wdata[3:0];
-      if (host_err_set)               host_err <= 1'b1;
+      if (host_err_set || imem_blocked) host_err <= 1'b1;
       else if (wr_cmd && reg_wdata[8]) host_err <= 1'b0;
       for (i = 0; i < NE; i = i + 1) begin
         if (reg_we && (rsel == i[3:0])) begin
@@ -139,6 +147,7 @@ module tt_um_pemu_protocol_emulator (
   // engines
   // ------------------------------------------------------------------
   wire [5:0]  e_pc    [0:NE-1];
+  wire [5:0]  e_fetch [0:NE-1];
   wire [15:0] e_pout  [0:NE-1];
   wire [15:0] e_pdir  [0:NE-1];
   wire [7:0]  e_iset  [0:NE-1];
@@ -161,14 +170,24 @@ module tt_um_pemu_protocol_emulator (
           .set_base(r_setcfg[g][3:0]), .set_count(r_setcfg[g][6:4]),
           .side_base(r_side[g][3:0]), .side_count(r_side[g][5:4]), .side_dir(r_side[g][6]),
           .in_base(r_incfg[g][3:0]), .jmp_pin(r_incfg[g][7:4]),
-          .shiftcfg(r_shift[g]), .poly(r_poly[g]),
-          .pc_out(e_pc[g]), .instr(imem[e_pc[g]]),
+          .shiftcfg(r_shift[g]), .poly(r_poly[g]), .own(r_own[g]),
+          .fetch_pc(e_fetch[g]), .instr(imem_q[g]), .dbg_pc(e_pc[g]),
           .pins_in(pins), .pins_out(e_pout[g]), .pins_dir(e_pdir[g]),
           .irq_in(irq), .irq_set(e_iset[g]), .irq_clr(e_iclr[g]),
           .tx_push(tx_push[g]), .tx_wdata(tx_wdata), .tx_full(tx_full[g]),
           .rx_pop(rx_pop[g]), .rx_rdata(rx_rdata[g*16 +: 16]), .rx_empty(rx_empty[g]),
           .dbg_x(e_x[g]), .dbg_y(e_y[g]), .dbg_crc(e_crc[g]),
           .stalled(e_stall[g]), .dly_pending(e_dly[g])
+      );
+
+      // the engine's private program memory: the host uses the port only while the engine is stopped
+      wire host_here = imem_access && (imem_sel == g) && !en[g];
+      pemu_imem u_imem (
+          .clk(clk),
+          .addr(host_here ? imem_addr[5:0] : e_fetch[g]),
+          .wen(host_here && imem_we),
+          .wdata(imem_wdata),
+          .rdata(imem_q[g])
       );
     end
   endgenerate

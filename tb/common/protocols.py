@@ -128,6 +128,8 @@ class UartMonitor:
 async def uart_send(bus, p, data, baud, gap_bits=1, stop_level=1):
     """Drive 8N1 frames into pin p. stop_level=0 makes a framing error on purpose."""
     bit_ns = int(1e9 / baud)
+    bus.drive(p, 1)
+    await Timer(2 * bit_ns, unit="ns")          # idle line before the first frame, like a real link
     for byte in data:
         bus.drive(p, 0)
         await Timer(bit_ns, unit="ns")
@@ -153,7 +155,12 @@ class SpiPeripheral:
         self.responses = list(responses)
         self.frames = []
         self.errors = []
-        cocotb.start_soon(self._run())
+        self.task = cocotb.start_soon(self._run())
+
+    def stop(self):
+        self.task.cancel()
+        self.bus.model_drive.pop(self.miso, None)
+        self.bus._update()
 
     async def _run(self):
         b = self.bus
@@ -215,7 +222,12 @@ class I2cEeprom:
         self.stretch_ns = stretch_ns
         self.log = []
         self.errors = []
-        cocotb.start_soon(self._run())
+        self.task = cocotb.start_soon(self._run())
+
+    def stop(self):
+        self.task.cancel()
+        self.bus.pull_low(self.sda, False)
+        self.bus.pull_low(self.scl, False)
 
     async def _scl(self, v):
         await wait_level(self.bus, self.scl, v)
@@ -229,50 +241,53 @@ class I2cEeprom:
             if b.line(self.scl) != 1:
                 continue
             self.log.append("S")
+            await self._scl(0)                      # the first data bit starts after SCL falls
             await self._transaction()
 
     async def _read_byte(self):
-        """Read 8 bits on rising SCL. Returns (byte, None) or (None, 'S'/'P') if a START/STOP occurs."""
+        """Read 8 bits, each sampled when SCL is high. Entry: SCL low, or just released after a stretch.
+        Returns (byte, None) or (None, 'S'/'P') if a START or STOP happens instead."""
         b = self.bus
         v = 0
         for k in range(8):
-            await self._scl(0)
             await self._scl(1)
             bit = b.line(self.sda)
-            # watch for START / STOP while SCL is high
-            while b.line(self.scl) == 1:
+            while b.line(self.scl) == 1:            # SDA must not change while SCL is high
                 if b.line(self.sda) != bit:
                     return None, ("P" if bit == 0 else "S")
                 await Timer(10, unit="ns")
             v = (v << 1) | bit
         return v, None
 
-    async def _ack(self, ack=True):
+    async def _ack(self, ack=True, first_bit=None):
+        """Drive the ACK bit (SCL is low on entry), then optionally stretch the clock after it.
+        first_bit: for a read, the first data bit is put on SDA before SCL is released."""
         b = self.bus
-        await self._scl(0)
         await Timer(50, unit="ns")
         b.pull_low(self.sda, ack)
         await self._scl(1)
         await self._scl(0)
         if self.stretch_ns:
-            b.pull_low(self.scl, True)
+            b.pull_low(self.scl, True)              # hold SCL low: the controller must wait
+            await Timer(50, unit="ns")
+            b.pull_low(self.sda, False if first_bit is None else first_bit == 0)
             await Timer(self.stretch_ns, unit="ns")
-            b.pull_low(self.sda, False)
             b.pull_low(self.scl, False)
         else:
             await Timer(50, unit="ns")
             b.pull_low(self.sda, False)
 
     async def _transaction(self):
-        b = self.bus
         first = True
+        got_ptr = False
         while True:
             v, ev = await self._read_byte()
             if ev:
                 self.log.append(ev)
                 if ev == "P":
                     return
-                first = True
+                first = True                        # repeated START
+                await self._scl(0)
                 continue
             if first:
                 first = False
@@ -280,10 +295,12 @@ class I2cEeprom:
                     self.log.append("addr %02x NACK" % (v >> 1))
                     return
                 self.log.append("addr %02x %s" % (v >> 1, "R" if v & 1 else "W"))
-                await self._ack(True)
                 if v & 1:
-                    await self._send_bytes()
+                    first = (self.mem[self.ptr] >> 7) & 1
+                    await self._ack(True, first_bit=first)
+                    await self._send_bytes(first_ready=bool(self.stretch_ns))
                     return
+                await self._ack(True)
                 got_ptr = False
                 continue
             if not got_ptr:
@@ -296,18 +313,22 @@ class I2cEeprom:
                 self.ptr = (self.ptr + 1) & 0xFF
             await self._ack(True)
 
-    async def _send_bytes(self):
+    async def _send_bytes(self, first_ready=False):
+        """Send bytes MSB first; each bit is changed while SCL is low. Stops after the controller's NACK."""
         b = self.bus
         while True:
             v = self.mem[self.ptr]
             for k in range(7, -1, -1):
-                await self._scl(0)
-                await Timer(50, unit="ns")
-                b.pull_low(self.sda, ((v >> k) & 1) == 0)
+                if first_ready:
+                    first_ready = False             # bit 7 was set up during the clock stretch
+                else:
+                    await self._scl(0)
+                    await Timer(50, unit="ns")
+                    b.pull_low(self.sda, ((v >> k) & 1) == 0)
                 await self._scl(1)
             await self._scl(0)
             await Timer(50, unit="ns")
-            b.pull_low(self.sda, False)                 # release for the controller's ACK
+            b.pull_low(self.sda, False)                 # release SDA for the controller's ACK
             await self._scl(1)
             ack = b.line(self.sda) == 0
             self.log.append("r %02x=%02x %s" % (self.ptr, v, "A" if ack else "NA"))

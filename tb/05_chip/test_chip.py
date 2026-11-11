@@ -19,7 +19,7 @@ from chip import Chip, eng_base, REG_CTRL, REG_CMD, REG_IRQ, REG_STATUS, REG_ID,
 from pemu.asm import assemble
 from pemu.iss import Engine, Config
 
-BINS = ["reg_reset_values", "reg_rw_all", "imem_readback", "four_engines_run", "pin_priority",
+BINS = ["reg_reset_values", "reg_rw_all", "imem_readback", "imem_blocked_while_running", "four_engines_run", "pin_priority",
         "uio_oe_follows_dir", "unowned_pin_input", "host_irq_set", "host_irq_clear", "engine_irq",
         "cmd_restart", "cmd_fifo_clear", "host_err_set", "host_err_clear", "status_bits",
         "uart_out_pin", "uo_pin_driven", "random_programs"]
@@ -81,12 +81,19 @@ async def test_registers(dut):
 
 @cocotb.test()
 async def test_imem(dut):
-    """Program memory written and read back through the host port."""
+    """All four engines' program memories written and read back; access to a running engine's
+    memory is refused and flagged."""
     chip, wave, chk, cov = await start(dut)
-    words = [random.getrandbits(16) for _ in range(64)]
+    words = [random.getrandbits(16) for _ in range(256)]
     await chip.spi.write_imem(0, words)
-    chk.check("imem readback", await chip.spi.read_imem(0, 64), words)
+    chk.check("imem readback, 4 engines", await chip.spi.read_imem(0, 256), words)
     cov.hit("imem_readback")
+    await chip.wr(REG_CTRL, 0b0100)                     # engine 2 running (random code, harmless)
+    await chip.spi.write_imem(2 << 6, [0xFFFF])
+    chk.check("HOST_ERR after write to a running engine", (await chip.rd(REG_STATUS) >> 12) & 1, 1)
+    await chip.wr(REG_CTRL, 0)
+    chk.check("refused write did not change the memory", await chip.spi.read_imem(2 << 6, 1), [words[128]])
+    cov.hit("imem_blocked_while_running")
     finish(wave, chk, cov)
 
 
@@ -208,9 +215,9 @@ class ChipObserver:
     def __init__(self, dut, chk):
         self.dut = dut
         self.chk = chk
-        self.imem = [0] * 64
+        self.imems = [[0] * 64 for _ in range(4)]          # copy of each engine's program memory
         self.cfgs = [Config() for _ in range(4)]
-        self.models = [Engine(self.cfgs[e], self.imem) for e in range(4)]
+        self.models = [Engine(self.cfgs[e], self.imems[e]) for e in range(4)]
         self.flags = 0
         self.cycle = 0
         self.task = None
@@ -232,6 +239,7 @@ class ChipObserver:
             c.pull_thresh, c.push_thresh = (sh >> 4) & 15, (sh >> 8) & 15
             c.crc_on_out, c.crc_on_in = (sh >> 12) & 1, (sh >> 13) & 1
             c.poly = to_int(d.r_poly[e])
+            c.own = to_int(d.r_own[e])
 
     async def run(self):
         d = self.dut
@@ -243,9 +251,10 @@ class ChipObserver:
                 self.compare()
             # capture the inputs that will be sampled at the next edge
             self.read_cfg()
-            for a in range(64):
-                v = to_int(d.imem[a])
-                self.imem[a] = v if v >= 0 else 0
+            # program memory writes the chip accepts (engine stopped) update the model's copy
+            if to_int(d.imem_we) and not to_int(d.imem_blocked):
+                a = to_int(d.imem_addr)
+                self.imems[a >> 6][a & 63] = to_int(d.imem_wdata)
             en = to_int(d.en)
             restart = to_int(d.restart)
             fclear = to_int(d.fclear)
@@ -311,8 +320,8 @@ async def test_four_engines_random(dut):
     obs = ChipObserver(dut, chk)
     obs.start()
     for rnd in range(3):
-        words = [random_word() for _ in range(64)]
-        await chip.spi.write_imem(0, words)
+        words = [random_word() for _ in range(256)]
+        await chip.spi.write_imem(0, words)               # a different random program per engine
         for e in range(4):
             cfg = Config(out_base=random.getrandbits(4), out_count=random.randint(0, 16),
                          set_base=random.getrandbits(4), set_count=random.randint(0, 5),
@@ -324,9 +333,9 @@ async def test_four_engines_random(dut):
                          poly=random.choice([0xA001, 0xEDB88320, 0x14]))
             cfg.clkdiv = random.choice([0, 1, 3])
             cfg.side_count = random.choice([0, 1, 2])
-            cfg.wrap_bot = 16 * e
-            cfg.wrap_top = 16 * e + random.randint(4, 15)
-            cfg.start = 16 * e
+            cfg.wrap_bot = random.randint(0, 20)
+            cfg.wrap_top = cfg.wrap_bot + random.randint(4, 40)
+            cfg.start = random.randint(0, 63)
             await chip.config(e, cfg, own=random.getrandbits(16))
         await chip.start(0b1111)
         for k in range(30):

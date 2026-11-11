@@ -29,7 +29,8 @@ module pemu_host_spi (
 
     // program memory
     output wire        imem_we,
-    output wire [5:0]  imem_addr,
+    output wire [7:0]  imem_addr,      // [7:6] engine, [5:0] word
+    output wire        imem_re,        // read request; data arrives on imem_rdata one clock later
     output wire [15:0] imem_wdata,
     input  wire [15:0] imem_rdata,
 
@@ -61,6 +62,7 @@ module pemu_host_spi (
   reg [7:0] hold;
   reg [7:0] out_sh;
   reg       ld;          // load the next 16-bit read word in this cycle
+  reg       ld2;         // program memory reads: the synchronous memory answers one clock later
   reg       pend_pop;    // a POP word is loaded but not yet consumed by the host
   reg       pend_empty;  // ... and the FIFO was empty when it was loaded
 
@@ -77,7 +79,7 @@ module pemu_host_spi (
   assign miso       = active ? out_sh[7] : 1'b0;
   assign reg_addr   = addr;
   assign reg_wdata  = {hold, b};
-  assign imem_addr  = addr[5:0];
+  assign imem_addr  = addr;
   assign imem_wdata = {hold, b};
   assign tx_wdata   = {hold, b};
 
@@ -89,7 +91,6 @@ module pemu_host_spi (
     rd_empty = 1'b0;
     case (c)
       C_RREG: rd_word = reg_rdata;
-      C_RMEM: rd_word = imem_rdata;
       C_POP: begin
         rd_empty = rx_empty[eng];
         rd_word  = rd_empty ? 16'd0 : rx_rdata[eng*16 +: 16];
@@ -102,6 +103,7 @@ module pemu_host_spi (
   // the low byte of a word, while {hold, b} and addr are still valid
   wire wr_word = bc && (st == 2'd2) && ph;
   assign reg_we  = wr_word && (c == C_WREG);
+  assign imem_re = ld && (c == C_RMEM);
   assign imem_we = wr_word && (c == C_WMEM);
   assign tx_push = (wr_word && (c == C_PUSH) && !tx_full[eng]) ? (4'd1 << eng) : 4'd0;
   // POP words are only peeked when loaded; the FIFO entry is consumed when the host
@@ -127,11 +129,13 @@ module pemu_host_spi (
       hold   <= 8'd0;
       out_sh <= 8'd0;
       ld     <= 1'b0;
+      ld2    <= 1'b0;
       pend_pop   <= 1'b0;
       pend_empty <= 1'b0;
     end else begin
       sck_q <= sck;
       ld    <= 1'b0;
+      ld2   <= ld && (c == C_RMEM);
       if (!active) begin
 `ifndef BUG_SPI_CS_NORESET
         bitcnt <= 3'd0;
@@ -141,7 +145,11 @@ module pemu_host_spi (
         out_sh <= 8'd0;
         pend_pop <= 1'b0;
       end else begin
-        if (ld) begin
+        if (ld2) begin
+          out_sh <= imem_rdata[15:8];
+          hold   <= imem_rdata[7:0];
+        end
+        if (ld && (c != C_RMEM)) begin
           out_sh <= rd_word[15:8];
           hold   <= rd_word[7:0];
           if (c == C_POP) begin

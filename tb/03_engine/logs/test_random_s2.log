@@ -7,12 +7,12 @@
      0.00ns INFO     cocotb.regression                  running test_engine.test_random (1/1)
                                                             Random programs, configurations, pins, host FIFO traffic and IRQ flags, compared every clock.
  74445.00ns INFO     test                               coverage this run: 88 of 93 bins
- 74445.00ns INFO     cocotb.tb_engine                   checks=164005 errors=0
+ 74445.00ns INFO     cocotb.tb_engine                   checks=164363 errors=0
  74445.00ns INFO     cocotb.regression                  test_engine.test_random passed
  74445.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_engine.test_random        PASS       74445.00           1.13      65803.61  **
+                                                        ** test_engine.test_random        PASS       74445.00           0.68     108987.36  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0              74445.00           1.13      65617.13  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0              74445.00           0.69     108472.51  **
                                                         **************************************************************************************

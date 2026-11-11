@@ -134,3 +134,42 @@ async def setup(dut, period_ns=10, reset_cycles=5):
     await ClockCycles(dut.clk, reset_cycles)
     await FallingEdge(dut.clk)
     dut.rst_n.value = 1
+
+
+class EventWave:
+    """Text waveform for slow protocol pins: one row each time any listed signal changes.
+
+    signals: list of (label, function returning an int). Sampled every `step_ns`.
+    """
+
+    def __init__(self, signals, step_ns=10, limit=4000):
+        self.signals = signals
+        self.step = step_ns
+        self.limit = limit
+        self.rows = []
+        self.task = None
+
+    async def run(self):
+        from cocotb.triggers import Timer
+        from cocotb.utils import get_sim_time
+        last = None
+        while True:
+            vals = [f() for _, f in self.signals]
+            if vals != last and len(self.rows) < self.limit:
+                self.rows.append([str(int(get_sim_time("ns")))] + [str(v) for v in vals])
+                last = vals
+            await Timer(self.step, unit="ns")
+
+    def start(self):
+        self.task = cocotb.start_soon(self.run())
+
+    def write(self, name=None):
+        name = name or test_name()
+        head = ["time_ns"] + [l for l, _ in self.signals]
+        widths = [max(len(head[i]), max((len(r[i]) for r in self.rows), default=0)) for i in range(len(head))]
+        with open(os.path.join(log_dir(), name + "_wave.txt"), "w") as f:
+            f.write("# event waveform: one row whenever a listed pin changes (time in ns)\n")
+            f.write(" | ".join(h.rjust(w) for h, w in zip(head, widths)) + "\n")
+            f.write("-+-".join("-" * w for w in widths) + "\n")
+            for r in self.rows:
+                f.write(" | ".join(c.rjust(w) for c, w in zip(r, widths)) + "\n")

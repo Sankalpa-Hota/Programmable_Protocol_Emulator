@@ -51,7 +51,7 @@ class Bench:
         self.rx_words = []
         for name in ("enable", "restart", "fifo_clear", "clkdiv", "wrap_top", "wrap_bot", "start_pc",
                      "out_base", "out_count", "set_base", "set_count", "side_base", "side_count", "side_dir",
-                     "in_base", "jmp_pin", "shiftcfg", "poly", "pins_in", "imem_we", "imem_addr",
+                     "in_base", "jmp_pin", "shiftcfg", "poly", "own", "pins_in", "imem_we", "imem_addr",
                      "imem_wdata", "host_irq_set", "host_irq_clr", "tx_push", "tx_wdata", "rx_pop"):
             getattr(dut, name).value = 0
         self.apply_cfg()
@@ -82,6 +82,7 @@ class Bench:
         d.jmp_pin.value = c.jmp_pin
         d.shiftcfg.value = c.shiftcfg()
         d.poly.value = c.poly
+        d.own.value = c.own
 
     async def start(self):
         self.wave.start()
@@ -429,6 +430,29 @@ async def test_wrap_restart_clkdiv(dut):
 
 
 @cocotb.test()
+async def test_fifo_backpressure(dut):
+    """RX FIFO full stalls an autopush IN; TX FIFO empty stalls an autopull OUT; both resume with no loss."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    loop:
+    out x, 4                ; autopull every 16 bits (4 nibbles)
+    in x, 4                 ; autopush every 8 bits (2 nibbles)
+    jmp loop
+    """
+    await b.load(assemble(src), autopull=1, pull_thresh=0, out_right=1, autopush=1, push_thresh=8, in_right=1)
+    for w in (0x4321, 0x8765, 0xCBA9, 0x0FED):
+        await b.step(tx=w)
+    await b.run(60)                 # RX fills (4 words) and the engine stalls on autopush
+    b.chk.check("stalled on full RX", b.model.stalled, 1)
+    await b.pop_all()
+    await b.run(60)                 # resumes, then stalls on autopull with TX empty
+    await b.pop_all()
+    b.chk.check("bytes in order", b.rx_words, [0x21, 0x43, 0x65, 0x87, 0xA9, 0xCB, 0xED, 0x0F])
+    b.finish()
+
+
+@cocotb.test()
 async def test_osre_loop(dut):
     """Shift bits out until the OSR is empty using 'jmp !osre': exactly PULL_THRESH bits per word."""
     b = Bench(dut)
@@ -489,6 +513,7 @@ async def test_random(dut):
             pull_thresh=random.getrandbits(4), push_thresh=random.getrandbits(4),
             crc_on_out=random.getrandbits(1), crc_on_in=random.getrandbits(1),
             poly=random.choice([0xA001, 0x14, 0xEDB88320, random.getrandbits(32)]),
+            own=random.getrandbits(16),
         )
         for k, v in cfg.items():
             setattr(b.cfg, k, v)

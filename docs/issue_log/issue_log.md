@@ -40,6 +40,19 @@ Every real design or specification problem found during verification, with the c
 | **How to think about it** | Any read with a side effect (pop, clear-on-read, interrupt acknowledge) must happen when the consumer commits, not when data is prefetched. Prefetching is only safe for side-effect-free reads. |
 | **Other ways to catch it** | Check side effects, not only data: FIFO occupancy and error counters after every frame (this is what caught it); a test that pops one word per frame; an assertion "rx_pop only while a POP word is being shifted out". |
 
+## I4. First instruction after a restart was delayed by a whole divider period
+
+| | |
+|---|---|
+| **Block** | `pemu_engine` clock divider |
+| **Symptom** | UART RX at 115200 baud received one wrong byte (0xFF) and lost the others when a byte started 13 clocks after the host enabled the engine. At 1 Mbaud the same test passed. |
+| **Caught by** | `tb/06_system` `test_uart_rx`. The event waveform with the engine's PC showed the program's first instruction ("wait for idle line") ran 54 clocks after enable, by which time the start bit had begun, so the receiver locked on in the middle of a byte. The reference model run of the same program on a clean line proved the program itself was right. |
+| **Cause** | Restart cleared the divider counter to 0, so the first tick came `CLKDIV + 1` clocks later. At low speeds (large CLKDIV) the start latency grew to microseconds and depended on the configured speed. |
+| **Fix** | Restart preloads the divider counter with CLKDIV, so the first instruction always runs on the next clock. The start latency is now 1 clock at every speed. RTL and model changed together; the test link also idles for 2 bit times before the first frame, as a real line does. |
+| **Why this is best** | Alternatives: (a) leave it and document "wait CLKDIV clocks after enable" (a trap for every host program); (b) a separate start-delay register (more state, no benefit). Preloading costs nothing and makes timing independent of speed. |
+| **How to think about it** | Whenever a counter gates the first action after a start event, check the latency of that first action at the slowest setting, not just the steady-state period. |
+| **Other ways to catch it** | A directed test that measures start latency for several CLKDIV values; an assertion "restart at t, then the first instruction executes at t+1". |
+
 ## Testbench and method lessons
 
 | # | What went wrong | Effect | Fix and lesson |
@@ -49,4 +62,8 @@ Every real design or specification problem found during verification, with the c
 | T3 | `test_osre_loop` expected `~y` to equal the bit count, but y counts down from 0, so `~y` is the count minus 1. | False failure (RTL and model agreed). | Expectation corrected. Lesson: when a hand expectation disagrees with two independent models that agree with each other, check the hand math first. |
 | T4 | The chip-level UART test started recording the output pin only after the SPI push returned; the engine had already sent most of the first byte. | False failure: decoded 1 garbage byte. | Record in a background task started before the push. Lesson: start monitors before stimulus, never after. |
 | T5 | The chip-level crossbar check used pin-ownership masks sampled one clock earlier. | False mismatches exactly on the cycle the host changed a mask. | Compare with the masks in effect in the same cycle. Lesson: a combinational output must be predicted from same-cycle inputs. |
+| T6 | System tests pushed 6 bytes into a 4-entry TX FIFO without checking for space. | One byte dropped and HOST_ERR set (correct chip behaviour). | Added `push_flow` (polls STATUS before each word) and a HOST_ERR == 0 check at the end of every system test. Lesson: the test host must follow the same rules as real host firmware. |
+| T7 | Protocol device models from earlier loop iterations were never stopped: several SPI peripherals drove MISO and two EEPROMs answered at 0x50. | SPI mode 3 and I2C 400 kHz failures. | Every device model has `stop()`, called before the next configuration. Lesson: a model is a driver; two drivers on one net is a testbench short circuit. |
+| T8 | I2C tests waited a guessed time before popping results. | The last byte arrived after the pop. | `pop_wait` polls STATUS for data. Lesson: synchronise on events, not on estimated delays. |
+| T9 | The I2C target model waited for SCL low before each bit. After stretching the clock it released SCL straight into the first data bit's high phase and missed that bit. | I2C 400 kHz with clock stretching failed: every byte after the address shifted by one bit. | Model samples on each SCL high; it waits for SCL low only after a START. Lesson: a protocol model's own optional features (stretching) need their own directed checks before the DUT is blamed; here the reference-model run of the program and the passing 100 kHz case pointed at the model. |
 

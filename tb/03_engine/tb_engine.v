@@ -25,6 +25,7 @@ module tb_engine (
     input  wire [3:0]  jmp_pin,
     input  wire [13:0] shiftcfg,
     input  wire [31:0] poly,
+    input  wire [15:0] own,
     input  wire [15:0] pins_in,
     input  wire        imem_we,
     input  wire [5:0]  imem_addr,
@@ -42,16 +43,15 @@ module tb_engine (
     output wire        rx_empty
 );
 
-  reg  [15:0] imem [0:63];
-  wire [5:0]  pc;
+  wire [15:0] instr;
+  wire [5:0]  fetch_pc, pc;
   wire [7:0]  e_set, e_clr;
   wire [15:0] dbg_x, dbg_y;
   wire [31:0] dbg_crc;
   wire        stalled, dly_pending;
 
-  always @(posedge clk) begin
-    if (imem_we) imem[imem_addr] <= imem_wdata;
-  end
+  // the engine's program memory (IHP SRAM model); the bench writes it only while the engine is stopped
+  pemu_imem u_imem (.clk(clk), .addr(imem_we ? imem_addr : fetch_pc), .wen(imem_we), .wdata(imem_wdata), .rdata(instr));
 
   always @(posedge clk) begin
     if (!rst_n) irq <= 8'd0;
@@ -64,8 +64,8 @@ module tb_engine (
       .clkdiv(clkdiv), .wrap_top(wrap_top), .wrap_bot(wrap_bot), .start_pc(start_pc),
       .out_base(out_base), .out_count(out_count), .set_base(set_base), .set_count(set_count),
       .side_base(side_base), .side_count(side_count), .side_dir(side_dir), .in_base(in_base), .jmp_pin(jmp_pin),
-      .shiftcfg(shiftcfg), .poly(poly),
-      .pc_out(pc), .instr(imem[pc]),
+      .shiftcfg(shiftcfg), .poly(poly), .own(own),
+      .fetch_pc(fetch_pc), .instr(instr), .dbg_pc(pc),
       .pins_in(pins_in), .pins_out(pins_out), .pins_dir(pins_dir),
       .irq_in(irq), .irq_set(e_set), .irq_clr(e_clr),
       .tx_push(tx_push), .tx_wdata(tx_wdata), .tx_full(tx_full),

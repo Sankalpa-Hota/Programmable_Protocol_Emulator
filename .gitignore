@@ -15,3 +15,4 @@ test/gate_level_netlist.v
 __pycache__/
 tb/*/sim_build
 tb/*/results*.xml
+pdk/

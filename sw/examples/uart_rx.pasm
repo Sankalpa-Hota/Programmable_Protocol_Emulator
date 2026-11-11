@@ -1,8 +1,11 @@
 ; UART receiver, 8N1, LSB first, 8 ticks per bit (same CLKDIV as uart_tx).
 ; Configuration: IN_BASE = JMP_PIN = RX pin, IN_RIGHT=1.
 ; Each received byte is pushed as 0x00..0xFF (right-justified by the hardware).
+; The receiver first waits for an idle (high) line, so a line that is low at power-up or while the
+; transmitter is being set up is not mistaken for a start bit.
 ; A framing error (stop bit low) raises IRQ flag 0 and waits for the line to go idle.
 .program uart_rx
+    wait 1 inpin 0          ; the line must be idle (high) once before any start bit is trusted
 .wrap_target
 start:
     wait 0 inpin 0          ; start bit begins (falling line)

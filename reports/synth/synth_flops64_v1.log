@@ -1,0 +1,11 @@
+Installed 5 packages in 15ms
+Warning: Replacing memory \r_poly with list of registers. See project.v:111
+Warning: Replacing memory \r_own with list of registers. See project.v:110
+Warning: Replacing memory \r_shift with list of registers. See project.v:109
+Warning: Replacing memory \r_incfg with list of registers. See project.v:108
+Warning: Replacing memory \r_side with list of registers. See project.v:107
+Warning: Replacing memory \r_setcfg with list of registers. See project.v:106
+Warning: Replacing memory \r_outcfg with list of registers. See project.v:105
+Warning: Replacing memory \r_start with list of registers. See project.v:104
+Warning: Replacing memory \r_wrap with list of registers. See project.v:103
+Warning: Replacing memory \r_clkdiv with list of registers. See project.v:102

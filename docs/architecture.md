@@ -51,6 +51,8 @@ All 16 inputs pass through a two-flop synchronizer. A pin change is therefore se
 
 **Pin ownership.** Each engine has a 16-bit `OWN` mask. An output pin takes its value and direction from the highest-numbered engine whose mask contains it. A pin owned by nobody is an input (`uio_oe = 0`) and `uo` pins owned by nobody drive 0. Engines can still read any pin.
 
+**Pin directions at restart.** When the host restarts an engine, the engine's owned pins become outputs (direction 1) and all others inputs, so push-pull protocols need no setup instructions. Programs can still change directions at any time.
+
 **Open drain (I2C).** Leave the output value at 0 and switch the pin direction: direction 1 pulls the line low, direction 0 releases it so an external pull-up raises it. This is done with `SET PINDIRS` or `OUT PINDIRS`.
 
 ## 3. The engine
@@ -177,7 +179,7 @@ The host is the demo board's microcontroller or any SPI controller. SCK must be 
 | Addr | Name | Bits |
 |---|---|---|
 | 0x00 | CTRL | [3:0] engine enable |
-| 0x01 | CMD (write only) | [3:0] restart engine (PC = START, shift counts, delay, divider, timer cleared), [7:4] clear that engine's FIFOs, [8] clear `HOST_ERR` |
+| 0x01 | CMD (write only) | [3:0] restart engine (PC = START; shift counts, delay and timer cleared; the divider is preloaded so the first instruction runs on the next clock; pin directions = OWN), [7:4] clear that engine's FIFOs, [8] clear `HOST_ERR` |
 | 0x02 | IRQ | read: [7:0] flags. Write: [7:0] 1 = clear flag, [15:8] 1 = set flag |
 | 0x03 | STATUS (read) | [3:0] TX FIFO full, [7:4] RX FIFO not empty, [11:8] engine stalled, [12] `HOST_ERR` |
 | 0x04 | ID (read) | 0x5045 |
@@ -188,7 +190,7 @@ The host is the demo board's microcontroller or any SPI controller. SCK must be 
 | + 0x2 | START | [5:0] start address used by restart |
 | + 0x3 | OUTCFG | [8:4] OUT_COUNT (unused by OUT, kept for documentation tools), [3:0] OUT_BASE |
 | + 0x4 | SETCFG | [6:4] SET_COUNT (0-5), [3:0] SET_BASE |
-| + 0x5 | SIDECFG | [5:4] SIDE_COUNT (0-3), [3:0] SIDE_BASE |
+| + 0x5 | SIDECFG | [6] SIDE_DIR (side-set drives pin directions: open-drain clocks), [5:4] SIDE_COUNT (0-3), [3:0] SIDE_BASE |
 | + 0x6 | INCFG | [7:4] JMP_PIN, [3:0] IN_BASE |
 | + 0x7 | SHIFTCFG | [0] OUT_RIGHT, [1] IN_RIGHT, [2] AUTOPULL, [3] AUTOPUSH, [7:4] PULL_THRESH, [11:8] PUSH_THRESH, [12] CRC_ON_OUT, [13] CRC_ON_IN |
 | + 0x8 | OWN | pins whose outputs this engine drives |

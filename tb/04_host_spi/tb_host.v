@@ -25,13 +25,15 @@ module tb_host (
   wire        reg_we, imem_we, err_set;
   wire [7:0]  reg_addr;
   wire [15:0] reg_wdata, imem_wdata;
-  wire [5:0]  imem_addr;
+  wire [7:0]  imem_addr;
+  wire        imem_re;
   wire [3:0]  tx_push, tx_full, rx_pop, rx_empty;
   wire [15:0] tx_wdata;
   wire [63:0] rx_rdata;
 
   reg [15:0] regs [0:255];
-  reg [15:0] imem [0:63];
+  reg [15:0] imem [0:255];
+  reg [15:0] imem_q;                     // synchronous read, like the SRAM
 
   integer k;
   always @(posedge clk) begin
@@ -46,12 +48,13 @@ module tb_host (
 
   always @(posedge clk) begin
     if (imem_we) imem[imem_addr] <= imem_wdata;
+    if (imem_re) imem_q <= imem[imem_addr];
   end
 
   pemu_host_spi u_host (
       .clk(clk), .rst_n(rst_n), .sck(s[0]), .csn(s[1]), .mosi(s[2]), .miso(miso),
       .reg_we(reg_we), .reg_addr(reg_addr), .reg_wdata(reg_wdata), .reg_rdata(regs[reg_addr]),
-      .imem_we(imem_we), .imem_addr(imem_addr), .imem_wdata(imem_wdata), .imem_rdata(imem[imem_addr]),
+      .imem_we(imem_we), .imem_re(imem_re), .imem_addr(imem_addr), .imem_wdata(imem_wdata), .imem_rdata(imem_q),
       .tx_push(tx_push), .tx_wdata(tx_wdata), .tx_full(tx_full),
       .rx_pop(rx_pop), .rx_rdata(rx_rdata), .rx_empty(rx_empty),
       .err_set(err_set)

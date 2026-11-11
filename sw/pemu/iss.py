@@ -69,6 +69,7 @@ class Config:
         self.crc_on_out = 0
         self.crc_on_in = 0
         self.poly = 0
+        self.own = 0
         for k, v in kw.items():
             if not hasattr(self, k):
                 raise KeyError(k)
@@ -145,10 +146,12 @@ class Engine:
         self.pins_dir = 0
 
     def restart(self, pins):
-        keep = (self.pins_out, self.pins_dir, self.crc)
+        keep = (self.pins_out, self.crc)
         self.reset()
-        self.pins_out, self.pins_dir, self.crc = keep
+        self.pins_out, self.crc = keep
+        self.pins_dir = self.cfg.own & 0xFFFF
         self.pc = self.cfg.start
+        self.div = self.cfg.clkdiv          # first tick on the next clock
         self.last_pins = pins
 
     # ------------------------------------------------------------------
@@ -204,6 +207,8 @@ class Engine:
             ev.append('op_%d' % op)
             if sc:
                 ev.append('side_count_%d' % sc)
+                if c.side_dir:
+                    ev.append('side_dir')
             if dly_field:
                 ev.append('delay')
             if self.pc == c.wrap_top and c.wrap_top != 63:

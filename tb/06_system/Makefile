@@ -1,0 +1,8 @@
+# System bench: protocol programs on the whole chip against independent protocol device models
+TOPLEVEL    = tt_um_pemu_protocol_emulator
+RTL_SOURCES = project.v pemu_engine.v pemu_fifo.v pemu_sync.v pemu_host_spi.v pemu_imem.v
+MODULE      = test_system
+TESTS       = test_uart_tx test_uart_rx test_uart_concurrent_loopback test_spi_modes test_i2c_eeprom
+SEEDS       = 1
+BUGS        =
+include ../common/cocotb.mk

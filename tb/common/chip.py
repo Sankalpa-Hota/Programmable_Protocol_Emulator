@@ -59,7 +59,7 @@ class Chip:
         cfg.side_count = prog.side_count
         cfg.start = prog.origin if start is None else start
         cfg.clkdiv = clkdiv
-        await self.spi.write_imem(prog.origin, prog.words)
+        await self.spi.write_imem((eng << 6) | prog.origin, prog.words)   # engine's own memory
         await self.config(eng, cfg, own)
         return cfg
 
@@ -82,6 +82,29 @@ class Chip:
 
     async def push(self, eng, words):
         await self.spi.push(eng, list(words))
+
+    async def push_flow(self, eng, words):
+        """Push with flow control: wait for space in the TX FIFO before each word (what a real host does)."""
+        for w in words:
+            while (await self.rd(REG_STATUS) >> eng) & 1:
+                await ClockCycles(self.dut.clk, 50)
+            await self.spi.push(eng, [w])
+
+    async def pop_wait(self, eng, n, timeout_cycles=2_000_000):
+        """Pop n words, waiting for each one to arrive (polls STATUS like host firmware)."""
+        out = []
+        waited = 0
+        for _ in range(n):
+            while not (await self.rd(REG_STATUS) >> (4 + eng)) & 1:
+                await ClockCycles(self.dut.clk, 200)
+                waited += 200
+                if waited > timeout_cycles:
+                    return out
+            out += await self.spi.pop(eng, 1)
+        return out
+
+    async def host_err(self):
+        return (await self.rd(REG_STATUS) >> 12) & 1
 
     async def pop(self, eng, n):
         return await self.spi.pop(eng, n)

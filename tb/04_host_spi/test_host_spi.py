@@ -68,15 +68,15 @@ class Bench:
     async def write_imem(self, addr, vals):
         await self.spi.write_imem(addr, vals)
         for k, v in enumerate(vals):
-            self.imem[(addr + k) & 63] = v
+            self.imem[(addr + k) & 0xFF] = v
         self.cov.hit("write_imem")
 
     async def read_imem(self, addr, n):
         got = await self.spi.read_imem(addr, n)
-        exp = [self.imem.get((addr + k) & 63) for k in range(n)]
+        exp = [self.imem.get((addr + k) & 0xFF) for k in range(n)]
         for k, (g, e) in enumerate(zip(got, exp)):
             if e is not None:
-                self.chk.check("read_imem @%02x" % ((addr + k) & 63), g, e)
+                self.chk.check("read_imem @%02x" % ((addr + k) & 0xFF), g, e)
         self.cov.hit("read_imem")
 
     async def push(self, eng, vals):
@@ -157,14 +157,14 @@ async def test_regs(dut):
 
 @cocotb.test()
 async def test_imem(dut):
-    """Program memory burst write and read-back, address wraps at 64."""
+    """Program memory burst write and read-back over all 4 engine regions, wrapping at 256."""
     b = Bench(dut)
     await b.start()
-    words = [random.getrandbits(16) for _ in range(64)]
+    words = [random.getrandbits(16) for _ in range(256)]
     await b.write_imem(0, words)
-    await b.read_imem(0, 64)
-    await b.write_imem(62, [0x1234, 0x5678, 0x9ABC])
-    await b.read_imem(60, 8)
+    await b.read_imem(0, 256)
+    await b.write_imem(254, [0x1234, 0x5678, 0x9ABC])
+    await b.read_imem(250, 10)
     b.finish()
 
 
@@ -233,9 +233,9 @@ async def test_random(dut):
         elif kind == "rr":
             await b.read_regs(random.getrandbits(8), random.randint(1, 5))
         elif kind == "wm":
-            await b.write_imem(random.getrandbits(6), [random.getrandbits(16) for _ in range(random.randint(1, 5))])
+            await b.write_imem(random.getrandbits(8), [random.getrandbits(16) for _ in range(random.randint(1, 5))])
         elif kind == "rm":
-            await b.read_imem(random.getrandbits(6), random.randint(1, 5))
+            await b.read_imem(random.getrandbits(8), random.randint(1, 5))
         elif kind == "push":
             eng = random.getrandbits(2)
             await b.push(eng, [random.getrandbits(16) for _ in range(random.randint(1, 3))])

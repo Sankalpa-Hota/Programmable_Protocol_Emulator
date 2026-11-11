@@ -1,9 +1,9 @@
 # Block-level bench: pemu_engine in lock step with the reference model
 TOPLEVEL    = tb_engine
-RTL_SOURCES = pemu_engine.v pemu_fifo.v
+RTL_SOURCES = pemu_engine.v pemu_fifo.v pemu_imem.v
 TB_SOURCES  = tb_engine.v
 MODULE      = test_engine
-TESTS       = test_uart_tx test_jmp_and_regs test_shift_justify test_side_set_delay test_wait_irq_timer test_crc16_usb test_wrap_restart_clkdiv test_osre_loop test_random
+TESTS       = test_uart_tx test_jmp_and_regs test_shift_justify test_side_set_delay test_wait_irq_timer test_crc16_usb test_wrap_restart_clkdiv test_osre_loop test_fifo_backpressure test_random
 SEEDS_RANDOM ?= 1 2 3 4 5 6 7 8
 BUGS        = BUG_XDEC_BEFORE_TEST BUG_OSRE_COND BUG_EDGE_AS_LEVEL BUG_IRQ_WAIT_NO_CLEAR BUG_NO_PULL_JUSTIFY BUG_AUTOPUSH_NO_STALL BUG_CRC_MSB_ORDER BUG_WRAP_IGNORED BUG_SIDE_ONLY_ON_DONE BUG_DELAY_EXTRA
 BUG_TESTS   = test_uart_tx|test_jmp_and_regs|test_shift_justify|test_side_set_delay|test_wait_irq_timer|test_crc16_usb|test_wrap_restart_clkdiv|test_random

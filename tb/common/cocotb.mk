@@ -15,9 +15,11 @@ SIM            ?= icarus
 TOPLEVEL_LANG  ?= verilog
 SEEDS          ?= 1 2 3
 SEED           ?= 1
-VERILOG_SOURCES = $(addprefix $(ROOT)/src/,$(RTL_SOURCES)) $(addprefix $(CURDIR)/,$(TB_SOURCES))
+# the IHP SRAM simulation models (FUNCTIONAL view) are added for benches that use pemu_imem
+SRAM_MODELS     = $(if $(findstring pemu_imem,$(RTL_SOURCES)),$(wildcard $(ROOT)/test/models/*.v))
+VERILOG_SOURCES = $(addprefix $(ROOT)/src/,$(RTL_SOURCES)) $(addprefix $(CURDIR)/,$(TB_SOURCES)) $(SRAM_MODELS)
 COCOTB_TEST_MODULES = $(MODULE)
-COMPILE_ARGS   += -g2012 -I$(ROOT)/src $(DEFINES)
+COMPILE_ARGS   += -g2012 -I$(ROOT)/src -DFUNCTIONAL $(DEFINES)
 SIM_BUILD      ?= sim_build/rtl$(if $(BUG),_$(BUG))
 ifneq ($(BUG),)
 DEFINES        += -D$(BUG)

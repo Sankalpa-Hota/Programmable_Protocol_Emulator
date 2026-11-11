@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Area study: synthesize the RTL to IHP sg13cmos5l standard cells with Yosys + ABC and
+# write reports/synth/area_<tag>.txt (cell counts and total cell area in um^2).
+# The liberty file comes from the IHP Open PDK (dev branch):
+#   ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
+# This is an estimate for architecture decisions; the sign-off numbers come from the
+# Tiny Tapeout LibreLane flow.
+set -eu
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+TAG="${1:-current}"
+LIB="$ROOT/pdk/sg13cmos5l_stdcell_typ.lib"
+OUT="$ROOT/reports/synth"
+mkdir -p "$OUT"
+cd "$ROOT/src"
+SRCS="project.v pemu_engine.v pemu_fifo.v pemu_sync.v pemu_host_spi.v"
+cat > "$OUT/synth_$TAG.ys" <<YS
+read_verilog -DSYNTHESIS $SRCS
+synth -flatten -top tt_um_pemu_protocol_emulator
+dfflibmap -liberty $LIB
+abc -liberty $LIB
+opt_clean
+tee -o $OUT/area_$TAG.txt stat -liberty $LIB
+YS
+~/.local/bin/uv run --no-project --with yowasp-yosys yowasp-yosys -q -s "$OUT/synth_$TAG.ys" > "$OUT/synth_$TAG.log" 2>&1
+grep -E "Chip area|Number of cells" "$OUT/area_$TAG.txt"
