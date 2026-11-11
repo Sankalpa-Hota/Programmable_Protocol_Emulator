@@ -13,7 +13,9 @@
 
   "//": "PL_TARGET_DENSITY_PCT - You can increase this if Global Placement fails with error GPL-0302.",
   "//": "Users have reported that values up to 80 worked well for them.",
-  "PL_TARGET_DENSITY_PCT": 60,
+  "//": "Run 3 (2026-11-11): 22% of routing tiles overflowed at density 60 and detailed routing did not",
+  "//": "converge in 6 hours (only Metal2-Metal4 route signals on CMOS5L). Spread the cells: the die has room.",
+  "PL_TARGET_DENSITY_PCT": 45,
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
@@ -30,6 +32,10 @@
   "//": "If you need a custom clock configuration, read the following documentation first:",
   "//": "https://tinytapeout.com/faq/#how-can-i-map-an-additional-external-clock-to-one-of-the-gpios",
   "CLOCK_PORT": "clk",
+
+  "//": "Area-oriented synthesis: fewer, smaller cells and fewer wires (the default DELAY 4 upsized the",
+  "//": "netlist to 504k um^2). Ken Pettit's CMOS5L SRAM design signs off with AREA 0.",
+  "SYNTH_STRATEGY": "AREA 0",
 
   "//": "Configuration docs: https://librelane.readthedocs.io/en/latest/reference/configuration.html",
 
