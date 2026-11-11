@@ -13,6 +13,7 @@
     ldi x, 255
     mov x, ::x              ; X = 0xff00: the filler byte, left-justified like a pulled byte
 start:
+    set event, 1            ; re-arm the CS event (events are one-shot)
     wait 0 inpin 2          ; frame starts when CS goes low
     pull ifempty noblock    ; replace a stale filler with queued data; keep a real prefetched byte
     jmp first

@@ -20,7 +20,7 @@ PERIOD_NS = 20
 BINS = ["uart_tx_115200", "uart_tx_1M", "uart_rx_115200", "uart_rx_1M", "uart_rx_framing_error",
         "uart_concurrent", "spi_mode0", "spi_mode1", "spi_mode2", "spi_mode3",
         "i2c_100k", "i2c_400k", "i2c_stretch", "i2c_nack_addr", "i2c_repeated_start",
-        "spi_target", "spi_target_filler", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
+        "spi_target", "spi_target_filler", "spi_target_rearm", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
         "jtag_idcode", "jtag_bypass"]
 
 # engine pin assignment used by the system tests
@@ -209,6 +209,10 @@ async def test_i2c_eeprom(dut):
             nack = await chip.pop_wait(0, 1)
             chk.check("NACK on wrong address", nack, [1])
             cov.hit("i2c_nack_addr", nack == [1])
+            await Timer(int(1e9 / f_scl * 4), unit="ns")          # let the STOP finish
+            chk.check("bus released (STOP) after the NACK", (bus.line(SDA), bus.line(SCL)), (1, 1))
+            chk.check("target saw STOP after the NACK", dev.log[-1] if dev.log else None, "P")
+            cov.hit("i2c_stop_after_nack", dev.log and dev.log[-1] == "P")
         await chip.stop(0b0001)
         dev.stop()
     await end(chip, wave, chk, cov)
@@ -244,6 +248,12 @@ async def test_spi_target(dut):
     got = await ctl.frame([0xAB])                                                 # second frame
     chk.check("second frame MISO", got, [0x77])
     chk.check("second frame MOSI", await chip.pop_wait(0, 1), [0xAB])
+    # third whole frame: proves the one-shot CS event is re-armed by the program after every frame
+    await chip.push_flow(0, [0x5A])
+    got = await ctl.frame([0x99])
+    chk.check("third frame MISO (event re-armed)", got, [0x5A])
+    chk.check("third frame MOSI", await chip.pop_wait(0, 1), [0x99])
+    cov.hit("spi_target_rearm", got == [0x5A])
     await end(chip, wave, chk, cov)
 
 

@@ -452,11 +452,11 @@ An engine pin set to value 0 behaves as an open-drain driver when only its direc
 
 ```schemdraw
 d += elm.Vdd().label('VDD')
-d += elm.Resistor().down().label('pull-up', 'right')
+d += elm.Resistor().down().label('pull-up', loc='bottom')
 d += (n := elm.Dot())
 d += elm.Line().right(3).label('SDA or SCL line', 'right')
 d += elm.Line().at(n.start).down(0.8)
-d += elm.Switch().down().label('pin direction = 1: pull low', 'right')
+d += elm.Switch().down().label('pin direction = 1: pull low', loc='bottom')
 d += elm.Ground()
 ```
 

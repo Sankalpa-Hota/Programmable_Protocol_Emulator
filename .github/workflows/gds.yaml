@@ -7,6 +7,8 @@ on:
 jobs:
   gds:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write # the diagnostics step pushes a summary to the 'diagnostics' branch
     steps:
       - name: checkout repo
         uses: actions/checkout@v6
@@ -17,6 +19,37 @@ jobs:
         uses: TinyTapeout/tt-gds-action@ttihp27a
         with:
           pdk: ihp-sg13cmos5l # or ihp-sg13g2
+
+      # Always write a short diagnosis of the flow run (which step failed, routing congestion, detailed
+      # routing violations, timing, area) and push it to the 'diagnostics' branch, so it can be read with
+      # a plain git fetch even when the Actions log / artifact download service is unavailable.
+      - name: Diagnostics summary
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          f=run-${{ github.run_id }}.txt
+          W=runs/wokwi
+          {
+            echo "run ${{ github.run_id }}  commit ${{ github.sha }}  $(date -u)"
+            echo "== flow steps present"; ls $W 2>/dev/null | grep -E '^[0-9]+-' | tail -70
+            echo "== error.log"; head -80 $W/error.log 2>/dev/null
+            echo "== flow.log tail"; tail -60 $W/flow.log 2>/dev/null
+            echo "== synthesis"; grep -h -E "Chip area|Number of cells" $W/*-yosys-synthesis/reports/stat.rpt 2>/dev/null | tail -4
+            echo "== floorplan utilisation"; grep -h -E "IFP-0102|IFP-0104" $W/*-openroad-floorplan/*.log 2>/dev/null | tail -3
+            echo "== global placement overflow"; grep -h -E "GPL-0041|GPL-0042|GPL-0019|GPL-0047" $W/*-openroad-globalplacement/*.log 2>/dev/null | tail -12
+            echo "== global routing congestion"; grep -h -A12 "Final congestion report" $W/*-openroad-globalrouting/*.log 2>/dev/null | head -30
+            grep -h -E "GRT-0018|GRT-0115|GRT-0116" $W/*-openroad-globalrouting/*.log 2>/dev/null | tail -4
+            echo "== detailed routing violations per iteration"; grep -h -E "DRT-0195|Number of violations" $W/*-openroad-detailedrouting/*.log 2>/dev/null | tail -90
+            echo "== timing summaries"; for r in $W/*-openroad-sta*/summary.rpt; do echo "-- $r"; cat "$r"; done 2>/dev/null | tail -120
+            echo "== final metrics"; head -150 $W/final/metrics.csv 2>/dev/null
+          } > "$f" 2>&1
+          url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          if git clone -q --depth 1 --branch diagnostics "$url" dg 2>/dev/null; then :; else
+            mkdir dg && cd dg && git init -q && git checkout -q -b diagnostics && git remote add origin "$url" && cd ..
+          fi
+          cp "$f" dg/ && cd dg && git config user.name "PEMU CI" && git config user.email "ci@users.noreply.github.com"
+          git add "$f" && git commit -q -m "diagnostics for run ${{ github.run_id }}" && git push -q origin diagnostics
 
   precheck:
     needs: gds

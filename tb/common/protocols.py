@@ -259,6 +259,19 @@ class I2cEeprom:
             v = (v << 1) | bit
         return v, None
 
+    async def _watch_stop(self):
+        """After a NACK the target stays off the bus but still records the controller's STOP."""
+        b = self.bus
+        await self._scl(0)
+        while True:
+            await self._scl(1)
+            level = b.line(self.sda)
+            while b.line(self.scl) == 1:
+                if b.line(self.sda) != level:
+                    self.log.append("P" if level == 0 else "S")
+                    return
+                await Timer(10, unit="ns")
+
     async def _ack(self, ack=True, first_bit=None):
         """Drive the ACK bit (SCL is low on entry), then optionally stretch the clock after it.
         first_bit: for a read, the first data bit is put on SDA before SCL is released."""
@@ -293,6 +306,7 @@ class I2cEeprom:
                 first = False
                 if (v >> 1) != self.addr:
                     self.log.append("addr %02x NACK" % (v >> 1))
+                    await self._watch_stop()
                     return
                 self.log.append("addr %02x %s" % (v >> 1, "R" if v & 1 else "W"))
                 if v & 1:
@@ -346,6 +360,32 @@ class SpiControllerModel:
         bus.drive(cs, 1)
         bus.drive(sck, 0)
         bus.drive(mosi, 0)
+
+    async def frame_partial(self, data, bits):
+        """Like frame(), but CS rises after `bits` bits (an aborted frame)."""
+        b = self.bus
+        b.drive(self.cs, 0)
+        await Timer(2 * self.half, unit="ns")
+        got, n = [], 0
+        for byte in data:
+            rx = 0
+            for k in range(7, -1, -1):
+                if n == bits:
+                    break
+                b.drive(self.mosi, (byte >> k) & 1)
+                await Timer(self.half, unit="ns")
+                rx = (rx << 1) | b.line(self.miso)
+                b.drive(self.sck, 1)
+                await Timer(self.half, unit="ns")
+                b.drive(self.sck, 0)
+                n += 1
+            got.append(rx)
+            if n == bits:
+                break
+        await Timer(self.half, unit="ns")
+        b.drive(self.cs, 1)
+        await Timer(4 * self.half, unit="ns")
+        return got
 
     async def frame(self, data):
         b = self.bus

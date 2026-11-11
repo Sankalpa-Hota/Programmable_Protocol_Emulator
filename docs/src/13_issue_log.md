@@ -72,7 +72,7 @@ after   | xx=====xxx | 1 2 3 4 5
 | **Fix** | The CRC width now follows the polynomial. In reflected form the top set bit of POLY is bit (width - 1), so the hardware smears it right to form a mask and ANDs every CRC write and step with it. One instruction (`MOV CRC, ~null`) now initialises CRC5, CRC16 and CRC32 correctly, and no width register is needed. |
 | **Why this fix is best** | Alternatives were: a separate CRC width register (one more register to program and get wrong); asking programs to clear the upper half by hand (two more instructions and an easy mistake); fixed CRC16 and CRC32 modes (less general). Deriving the width from the polynomial costs about 32 OR gates per engine and cannot be misconfigured. |
 | **How to think about it** | When a register is wider than the value it holds, ask what the unused bits do on every operation. Shifts move unused bits into used ones. |
-| **Other ways to catch it** | Compare against standard check values for every supported CRC (done for CRC-16/USB; CRC5 and CRC32 are covered in the system tests); an assertion that bits above the CRC width are always 0. |
+| **Other ways to catch it** | Compare against standard check values for every supported CRC (done on the RTL for CRC-16/USB; CRC5, CRC32 and CAN CRC15 are checked so far only against a Python model of the same update rule, and RTL tests for them are still to add); an assertion that bits above the CRC width are always 0. |
 
 
 **Before and after** (CRC-16/USB, POLY 0x0000A001, whose top set bit is bit 15):
