@@ -90,8 +90,8 @@ What the tables teach:
 
 | # | Idea | Verdict | Reason / evidence |
 |---|---|---|---|
-| P1 | Target 50 MHz, aim for 60 MHz | ADOPT | The demo board supports 60 MHz. 60 MHz gives 6 clocks per 10 Mbit/s bit (exact Manchester halves); 50 MHz gives round UART dividers. Choose after STA. |
-| P2 | The critical path is SRAM output -> decode -> next PC -> SRAM address | EVALUATE | Measured in STA. If it limits the clock, pipeline the fetch with a 2-entry fetch-ahead (fetch PC+1 and the jump target) or register the decode. |
+| P1 | Target 50 MHz, aim for 60 MHz | MEASURED | Run 5 STA at 20 ns: typical corner (1.20 V, 25 C) +4.26 ns slack, so about 63 MHz in typical silicon; slow corner (1.08 V, 125 C) -5.38 ns. Sign-off is now 25 ns (40 MHz) in the slow corner, with 50 MHz the normal operating clock on the demo board (section 7, diagnosis of run 5). 60 MHz is not guaranteed. |
+| P2 | The critical path is SRAM output -> decode -> execute | MEASURED, partly fixed | Run 5: every failing slow-corner path starts at an SRAM output. The worst ones end in the line-coder flops through the pin-write unit; that link was cut (line level taken from the pin register one clock later). A fetch pipeline stage would remove the rest but adds one clock to every jump and changes every program's timing; rejected for this tape-out. |
 | P3 | Fractional clock divider (CLKDIV with 4 fraction bits) | EVALUATE | Removes baud error at odd rates (for example 115200 at 50 MHz is 0.5% off with integer division). PIO has this. Costs 4 flops and an adder per engine. High value for UART accuracy at high baud. |
 | P4 | Faster host interface (SCK up to clk/4 using oversampled edge detection, or a quad-SPI mode on uio) | EVALUATE | Host bandwidth limits sustained streaming (10BASE-T needs 10 Mbit/s; SPI at clk/8 gives about 5 Mbit/s of payload). |
 | P5 | Deeper TX FIFO for one engine (for example, use another engine's SRAM as a 64-word buffer) | EVALUATE | Lets an Ethernet frame be buffered. Large change; only if 10BASE-T frames are a priority. |
@@ -165,12 +165,64 @@ Global routing | plan wires per tile -then-> Detailed routing | exact wires and 
 
 | Run | Commit | Result | What it showed | Change made |
 |---|---|---|---|---|
-| 1 | 8a2c831 / 08933d0 | failed at lint | `MODMISSING`: the flow could not find the SRAM macro module (the macro blackbox was missing) | `src/sram_bb.v` blackbox, `MACROS` and `PDN_MACRO_CONNECTIONS` in `src/config.json`, the `Project.ExtendPowerStripes` step (from the Tiny Tapeout CMOS5L SRAM example, which is adapted from a community CMOS5L SRAM design) |
+| 1 | 8a2c831 / 08933d0 | failed at lint | `MODMISSING`: the flow could not find the SRAM macro module (the macro blackbox was missing) | `src/sram_bb.v` blackbox, `MACROS` and `PDN_MACRO_CONNECTIONS` in `src/config.json`, the `Project.ExtendPowerStripes` step (from the Tiny Tapeout CMOS5L SRAM example, which is adapted from Ken Pettit's CMOS5L SRAM design) |
 | 2 | dd2745a | failed at global placement | `GRT-0010 Instance _51418_ is not placed`: synthesis had used the I/O pad cell `sg13cmos5l_IOPadOut16mA` as a buffer (issue PD1 in 13 Issue log) | `src/synth_exclude.cells`, `src/pnr_exclude.cells` (PDK lists plus all 22 I/O cells) |
 | 3 | 1fb4404 | cancelled at the 6-hour limit in detailed routing | Placement, CTS, timing repair, global routing (62 min) and antenna repair passed. Detailed routing stalled at 20 violations. Global routing report: Metal2 83%, **Metal3 95% (11,151 overflow)**, Metal4 33%; wirelength 4.47 m; 41,410 instances; utilisation about 50% (flow synthesis 504k um^2 with the default DELAY 4 strategy) | Run 4: `SYNTH_STRATEGY AREA 0`, `PL_TARGET_DENSITY_PCT 45` |
 | 4 | ac96606 | cancelled by us | Stopped to analyse the congestion fully before using another 6 hours (see below) | Engine slices (configuration registers next to each engine) |
 
-The next run uses the engine slices, the area-oriented synthesis and placement density 45, and two "fail fast" settings now in `src/config.json`: `GRT_ALLOW_CONGESTION` 0 (global routing stops the run if any overflow remains, so a congested floorplan costs about an hour instead of six and still leaves the full reports) and `DRT_OPT_ITERS` 40 (caps detailed routing). Its results will be added here.
+| 5 | af50bd9 | full flow finished in 1 h 29 min, then failed the setup check | Routing converged: 0 DRC, LVS clean, 0 antenna violations, hold met in every corner. Setup met in the typical (+4.26 ns) and fast (+9.42 ns) corners but not in the slow corner: worst slack -5.38 ns, 557 failing paths, total -659 ns. 125 max-slew and 21 max-cap warnings (reported, not errors). Standard-cell utilisation 36.8%, 31,837 cells, 2,377 flops, global-route wirelength 2.67 m | Run 7: line-coder path cut in the RTL, `CLOCK_PERIOD` 25, post-routing timing and slew/cap repair |
+| 6 | 341646f | started after a GitHub Actions outage kept it queued for hours; same 20 ns settings as run 5 | Expected to fail the same slow-corner check; kept as a routability check of the newest RTL (fractional divider, coder hand-back) | none |
+
+Run 4 to run 5 used the engine slices, the area-oriented synthesis and placement density 45, and two "fail fast" settings in `src/config.json`: `GRT_ALLOW_CONGESTION` 0 (global routing stops the run if any overflow remains, so a congested floorplan costs about an hour instead of six and still leaves the full reports) and `DRT_OPT_ITERS` 40 (caps detailed routing). Together they turned a run that could not route in 6 hours into one that routes cleanly in 1.5 hours.
+
+### Diagnosis of run 5 (setup timing in the slow corner)
+
+**What the check means.** Static timing analysis (STA) checks every path from one flip-flop to the next: the data must arrive before the next clock edge, minus the capturing flop's setup time and a 0.25 ns clock uncertainty. The flow checks three corners: fast (1.32 V, -40 C), typical (1.20 V, 25 C) and slow (1.08 V, 125 C). Cells are about 1.6 times slower in the slow corner than in the typical one. The Tiny Tapeout flow requires setup to pass in **every** corner.
+
+**The worst path, step by step** (from `56-openroad-stapostpnr/nom_slow_1p08V_125C/max.rpt` in the run 5 artifact):
+
+```hflow
+Clock tree | 1.17 ns to the SRAM -then-> SRAM imem1 | clock to output 5.37 ns | you -then-> Decode | about 30 gates and fanout buffers -then-> Pin-write unit | rotate and mask, 16 bits -then-> coder_lvl flop | data at 25.77 ns
+```
+
+| Part of the path | Time (ns) |
+|---|---|
+| Clock edge to the SRAM clock pin | 1.17 |
+| SRAM clock to `A_DOUT[1]` | 5.37 |
+| Decode, execute, pin-write unit, line-coder next state | 19.23 |
+| Data arrives at `eng[1].u_slice.u_eng.coder_lvl` | 25.77 |
+| Required (next edge 20 ns, plus the capture clock tree, minus setup and uncertainty) | 20.40 |
+| Slack | -5.38 |
+
+The 557 failing paths sort into three groups:
+
+| Group | Endpoints | Worst slack (ns) |
+|---|---|---|
+| Line-coder level (`coder_lvl`, `line`) through the pin-write unit | 8 flops, all four engines | -5.38 |
+| Pin values and directions (`pins_out_r`, the per-engine `pdir`) | 127 | -3.06 |
+| Receive FIFO words (autopush and PUSH) | 254 | -2.80 |
+| CRC registers | 109 | -1.80 |
+| SRAM address and write inputs (next PC) | 10 | -1.63 |
+| OSR, Y, shift counters, serializer buffer, ISR, PC, X | 49 | -0.91 to -0.29 |
+
+**Why it happens.** The engine is built to run one instruction per clock with no fetch stage: the SRAM is read with the address of the next PC (`fetch_pc`), so on the clock edge the SRAM output already holds the instruction, and decode plus execute happen in the same cycle (see 08 Program memory). That removes a cycle from every jump, which programs rely on for exact bit timing. The price is that every path starts with the SRAM's clock-to-output time, 5.37 ns in the slow corner, a quarter of the 20 ns cycle before any logic runs.
+
+**The fix, and why each part.**
+
+1. **RTL: take the line level from the pin register (outlier group).** On a raw pin write (`SET PINS` or `MOV PINS` while the coder is on), the line coder must learn the new pin level. The old code took it from `nx_pout[out_base]`, the output of the full pin-write unit, in the same cycle, so the 16-bit rotate-and-mask sat in front of the coder flops. Now a flag `line_pend` is set, and one clock later the level is read from `pins_out_r[out_base]` (`line_e`). Nothing can observe the difference: the raw write also takes the pin away from the coder (`coder_own` = 0) for that clock. The engine bench compares `line_e` and `lvl_e` against the reference model every clock, so the change is checked cycle by cycle. This removes about 2.3 ns from the worst group.
+2. **Flow: sign off at 25 ns (40 MHz) in the slow corner.** After step 1 the worst path is about -3.1 ns at 20 ns, so 25 ns leaves about 1.9 ns of margin in the slow corner. The typical corner already met 20 ns with 4.26 ns to spare, so a demo board at room temperature runs at 50 MHz as all the benches assume.
+3. **Flow: repair after global routing** (`RUN_POST_GRT_DESIGN_REPAIR`, `RUN_POST_GRT_RESIZER_TIMING`). Run 5 repaired timing only after clock-tree synthesis, using estimated wires. The worst path showed chains of the smallest buffers (`buf_1`) on decode nets with slews of 0.4 to 1.3 ns. Repairing again with the real global-route wires upsizes those and also removes most max-slew and max-cap warnings.
+
+**Alternatives considered.**
+
+| Option | What it costs | Verdict |
+|---|---|---|
+| Register the SRAM output (a fetch stage) | Every jump and every pin event costs one more clock; the cycle-exact model, all examples and the bit timing of every protocol would change; about 64 more flops | Rejected for this tape-out; the cleanest fix if a 60 MHz worst-case clock is ever needed |
+| Only check the typical and fast corners (`TIMING_VIOLATION_CORNERS`) | Nothing in area, but hides a real failure at high temperature and low supply | Rejected: a chip must work at every corner it is checked at |
+| Timing-driven placement (`PL_TIMING_DRIVEN`) | Pulls critical cells together, which re-crowds Metal3 (the run 3 problem) | Rejected for now; keep routability first |
+| 25 ns sign-off plus RTL cut plus post-route repair | 40 MHz guaranteed in the worst corner instead of 50 MHz | **Chosen** |
+
+Next: run 7 with these changes. Its results will be added here.
 
 ### Diagnosis of run 3
 

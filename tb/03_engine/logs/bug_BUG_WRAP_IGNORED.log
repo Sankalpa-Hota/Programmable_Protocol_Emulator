@@ -50,7 +50,7 @@
  15535.01ns INFO     cocotb.tb_engine                   checks=2257 errors=151
  15535.01ns WARNING  .._clkdiv.test_wrap_restart_clkdiv 151 mismatches
                                                         assert 151 == 0
-                                                         +  where 151 = <pemu_tb.Checker object at 0x109fc0b50>.errors
+                                                         +  where 151 = <pemu_tb.Checker object at 0x10ba9c750>.errors
                                                         Traceback (most recent call last):
                                                           File "./tb/03_engine/test_engine.py", line 452, in test_wrap_restart_clkdiv
                                                             b.finish()
@@ -60,7 +60,7 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 151 mismatches
                                                         assert 151 == 0
-                                                         +  where 151 = <pemu_tb.Checker object at 0x109fc0b50>.errors
+                                                         +  where 151 = <pemu_tb.Checker object at 0x10ba9c750>.errors
  15535.01ns WARNING  cocotb.regression                  test_engine.test_wrap_restart_clkdiv failed
  15535.01ns INFO     cocotb.regression                  running test_engine.test_fifo_backpressure (8/17)
                                                             RX FIFO full stalls an autopush IN; TX FIFO empty stalls an autopull OUT; both resume with no loss.
@@ -84,23 +84,9 @@
  22905.01ns INFO     cocotb.regression                  test_engine.test_coder_usb_tx passed
  22905.01ns INFO     cocotb.regression                  running test_engine.test_coder_manchester (12/17)
                                                             Manchester (IEEE 802.3: 1 = low then high) at 6 clocks per bit with a differential pair.
- 24480.01ns ERROR    cocotb.tb_engine                   MISMATCH differential pair complementary: got 0x0 expected 0x1
  24480.01ns INFO     test                               coverage this run: 13 of 110 bins
- 24480.01ns INFO     cocotb.tb_engine                   checks=6289 errors=1
- 24480.01ns WARNING  ..manchester.test_coder_manchester 1 mismatches
-                                                        assert 1 == 0
-                                                         +  where 1 = <pemu_tb.Checker object at 0x109fcc890>.errors
-                                                        Traceback (most recent call last):
-                                                          File "./tb/03_engine/test_engine.py", line 618, in test_coder_manchester
-                                                            b.finish()
-                                                          File "./tb/03_engine/test_engine.py", line 201, in finish
-                                                            self.chk.finish()
-                                                          File "./tb/common/pemu_tb.py", line 123, in finish
-                                                            assert self.errors == 0, "%d mismatches" % self.errors
-                                                        AssertionError: 1 mismatches
-                                                        assert 1 == 0
-                                                         +  where 1 = <pemu_tb.Checker object at 0x109fcc890>.errors
- 24480.01ns WARNING  cocotb.regression                  test_engine.test_coder_manchester failed
+ 24480.01ns INFO     cocotb.tb_engine                   checks=6289 errors=0
+ 24480.01ns INFO     cocotb.regression                  test_engine.test_coder_manchester passed
  24480.01ns INFO     cocotb.regression                  running test_engine.test_coder_usb_rx (13/17)
                                                             Deserializer: NRZI decode, destuffing and clock recovery on a stream sent 1% slow;
  30005.01ns INFO     test                               coverage this run: 15 of 110 bins
@@ -122,9 +108,9 @@
  34680.01ns INFO     cocotb.tb_engine                   checks=18985 errors=2117
  34680.01ns WARNING  .._divider.test_fractional_divider 2117 mismatches
                                                         assert 2117 == 0
-                                                         +  where 2117 = <pemu_tb.Checker object at 0x109fb8cd0>.errors
+                                                         +  where 2117 = <pemu_tb.Checker object at 0x10ba7e810>.errors
                                                         Traceback (most recent call last):
-                                                          File "./tb/03_engine/test_engine.py", line 682, in test_fractional_divider
+                                                          File "./tb/03_engine/test_engine.py", line 683, in test_fractional_divider
                                                             b.finish()
                                                           File "./tb/03_engine/test_engine.py", line 201, in finish
                                                             self.chk.finish()
@@ -132,7 +118,7 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 2117 mismatches
                                                         assert 2117 == 0
-                                                         +  where 2117 = <pemu_tb.Checker object at 0x109fb8cd0>.errors
+                                                         +  where 2117 = <pemu_tb.Checker object at 0x10ba7e810>.errors
  34680.01ns WARNING  cocotb.regression                  test_engine.test_fractional_divider failed
  34680.01ns INFO     cocotb.regression                  running test_engine.test_mov_counters (15/17)
                                                             MOV x, %isr / %osr read the shift counters (for partial bytes and variable-length frames).
@@ -160,9 +146,9 @@
 110525.02ns INFO     cocotb.tb_engine                   checks=312895 errors=9043
 110525.02ns WARNING  ..otb.Test test_random.test_random 9043 mismatches
                                                         assert 9043 == 0
-                                                         +  where 9043 = <pemu_tb.Checker object at 0x10a0c74d0>.errors
+                                                         +  where 9043 = <pemu_tb.Checker object at 0x10bc22cd0>.errors
                                                         Traceback (most recent call last):
-                                                          File "./tb/03_engine/test_engine.py", line 803, in test_random
+                                                          File "./tb/03_engine/test_engine.py", line 804, in test_random
                                                             b.finish()
                                                           File "./tb/03_engine/test_engine.py", line 201, in finish
                                                             self.chk.finish()
@@ -170,30 +156,30 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 9043 mismatches
                                                         assert 9043 == 0
-                                                         +  where 9043 = <pemu_tb.Checker object at 0x10a0c74d0>.errors
+                                                         +  where 9043 = <pemu_tb.Checker object at 0x10bc22cd0>.errors
 110525.02ns WARNING  cocotb.regression                  test_engine.test_random failed
 110525.02ns INFO     cocotb.regression                  **********************************************************************************************
                                                         ** TEST                                  STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **********************************************************************************************
-                                                        ** test_engine.test_uart_tx               PASS        9135.00           0.21      44353.68  **
-                                                        ** test_engine.test_jmp_and_regs          PASS         915.00           0.02      38289.82  **
-                                                        ** test_engine.test_shift_justify         PASS        1305.00           0.03      39077.65  **
-                                                        ** test_engine.test_side_set_delay        PASS         695.00           0.02      37940.46  **
-                                                        ** test_engine.test_wait_irq_timer        PASS         755.00           0.02      38727.38  **
-                                                        ** test_engine.test_crc16_usb             PASS        2135.00           0.05      41377.71  **
-                                                        ** test_engine.test_wrap_restart_clkdiv   FAIL         595.00           0.02      35594.63  **
-                                                        ** test_engine.test_fifo_backpressure     PASS        1405.00           0.03      40646.69  **
-                                                        ** test_engine.test_event_vector          PASS         515.00           0.01      38692.84  **
-                                                        ** test_engine.test_osre_loop             PASS        1025.00           0.03      40317.74  **
-                                                        ** test_engine.test_coder_usb_tx          PASS        4425.00           0.11      40537.47  **
-                                                        ** test_engine.test_coder_manchester      FAIL        1575.00           0.04      40954.92  **
-                                                        ** test_engine.test_coder_usb_rx          PASS        5525.00           0.14      39735.13  **
-                                                        ** test_engine.test_fractional_divider    FAIL        4675.00           0.12      40060.74  **
-                                                        ** test_engine.test_mov_counters          PASS         485.00           0.01      37365.22  **
-                                                        ** test_engine.test_coder_se0             PASS         915.00           0.02      40036.60  **
-                                                        ** test_engine.test_random                FAIL       74445.00           1.69      43929.91  **
+                                                        ** test_engine.test_uart_tx               PASS        9135.00           0.21      44455.62  **
+                                                        ** test_engine.test_jmp_and_regs          PASS         915.00           0.02      38102.40  **
+                                                        ** test_engine.test_shift_justify         PASS        1305.00           0.03      38979.41  **
+                                                        ** test_engine.test_side_set_delay        PASS         695.00           0.02      38155.99  **
+                                                        ** test_engine.test_wait_irq_timer        PASS         755.00           0.02      39204.93  **
+                                                        ** test_engine.test_crc16_usb             PASS        2135.00           0.05      41306.32  **
+                                                        ** test_engine.test_wrap_restart_clkdiv   FAIL         595.00           0.02      35301.09  **
+                                                        ** test_engine.test_fifo_backpressure     PASS        1405.00           0.03      40236.22  **
+                                                        ** test_engine.test_event_vector          PASS         515.00           0.01      38894.19  **
+                                                        ** test_engine.test_osre_loop             PASS        1025.00           0.03      39767.28  **
+                                                        ** test_engine.test_coder_usb_tx          PASS        4425.00           0.11      41725.97  **
+                                                        ** test_engine.test_coder_manchester      PASS        1575.00           0.04      42848.99  **
+                                                        ** test_engine.test_coder_usb_rx          PASS        5525.00           0.13      40977.82  **
+                                                        ** test_engine.test_fractional_divider    FAIL        4675.00           0.11      41050.12  **
+                                                        ** test_engine.test_mov_counters          PASS         485.00           0.01      37675.95  **
+                                                        ** test_engine.test_coder_se0             PASS         915.00           0.02      39940.35  **
+                                                        ** test_engine.test_random                FAIL       74445.00           1.69      44141.03  **
                                                         **********************************************************************************************
-                                                        ** TESTS=17 PASS=13 FAIL=4 SKIP=0                   110525.02           2.59      42647.65  **
+                                                        ** TESTS=17 PASS=14 FAIL=3 SKIP=0                   110525.02           2.57      42971.75  **
                                                         **********************************************************************************************
-make[2]: *** [results_bug.xml] Error 4
+make[2]: *** [results_bug.xml] Error 3
 make[1]: *** [sim] Error 2

@@ -31,9 +31,9 @@ PASS  test_fifo_backpressure seed 3
 PASS  test_coder_usb_tx seed 1
 PASS  test_coder_usb_tx seed 2
 PASS  test_coder_usb_tx seed 3
-FAIL  test_coder_manchester seed 1
-FAIL  test_coder_manchester seed 2
-FAIL  test_coder_manchester seed 3
+PASS  test_coder_manchester seed 1
+PASS  test_coder_manchester seed 2
+PASS  test_coder_manchester seed 3
 PASS  test_coder_usb_rx seed 1
 PASS  test_coder_usb_rx seed 2
 PASS  test_coder_usb_rx seed 3
@@ -50,4 +50,3 @@ PASS  test_random seed 1
 PASS  test_random seed 2
 PASS  test_random seed 3
 merged functional coverage = 100.0% (110/110 bins)
-make: *** [regress] Error 1

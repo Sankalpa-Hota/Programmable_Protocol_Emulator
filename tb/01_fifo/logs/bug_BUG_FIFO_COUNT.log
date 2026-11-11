@@ -20,7 +20,7 @@
    470.00ns INFO     cocotb.pemu_fifo                   checks=60 errors=5
    470.00ns WARNING  ..b.Test test_corners.test_corners 5 mismatches
                                                         assert 5 == 0
-                                                         +  where 5 = <pemu_tb.Checker object at 0x10b9b4690>.errors
+                                                         +  where 5 = <pemu_tb.Checker object at 0x1073a02d0>.errors
                                                         Traceback (most recent call last):
                                                           File "./tb/01_fifo/test_fifo.py", line 119, in test_corners
                                                             await finish(dut, wave, chk, cov)
@@ -30,7 +30,7 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 5 mismatches
                                                         assert 5 == 0
-                                                         +  where 5 = <pemu_tb.Checker object at 0x10b9b4690>.errors
+                                                         +  where 5 = <pemu_tb.Checker object at 0x1073a02d0>.errors
    470.00ns WARNING  cocotb.regression                  test_fifo.test_corners failed
    470.00ns INFO     cocotb.regression                  running test_fifo.test_random (3/3)
                                                             2000 cycles of random traffic with changing push / pop rates.
@@ -48,7 +48,7 @@
  20550.00ns INFO     cocotb.pemu_fifo                   checks=5346 errors=1238
  20550.00ns WARNING  ..otb.Test test_random.test_random 1238 mismatches
                                                         assert 1238 == 0
-                                                         +  where 1238 = <pemu_tb.Checker object at 0x10b9b19d0>.errors
+                                                         +  where 1238 = <pemu_tb.Checker object at 0x10739da50>.errors
                                                         Traceback (most recent call last):
                                                           File "./tb/01_fifo/test_fifo.py", line 133, in test_random
                                                             await finish(dut, wave, chk, cov)
@@ -58,16 +58,16 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 1238 mismatches
                                                         assert 1238 == 0
-                                                         +  where 1238 = <pemu_tb.Checker object at 0x10b9b19d0>.errors
+                                                         +  where 1238 = <pemu_tb.Checker object at 0x10739da50>.errors
  20550.00ns WARNING  cocotb.regression                  test_fifo.test_random failed
  20550.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_fifo.test_smoke           PASS         170.00           0.00      48416.63  **
-                                                        ** test_fifo.test_corners         FAIL         300.00           0.00      84483.09  **
-                                                        ** test_fifo.test_random          FAIL       20080.00           0.16     129456.61  **
+                                                        ** test_fifo.test_smoke           PASS         170.00           0.00      63817.39  **
+                                                        ** test_fifo.test_corners         FAIL         300.00           0.00      84893.48  **
+                                                        ** test_fifo.test_random          FAIL       20080.00           0.15     132732.19  **
                                                         **************************************************************************************
-                                                        ** TESTS=3 PASS=1 FAIL=2 SKIP=0              20550.00           0.17     121920.73  **
+                                                        ** TESTS=3 PASS=1 FAIL=2 SKIP=0              20550.00           0.16     125524.57  **
                                                         **************************************************************************************
 make[2]: *** [results_bug.xml] Error 2
 make[1]: *** [sim] Error 2

@@ -139,6 +139,7 @@ module pemu_engine (
   reg [2:0]  trun;                 // run length of equal transmitted bits
   reg        tlast;
   reg        coder_lvl;            // registered coder output
+  reg        line_pend;            // a raw pin write just set the line: its level is in pins_out_r
   // RX line coder: deserializer
   reg [15:0] rbuf;                 // received bits, first in bit 0
   reg [4:0]  rcnt;
@@ -708,11 +709,15 @@ module pemu_engine (
   wire [4:0]  ccnt_n    = tx_append ? (c_base + tx_app_n) : c_base;
   wire        mact_n    = (do_ins && tx_raw) ? 1'b0 : (tx_emit ? 1'b1 : ((tick && tx_on) ? 1'b0 : mact));
   wire        cur_n     = tx_emit ? tx_bit : cur;
-  wire        line_n    = (do_ins && tx_raw) ? nx_pout[out_base] :
+  // A raw write sets the line to the written pin level. Taking it from pins_out_r one clock
+  // later (line_e) keeps the pin-write unit out of the line-coder flops (slow-corner setup path).
+  wire        line_e    = line_pend ? pins_out_r[out_base] : line;
+  wire        lvl_e     = line_pend ? pins_out_r[out_base] : coder_lvl;   // coder level as the model sees it (bench only)
+  wire        line_n    = (do_ins && tx_raw) ? line_e :
 `ifdef BUG_NRZI_INVERT
-                          (tx_emit ? ((tx_mode == 2'd2) ? (tx_bit ? ~line : line) : tx_bit) : line);   // planted bug: toggles on 1
+                          (tx_emit ? ((tx_mode == 2'd2) ? (tx_bit ? ~line_e : line_e) : tx_bit) : line_e);   // planted bug: toggles on 1
 `else
-                          (tx_emit ? ((tx_mode == 2'd2) ? (tx_bit ? line : ~line) : tx_bit) : line);
+                          (tx_emit ? ((tx_mode == 2'd2) ? (tx_bit ? line_e : ~line_e) : tx_bit) : line_e);
 `endif
   wire [16:0] tgt_n     = {1'b0, clkdiv} + {16'd0, stretch_n};
   wire [16:0] half_at   = (tgt_n + 17'd1) >> 1;
@@ -777,6 +782,7 @@ module pemu_engine (
       trun        <= 3'd0;
       tlast       <= 1'b0;
       coder_lvl   <= 1'b0;
+      line_pend   <= 1'b0;
       rbuf        <= 16'd0;
       rcnt        <= 5'd0;
       rprev       <= 1'b0;
@@ -811,6 +817,7 @@ module pemu_engine (
       cur         <= 1'b0;
       line        <= pins_out_r[out_base];
       coder_lvl   <= pins_out_r[out_base];
+      line_pend   <= 1'b0;
       trun        <= 3'd0;
       tlast       <= 1'b0;
       rbuf        <= 16'd0;
@@ -843,7 +850,9 @@ module pemu_engine (
       ccnt        <= 5'd0;
       mact        <= 1'b0;
       coder_own   <= 1'b0;
-      coder_lvl   <= line;
+      line        <= line_e;
+      coder_lvl   <= line_e;
+      line_pend   <= 1'b0;
       trun        <= 3'd0;
       tlast       <= 1'b0;
       rbuf        <= 16'd0;
@@ -884,6 +893,7 @@ module pemu_engine (
       cur       <= cur_n;
       line      <= line_n;
       coder_lvl <= lvl_n;
+      line_pend <= do_ins && tx_raw;
       if (do_ins && tx_raw) begin
         trun  <= 3'd0;
         tlast <= 1'b0;

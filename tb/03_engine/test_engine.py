@@ -38,7 +38,7 @@ STATE = [("pc", "pc"), ("x", "x"), ("y", "y"), ("osr", "osr"), ("osr_cnt", "osr_
          ("crc_n", "crc_n"), ("crc_buf", "crc_buf"), ("div_cnt", "div"), ("last_pins", "last_pins"),
          ("irq_waiting", "irq_waiting"), ("stall_q", "stalled"), ("ev_last", "ev_last"), ("ev_arm", "ev_arm"),
          ("pins_out_r", "pins_out_r"), ("cbuf", "cbuf"), ("ccnt", "ccnt"), ("cur", "cur"), ("mact", "mact"),
-         ("line", "line"), ("trun", "trun"), ("tlast", "tlast"), ("coder_lvl", "coder_lvl"), ("rbuf", "rbuf"),
+         ("line_e", "line"), ("trun", "trun"), ("tlast", "tlast"), ("lvl_e", "coder_lvl"), ("rbuf", "rbuf"),
          ("rcnt", "rcnt"), ("rprev", "rprev"), ("rrun", "rrun"), ("rlast", "rlast"), ("rx_lvl", "rx_lvl"),
          ("fracc", "fracc"), ("stretch", "stretch"), ("coder_own", "coder_own"), ("pins_out", "pins_out"),
          ("pins_dir", "pins_dir")]

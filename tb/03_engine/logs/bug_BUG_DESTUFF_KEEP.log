@@ -61,23 +61,9 @@
  22905.01ns INFO     cocotb.regression                  test_engine.test_coder_usb_tx passed
  22905.01ns INFO     cocotb.regression                  running test_engine.test_coder_manchester (12/17)
                                                             Manchester (IEEE 802.3: 1 = low then high) at 6 clocks per bit with a differential pair.
- 24480.01ns ERROR    cocotb.tb_engine                   MISMATCH differential pair complementary: got 0x0 expected 0x1
  24480.01ns INFO     test                               coverage this run: 13 of 110 bins
- 24480.01ns INFO     cocotb.tb_engine                   checks=6289 errors=1
- 24480.01ns WARNING  ..manchester.test_coder_manchester 1 mismatches
-                                                        assert 1 == 0
-                                                         +  where 1 = <pemu_tb.Checker object at 0x109608f90>.errors
-                                                        Traceback (most recent call last):
-                                                          File "./tb/03_engine/test_engine.py", line 618, in test_coder_manchester
-                                                            b.finish()
-                                                          File "./tb/03_engine/test_engine.py", line 201, in finish
-                                                            self.chk.finish()
-                                                          File "./tb/common/pemu_tb.py", line 123, in finish
-                                                            assert self.errors == 0, "%d mismatches" % self.errors
-                                                        AssertionError: 1 mismatches
-                                                        assert 1 == 0
-                                                         +  where 1 = <pemu_tb.Checker object at 0x109608f90>.errors
- 24480.01ns WARNING  cocotb.regression                  test_engine.test_coder_manchester failed
+ 24480.01ns INFO     cocotb.tb_engine                   checks=6289 errors=0
+ 24480.01ns INFO     cocotb.regression                  test_engine.test_coder_manchester passed
  24480.01ns INFO     cocotb.regression                  running test_engine.test_coder_usb_rx (13/17)
                                                             Deserializer: NRZI decode, destuffing and clock recovery on a stream sent 1% slow;
  25910.01ns ERROR    cocotb.tb_engine                   MISMATCH cycle 138 rcnt: got 0x6 expected 0x5
@@ -94,9 +80,9 @@
  30005.01ns INFO     cocotb.tb_engine                   checks=22911 errors=1203
  30005.01ns WARNING  ..t_coder_usb_rx.test_coder_usb_rx 1203 mismatches
                                                         assert 1203 == 0
-                                                         +  where 1203 = <pemu_tb.Checker object at 0x109828f90>.errors
+                                                         +  where 1203 = <pemu_tb.Checker object at 0x10b3c8350>.errors
                                                         Traceback (most recent call last):
-                                                          File "./tb/03_engine/test_engine.py", line 655, in test_coder_usb_rx
+                                                          File "./tb/03_engine/test_engine.py", line 656, in test_coder_usb_rx
                                                             b.finish()
                                                           File "./tb/03_engine/test_engine.py", line 201, in finish
                                                             self.chk.finish()
@@ -104,7 +90,7 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 1203 mismatches
                                                         assert 1203 == 0
-                                                         +  where 1203 = <pemu_tb.Checker object at 0x109828f90>.errors
+                                                         +  where 1203 = <pemu_tb.Checker object at 0x10b3c8350>.errors
  30005.01ns WARNING  cocotb.regression                  test_engine.test_coder_usb_rx failed
  30005.01ns INFO     cocotb.regression                  running test_engine.test_fractional_divider (14/17)
                                                             CLKDIV 5 + CLKFRAC 4/16: the average tick period is exactly 6.25 clocks (1 Mbaud x 8 ticks
@@ -137,9 +123,9 @@
 110525.02ns INFO     cocotb.tb_engine                   checks=312895 errors=725
 110525.02ns WARNING  ..otb.Test test_random.test_random 725 mismatches
                                                         assert 725 == 0
-                                                         +  where 725 = <pemu_tb.Checker object at 0x1098b9d50>.errors
+                                                         +  where 725 = <pemu_tb.Checker object at 0x10b459690>.errors
                                                         Traceback (most recent call last):
-                                                          File "./tb/03_engine/test_engine.py", line 803, in test_random
+                                                          File "./tb/03_engine/test_engine.py", line 804, in test_random
                                                             b.finish()
                                                           File "./tb/03_engine/test_engine.py", line 201, in finish
                                                             self.chk.finish()
@@ -147,30 +133,30 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 725 mismatches
                                                         assert 725 == 0
-                                                         +  where 725 = <pemu_tb.Checker object at 0x1098b9d50>.errors
+                                                         +  where 725 = <pemu_tb.Checker object at 0x10b459690>.errors
 110525.02ns WARNING  cocotb.regression                  test_engine.test_random failed
 110525.02ns INFO     cocotb.regression                  **********************************************************************************************
                                                         ** TEST                                  STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **********************************************************************************************
-                                                        ** test_engine.test_uart_tx               PASS        9135.00           0.20      44684.11  **
-                                                        ** test_engine.test_jmp_and_regs          PASS         915.00           0.02      38254.70  **
-                                                        ** test_engine.test_shift_justify         PASS        1305.00           0.03      39015.81  **
-                                                        ** test_engine.test_side_set_delay        PASS         695.00           0.02      38026.08  **
-                                                        ** test_engine.test_wait_irq_timer        PASS         755.00           0.02      38980.04  **
-                                                        ** test_engine.test_crc16_usb             PASS        2135.00           0.05      41254.37  **
-                                                        ** test_engine.test_wrap_restart_clkdiv   PASS         595.00           0.02      36517.04  **
-                                                        ** test_engine.test_fifo_backpressure     PASS        1405.00           0.03      40858.61  **
-                                                        ** test_engine.test_event_vector          PASS         515.00           0.01      38876.69  **
-                                                        ** test_engine.test_osre_loop             PASS        1025.00           0.03      40278.08  **
-                                                        ** test_engine.test_coder_usb_tx          PASS        4425.00           0.11      42016.44  **
-                                                        ** test_engine.test_coder_manchester      FAIL        1575.00           0.04      42415.13  **
-                                                        ** test_engine.test_coder_usb_rx          FAIL        5525.00           0.14      40782.74  **
-                                                        ** test_engine.test_fractional_divider    PASS        4675.00           0.11      41023.59  **
-                                                        ** test_engine.test_mov_counters          PASS         485.00           0.01      38856.92  **
-                                                        ** test_engine.test_coder_se0             PASS         915.00           0.02      40736.96  **
-                                                        ** test_engine.test_random                FAIL       74445.00           1.68      44341.19  **
+                                                        ** test_engine.test_uart_tx               PASS        9135.00           0.21      44297.99  **
+                                                        ** test_engine.test_jmp_and_regs          PASS         915.00           0.02      37902.21  **
+                                                        ** test_engine.test_shift_justify         PASS        1305.00           0.03      38568.24  **
+                                                        ** test_engine.test_side_set_delay        PASS         695.00           0.02      37632.37  **
+                                                        ** test_engine.test_wait_irq_timer        PASS         755.00           0.02      38843.77  **
+                                                        ** test_engine.test_crc16_usb             PASS        2135.00           0.05      41231.96  **
+                                                        ** test_engine.test_wrap_restart_clkdiv   PASS         595.00           0.02      36409.42  **
+                                                        ** test_engine.test_fifo_backpressure     PASS        1405.00           0.03      40265.91  **
+                                                        ** test_engine.test_event_vector          PASS         515.00           0.01      38835.45  **
+                                                        ** test_engine.test_osre_loop             PASS        1025.00           0.03      40078.32  **
+                                                        ** test_engine.test_coder_usb_tx          PASS        4425.00           0.11      41694.10  **
+                                                        ** test_engine.test_coder_manchester      PASS        1575.00           0.04      42319.21  **
+                                                        ** test_engine.test_coder_usb_rx          FAIL        5525.00           0.14      40715.75  **
+                                                        ** test_engine.test_fractional_divider    PASS        4675.00           0.12      40320.56  **
+                                                        ** test_engine.test_mov_counters          PASS         485.00           0.01      37652.93  **
+                                                        ** test_engine.test_coder_se0             PASS         915.00           0.02      39971.96  **
+                                                        ** test_engine.test_random                FAIL       74445.00           1.65      45015.22  **
                                                         **********************************************************************************************
-                                                        ** TESTS=17 PASS=14 FAIL=3 SKIP=0                   110525.02           2.56      43152.63  **
+                                                        ** TESTS=17 PASS=15 FAIL=2 SKIP=0                   110525.02           2.54      43457.51  **
                                                         **********************************************************************************************
-make[2]: *** [results_bug.xml] Error 3
+make[2]: *** [results_bug.xml] Error 2
 make[1]: *** [sim] Error 2

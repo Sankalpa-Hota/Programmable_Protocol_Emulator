@@ -9,7 +9,7 @@ There is no UART, SPI or I2C block inside. The chip has four small **protocol en
 | | |
 |---|---|
 | Engines | 4, running at the same time, each with its own 64-word program memory (IHP SRAM macro) |
-| Instruction rate | up to 1 instruction per clock per engine (50 MHz target), with a 16-bit clock divider per engine |
+| Instruction rate | up to 1 instruction per clock per engine (50 MHz at typical conditions; timing signed off at 40 MHz in the slow corner), with a 16-bit clock divider per engine |
 | Per engine | X, Y registers; 16-bit in/out shift registers with auto pull/push; 4-word TX and RX FIFOs; 16-bit cycle timer; 32-bit CRC unit whose width follows the polynomial |
 | Pins | 16 engine pins: 8 bidirectional (`uio`), 5 inputs (`ui[7:3]`), 7 outputs (`uo[7:1]`); any engine can drive any pin it owns |
 | Host | SPI target on `ui[2:0]` / `uo[0]`: load programs, write registers, push and pop FIFO data |
