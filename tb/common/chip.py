@@ -59,6 +59,7 @@ class Chip:
         cfg.side_count = prog.side_count
         cfg.start = prog.origin if start is None else start
         cfg.clkdiv = clkdiv
+        await self.stop(1 << eng)          # program memory can only be written while the engine is stopped
         await self.spi.write_imem((eng << 6) | prog.origin, prog.words)   # engine's own memory
         await self.config(eng, cfg, own)
         return cfg

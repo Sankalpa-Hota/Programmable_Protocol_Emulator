@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_chip.test_registers (1/1)
                                                             Reset values, ID, read/write masks of every engine register, read-only registers.
-257765.00ns INFO     test                               coverage this run: 2 of 18 bins
+257765.00ns INFO     test                               coverage this run: 2 of 19 bins
 257765.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=16 errors=0
 257765.00ns INFO     cocotb.regression                  test_chip.test_registers passed
 257765.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_chip.test_registers       PASS      257765.00           0.92     281494.38  **
+                                                        ** test_chip.test_registers       PASS      257765.00           1.01     255308.94  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             257765.00           0.92     280605.09  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             257765.00           1.01     254596.01  **
                                                         **************************************************************************************

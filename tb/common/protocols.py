@@ -335,3 +335,153 @@ class I2cEeprom:
             self.ptr = (self.ptr + 1) & 0xFF
             if not ack:
                 return
+
+
+class SpiControllerModel:
+    """SPI controller (mode 0) that drives a PEMU acting as an SPI target."""
+
+    def __init__(self, bus, sck, mosi, miso, cs, half_ns=500):
+        self.bus, self.sck, self.mosi, self.miso, self.cs = bus, sck, mosi, miso, cs
+        self.half = half_ns
+        bus.drive(cs, 1)
+        bus.drive(sck, 0)
+        bus.drive(mosi, 0)
+
+    async def frame(self, data):
+        b = self.bus
+        b.drive(self.cs, 0)
+        await Timer(2 * self.half, unit="ns")
+        got = []
+        for byte in data:
+            rx = 0
+            for k in range(7, -1, -1):
+                b.drive(self.mosi, (byte >> k) & 1)
+                await Timer(self.half, unit="ns")
+                rx = (rx << 1) | b.line(self.miso)        # sample MISO at the rising edge
+                b.drive(self.sck, 1)
+                await Timer(self.half, unit="ns")
+                b.drive(self.sck, 0)
+            got.append(rx)
+            await Timer(self.half, unit="ns")
+        await Timer(self.half, unit="ns")
+        b.drive(self.cs, 1)
+        await Timer(4 * self.half, unit="ns")
+        return got
+
+
+async def ps2_device_send(bus, data_pin, clk_pin, byte, clk_period_ns=60_000, bad_parity=False):
+    """PS/2 device sending one byte: start 0, 8 data bits LSB first, odd parity, stop 1.
+    The device drives the clock; data changes while the clock is high and is read on the falling edge."""
+    parity = 1 ^ (bin(byte).count("1") & 1)
+    if bad_parity:
+        parity ^= 1
+    bits = [0] + [(byte >> k) & 1 for k in range(8)] + [parity, 1]
+    half = clk_period_ns // 2
+    for bit in bits:
+        bus.drive(data_pin, bit)
+        await Timer(half // 2, unit="ns")
+        bus.drive(clk_pin, 0)
+        await Timer(half, unit="ns")
+        bus.drive(clk_pin, 1)
+        await Timer(half - half // 2, unit="ns")
+    bus.drive(data_pin, 1)
+    await Timer(2 * clk_period_ns, unit="ns")
+
+
+class Ws2812Monitor:
+    """Decodes a WS2812 data line: classifies each high pulse as 0 or 1 and checks the timing limits
+    (T0H 400 +- 150 ns, T1H 800 +- 150 ns, bit period 1.25 us +- 600 ns). A low time over 50 us ends a frame."""
+
+    def __init__(self, bus, pin):
+        self.bus = bus
+        self.pin = pin
+        self.frames = [[]]
+        self.bits = []
+        self.errors = []
+        self.task = cocotb.start_soon(self._run())
+
+    async def _run(self):
+        from cocotb.utils import get_sim_time
+        b = self.bus
+        last_rise = None
+        while True:
+            await wait_level(b, self.pin, 1)
+            t_rise = get_sim_time("ns")
+            if last_rise is not None:
+                period = t_rise - last_rise
+                if period > 50_000:
+                    self._flush()
+                elif not 650 <= period <= 1850:
+                    self.errors.append("bit period %d ns" % period)
+            last_rise = t_rise
+            await wait_level(b, self.pin, 0)
+            high = get_sim_time("ns") - t_rise
+            if 250 <= high <= 550:
+                self.bits.append(0)
+            elif 650 <= high <= 950:
+                self.bits.append(1)
+            else:
+                self.errors.append("high time %d ns" % high)
+            if len(self.bits) == 8:
+                v = 0
+                for bit in self.bits:
+                    v = (v << 1) | bit
+                self.frames[-1].append(v)
+                self.bits = []
+
+    def _flush(self):
+        if self.frames[-1]:
+            self.frames.append([])
+
+
+class JtagTap:
+    """IEEE 1149.1 TAP controller model with a 4-bit IR. IDCODE (0b0001, selected after reset) and
+    BYPASS (0b1111). TDI / TMS are sampled on the rising TCK edge, TDO changes on the falling edge."""
+
+    NEXT = {  # state: (next if TMS=0, next if TMS=1)
+        "TLR": ("RTI", "TLR"), "RTI": ("RTI", "SDS"), "SDS": ("CDR", "SIS"), "CDR": ("SDR", "E1D"),
+        "SDR": ("SDR", "E1D"), "E1D": ("PDR", "UDR"), "PDR": ("PDR", "E2D"), "E2D": ("SDR", "UDR"),
+        "UDR": ("RTI", "SDS"), "SIS": ("CIR", "TLR"), "CIR": ("SIR", "E1I"), "SIR": ("SIR", "E1I"),
+        "E1I": ("PIR", "UIR"), "PIR": ("PIR", "E2I"), "E2I": ("SIR", "UIR"), "UIR": ("RTI", "SDS"),
+    }
+
+    def __init__(self, bus, tck, tms, tdi, tdo, idcode=0x1BA0_0477):
+        self.bus, self.tck, self.tms, self.tdi, self.tdo = bus, tck, tms, tdi, tdo
+        self.idcode = idcode
+        self.state = "TLR"
+        self.ir = 0b0001
+        self.ir_sh = 0
+        self.dr = 0
+        self.dr_len = 32
+        self.trace = []
+        bus.drive(tdo, 1)
+        self.task = cocotb.start_soon(self._run())
+
+    async def _run(self):
+        b = self.bus
+        while True:
+            await wait_level(b, self.tck, 0)
+            await wait_level(b, self.tck, 1)              # rising edge
+            tms, tdi = b.line(self.tms), b.line(self.tdi)
+            if self.state == "SDR":
+                self.dr = (self.dr >> 1) | (tdi << (self.dr_len - 1))
+            elif self.state == "SIR":
+                self.ir_sh = (self.ir_sh >> 1) | (tdi << 3)
+            self.state = self.NEXT[self.state][tms]
+            self.trace.append(self.state)
+            if self.state == "TLR":
+                self.ir = 0b0001
+            elif self.state == "CDR":
+                if self.ir == 0b0001:
+                    self.dr, self.dr_len = self.idcode, 32
+                else:
+                    self.dr, self.dr_len = 0, 1           # BYPASS: one-bit register, captures 0
+            elif self.state == "CIR":
+                self.ir_sh = 0b0001                       # IR capture value ends in 01
+            elif self.state == "UIR":
+                self.ir = self.ir_sh
+            await wait_level(b, self.tck, 0)              # falling edge: update TDO
+            if self.state == "SDR":
+                b.drive(self.tdo, self.dr & 1)
+            elif self.state == "SIR":
+                b.drive(self.tdo, self.ir_sh & 1)

@@ -1,42 +1,114 @@
 ![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
 
-# Tiny Tapeout Verilog Project Template
+# PEMU: a programmable protocol emulator ASIC
 
-- [Read the documentation for project](docs/info.md)
+PEMU is our entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/). It is a small chip, built on Tiny Tapeout with IHP 130 nm CMOS5L in an 8x4 tile area, that speaks serial protocols by running programs.
 
-## What is Tiny Tapeout?
+There is no UART, SPI or I2C block inside. The chip has four small **protocol engines**. Each one runs its own program of up to 64 16-bit instructions, and that program decides exactly when every pin changes. A protocol is a program loaded by a host after the chip is made, so the chip can learn protocols nobody planned for.
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+| | |
+|---|---|
+| Engines | 4, running at the same time, each with its own 64-word program memory (IHP SRAM macro) |
+| Instruction rate | up to 1 instruction per clock per engine (50 MHz target), with a 16-bit clock divider per engine |
+| Per engine | X, Y registers; 16-bit in/out shift registers with auto pull/push; 4-word TX and RX FIFOs; 16-bit cycle timer; 32-bit CRC unit whose width follows the polynomial |
+| Pins | 16 engine pins: 8 bidirectional (`uio`), 5 inputs (`ui[7:3]`), 7 outputs (`uo[7:1]`); any engine can drive any pin it owns |
+| Host | SPI target on `ui[2:0]` / `uo[0]`: load programs, write registers, push and pop FIFO data |
+| Toolchain | assembler (`sw/pemu/asm.py`), cycle-exact reference model (`sw/pemu/iss.py`), host helpers, example programs |
 
-To learn more and get started, visit https://tinytapeout.com.
+## Protocols demonstrated
 
-## Set up your Verilog project
+Every protocol below is a program in `sw/examples/`. Each is checked in simulation against an independent device model that implements the protocol from its standard, in real time.
 
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
+| Protocol | Role | Settings verified | Program |
+|---|---|---|---|
+| UART 8N1 | transmitter | 115200 baud, 1 Mbaud | `uart_tx.pasm` (7 words) |
+| UART 8N1 | receiver, with framing-error flag | 115200 baud, 1 Mbaud | `uart_rx.pasm` (12 words) |
+| UART | TX and RX on two engines at once, looped back | 1 Mbaud | both of the above |
+| SPI | controller | modes 0, 1, 2, 3 at 2.5 MHz | `spi_controller_mode*.pasm` (13 words) |
+| I2C | controller, open drain | 100 kHz and 400 kHz, clock stretching, repeated START, NACK | `i2c_controller.pasm` (44 words) |
+| SPI | target (the chip is the device) | mode 0 | `spi_target_mode0.pasm` (in progress) |
+| UART auto-baud | measures an unknown baud rate with the cycle timer | | `uart_autobaud.pasm` (in progress) |
+| PS/2 | receiver (device-clocked) | | `ps2_rx.pasm` (in progress) |
+| WS2812 LEDs | pulse-width coded output | 800 kbit/s | `ws2812.pasm` (in progress) |
+| JTAG | TAP driver: reads a device IDCODE | | `jtag.pasm` (in progress) |
+| Low-speed USB, 10BASE-T | stretch goals: line coding, bit stuffing, CRC5/16/32 | | planned |
 
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
+## Competition requirements
 
-## Enable GitHub actions to build the results page
+The full list of rules and judging points, with where each one is met, is in [docs/competition_checklist.md](docs/competition_checklist.md). In short:
 
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
+| Requirement | Where |
+|---|---|
+| Reprogrammable after fabrication, not fixed protocol blocks | [docs/architecture.md](docs/architecture.md) |
+| IHP CMOS5L Tiny Tapeout template (main branch), 8x4 tiles | [info.yaml](info.yaml) |
+| `rst_n` brings every flop to a known state; program is reloaded after reselection | [docs/architecture.md](docs/architecture.md), section "Reset" |
+| RTL | [src/](src/) |
+| Tests | [tb/](tb/) (IP, block, chip and system levels), [test/](test/) (Tiny Tapeout cocotb test, also used for gate level) |
+| GDS and precheck from the Tiny Tapeout flow | GitHub Actions `gds` workflow (badge above) |
+| Architecture and instruction set documentation | [docs/architecture.md](docs/architecture.md) |
+| Assembler and example programs | [sw/pemu/asm.py](sw/pemu/asm.py), [sw/examples/](sw/examples/) |
+| Verification write-up | [docs/verification.md](docs/verification.md) |
+| Every tool, command and report | [docs/tools_and_flow.md](docs/tools_and_flow.md), [reports/](reports/) |
+| Every design and verification problem found, and its fix | [docs/issue_log/issue_log.md](docs/issue_log/issue_log.md) |
 
-## Resources
+## Quick start
 
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
+```bash
+# Python environment for the testbenches (cocotb + Icarus Verilog)
+uv venv .venv --python 3.11
+uv pip install --python .venv/bin/python -r test/requirements.txt
 
-## What next?
+# assemble a program
+PYTHONPATH=sw python -m pemu.asm sw/examples/uart_tx.pasm
 
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+# run every testbench (all tests, all seeds, plus the planted-bug check); writes reports/sim/summary.txt
+./scripts/regress_all.sh
+
+# one bench, one test
+cd tb/06_system && make run TEST=test_i2c_eeprom
+```
+
+Each run writes `logs/<test>_s<seed>.log`, a text waveform `logs/<test>_s<seed>_wave.txt`, and coverage `logs/<test>_s<seed>.cov`.
+
+## Using the chip from a host
+
+The host (for example the RP2350 on the Tiny Tapeout demo board) talks SPI mode 0 to `ui[0]` SCK, `ui[1]` CS_N, `ui[2]` MOSI, `uo[0]` MISO, with SCK at most 1/8 of the chip clock. To run a protocol:
+
+1. Pulse `rst_n` (after power-up or after the design is selected again).
+2. Write the program into an engine's memory: command `0x50`, address `engine << 6 | word`.
+3. Write the engine's registers: clock divider, wrap points, pin bases, shift settings and the pins it owns.
+4. Write CMD to restart the engine and clear its FIFOs, then set its bit in CTRL to start it.
+5. Push data into its TX FIFO (`0x3e`) and pop results from its RX FIFO (`0x4e`).
+
+`tb/common/chip.py` does exactly this and is the reference host driver.
+
+## Verification at a glance
+
+Results from the latest run of `scripts/regress_all.sh` (see [reports/sim/summary.txt](reports/sim/summary.txt)):
+
+| Level | Bench | What it checks |
+|---|---|---|
+| IP | `tb/01_fifo`, `tb/02_sync` | FIFO against a list model, every corner; synchronizer latency with asynchronous input changes |
+| Block | `tb/03_engine` | the engine against the reference model, **every register, every clock**, on directed and random programs; external standards (UART framing, the published CRC-16/USB check value) |
+| Block | `tb/04_host_spi` | real SPI frames through the synchronizer; registers, program memory, FIFOs, aborted frames, error counting |
+| Chip | `tb/05_chip` | all four engines in lock step with four models inside the real top level; register map; pin ownership; program memory guard |
+| System | `tb/06_system` | protocol programs against independent device models at standard speeds |
+
+Every bench has 100% functional coverage, and every planted bug (`BUG_*` defines in the RTL) is caught. Each problem found on the way is written up in the issue log, with its cause, its fix and how it was caught.
+
+## Repository map
+
+| Path | Content |
+|---|---|
+| `src/` | RTL: `project.v` (top), `pemu_engine.v`, `pemu_host_spi.v`, `pemu_fifo.v`, `pemu_sync.v`, `pemu_imem.v` |
+| `sw/pemu/` | assembler, reference model, host-side helpers |
+| `sw/examples/` | protocol programs |
+| `tb/` | testbenches by level, shared helpers in `tb/common/` |
+| `test/` | Tiny Tapeout cocotb test (RTL and gate level), IHP SRAM simulation models |
+| `docs/` | architecture, verification, checklist, tools, issue log |
+| `reports/` | lint, simulation summaries, synthesis and flow reports |
+| `scripts/` | regression, coverage merge, area study |
+
+## License
+
+Apache License 2.0. The IHP SRAM simulation models in `test/models/` are from the IHP Open PDK (Apache 2.0).

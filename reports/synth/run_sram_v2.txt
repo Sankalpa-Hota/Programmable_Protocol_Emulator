@@ -1,0 +1,4 @@
+        4        -   RM_IHPSG13_1P_64x16_c2
+   Area for cell type \RM_IHPSG13_1P_64x16_c2 is unknown!
+   Chip area for module '\tt_um_pemu_protocol_emulator': 278806.260600
+(SRAM macros are counted separately: 15240.448 um^2 each, from the macro liberty file)

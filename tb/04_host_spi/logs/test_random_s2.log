@@ -7,12 +7,12 @@
      0.00ns INFO     cocotb.regression                  running test_host_spi.test_random (1/1)
                                                             Random command mix at random SCK speeds.
 451340.00ns INFO     test                               coverage this run: 12 of 16 bins
-451340.00ns INFO     cocotb.tb_host                     checks=56 errors=0
+451340.00ns INFO     cocotb.tb_host                     checks=47 errors=0
 451340.00ns INFO     cocotb.regression                  test_host_spi.test_random passed
 451340.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_host_spi.test_random      PASS      451340.00           1.40     322321.03  **
+                                                        ** test_host_spi.test_random      PASS      451340.00           1.28     352768.13  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             451340.00           1.40     321814.03  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             451340.00           1.28     352183.18  **
                                                         **************************************************************************************

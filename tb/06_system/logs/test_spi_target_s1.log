@@ -1,0 +1,38 @@
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ./.venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_system.test_spi_target (1/1)
+                                                            The chip as an SPI device: an outside controller sends frames; the host pre-loads the replies,
+     0.00ns WARNING  py.warnings                        ./tb/common/protocols.py:65: DeprecationWarning: Use `signal.value_change` instead.
+                                                          await First(Edge(self.dut.uio_out), Edge(self.dut.uio_oe))
+210370.00ns ERROR    ..otb.tt_um_pemu_protocol_emulator MISMATCH second frame MISO: got [255] expected [119]
+225450.00ns INFO     test                               coverage this run: 2 of 23 bins
+225450.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=5 errors=1
+225450.00ns WARNING  .. test_spi_target.test_spi_target 1 mismatches
+                                                        assert 1 == 0
+                                                         +  where 1 = <pemu_tb.Checker object at 0x10a737f10>.errors
+                                                        Traceback (most recent call last):
+                                                          File "./tb/06_system/test_system.py", line 246, in test_spi_target
+                                                            await end(chip, wave, chk, cov)
+                                                          File "./tb/06_system/test_system.py", line 38, in end
+                                                            finish(wave, chk, cov)
+                                                          File "./tb/06_system/test_system.py", line 52, in finish
+                                                            chk.finish()
+                                                          File "./tb/common/pemu_tb.py", line 123, in finish
+                                                            assert self.errors == 0, "%d mismatches" % self.errors
+                                                        AssertionError: 1 mismatches
+                                                        assert 1 == 0
+                                                         +  where 1 = <pemu_tb.Checker object at 0x10a737f10>.errors
+225450.00ns WARNING  cocotb.regression                  test_system.test_spi_target failed
+225450.00ns INFO     cocotb.regression                  **************************************************************************************
+                                                        ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                        **************************************************************************************
+                                                        ** test_system.test_spi_target    FAIL      225450.00           0.49     458668.81  **
+                                                        **************************************************************************************
+                                                        ** TESTS=1 PASS=0 FAIL=1 SKIP=0             225450.00           0.50     453083.81  **
+                                                        **************************************************************************************
+make[2]: *** [results_test_spi_target.xml] Error 1
+make[1]: *** [sim] Error 2

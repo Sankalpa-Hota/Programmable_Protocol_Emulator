@@ -1,0 +1,10 @@
+Warning: Replacing memory \r_poly with list of registers. See project.v:119
+Warning: Replacing memory \r_own with list of registers. See project.v:118
+Warning: Replacing memory \r_shift with list of registers. See project.v:117
+Warning: Replacing memory \r_incfg with list of registers. See project.v:116
+Warning: Replacing memory \r_side with list of registers. See project.v:115
+Warning: Replacing memory \r_setcfg with list of registers. See project.v:114
+Warning: Replacing memory \r_outcfg with list of registers. See project.v:113
+Warning: Replacing memory \r_start with list of registers. See project.v:112
+Warning: Replacing memory \r_wrap with list of registers. See project.v:111
+Warning: Replacing memory \r_clkdiv with list of registers. See project.v:110

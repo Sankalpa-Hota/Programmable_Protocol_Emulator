@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_chip.test_uart_out_of_a_pin (1/1)
                                                             The competition's first milestone: a UART transmitter out of a real output pin (uo[1]).
- 41400.00ns INFO     test                               coverage this run: 2 of 18 bins
+ 41400.00ns INFO     test                               coverage this run: 2 of 19 bins
  41400.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=4 errors=0
  41400.00ns INFO     cocotb.regression                  test_chip.test_uart_out_of_a_pin passed
  41400.00ns INFO     cocotb.regression                  ******************************************************************************************
                                                         ** TEST                              STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         ******************************************************************************************
-                                                        ** test_chip.test_uart_out_of_a_pin   PASS       41400.00           0.17     237769.73  **
+                                                        ** test_chip.test_uart_out_of_a_pin   PASS       41400.00           0.20     207908.56  **
                                                         ******************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                  41400.00           0.18     234113.94  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                  41400.00           0.20     204897.63  **
                                                         ******************************************************************************************

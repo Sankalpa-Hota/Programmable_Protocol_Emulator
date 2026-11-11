@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_chip.test_four_engines_random (1/1)
                                                             Four engines run random programs at once while the host pushes, pops and toggles pins.
-592755.00ns INFO     test                               coverage this run: 2 of 18 bins
-592755.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=2607704 errors=0
-592755.00ns INFO     cocotb.regression                  test_chip.test_four_engines_random passed
-592755.00ns INFO     cocotb.regression                  ********************************************************************************************
-                                                        ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
-                                                        ********************************************************************************************
-                                                        ** test_chip.test_four_engines_random   PASS      592755.00          14.47      40963.54  **
-                                                        ********************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                   592755.00          14.47      40955.61  **
-                                                        ********************************************************************************************
+1332975.00ns INFO     test                               coverage this run: 2 of 19 bins
+1332975.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=5864672 errors=0
+1332975.00ns INFO     cocotb.regression                  test_chip.test_four_engines_random passed
+1332975.00ns INFO     cocotb.regression                  ********************************************************************************************
+                                                         ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                         ********************************************************************************************
+                                                         ** test_chip.test_four_engines_random   PASS     1332975.00          22.78      58527.00  **
+                                                         ********************************************************************************************
+                                                         ** TESTS=1 PASS=1 FAIL=0 SKIP=0                  1332975.00          22.78      58517.95  **
+                                                         ********************************************************************************************

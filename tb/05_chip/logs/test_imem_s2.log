@@ -5,14 +5,14 @@
      0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_chip.test_imem (1/1)
-                                                            Program memory written and read back through the host port.
-166815.00ns INFO     test                               coverage this run: 1 of 18 bins
-166815.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=1 errors=0
-166815.00ns INFO     cocotb.regression                  test_chip.test_imem passed
-166815.00ns INFO     cocotb.regression                  **************************************************************************************
+                                                            All four engines' program memories written and read back; access to a running engine's
+671985.00ns INFO     test                               coverage this run: 2 of 19 bins
+671985.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=3 errors=0
+671985.00ns INFO     cocotb.regression                  test_chip.test_imem passed
+671985.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_chip.test_imem            PASS      166815.00           0.60     277147.76  **
+                                                        ** test_chip.test_imem            PASS      671985.00           2.65     253874.77  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             166815.00           0.60     275875.45  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             671985.00           2.65     253589.57  **
                                                         **************************************************************************************

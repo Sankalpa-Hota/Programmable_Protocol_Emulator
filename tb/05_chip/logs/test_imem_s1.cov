@@ -2,6 +2,7 @@
  "reg_reset_values": 0,
  "reg_rw_all": 0,
  "imem_readback": 1,
+ "imem_blocked_while_running": 1,
  "four_engines_run": 0,
  "pin_priority": 0,
  "uio_oe_follows_dir": 0,

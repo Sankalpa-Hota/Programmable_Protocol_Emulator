@@ -12,9 +12,11 @@ LIB="$ROOT/pdk/sg13cmos5l_stdcell_typ.lib"
 OUT="$ROOT/reports/synth"
 mkdir -p "$OUT"
 cd "$ROOT/src"
-SRCS="project.v pemu_engine.v pemu_fifo.v pemu_sync.v pemu_host_spi.v"
+SRCS="project.v pemu_engine.v pemu_fifo.v pemu_sync.v pemu_host_spi.v pemu_imem.v"
+DEFS="${DEFS:-}"
 cat > "$OUT/synth_$TAG.ys" <<YS
-read_verilog -DSYNTHESIS $SRCS
+read_verilog -lib $ROOT/scripts/sram_blackbox.v
+read_verilog -DSYNTHESIS $DEFS $SRCS
 synth -flatten -top tt_um_pemu_protocol_emulator
 dfflibmap -liberty $LIB
 abc -liberty $LIB
@@ -22,4 +24,5 @@ opt_clean
 tee -o $OUT/area_$TAG.txt stat -liberty $LIB
 YS
 ~/.local/bin/uv run --no-project --with yowasp-yosys yowasp-yosys -q -s "$OUT/synth_$TAG.ys" > "$OUT/synth_$TAG.log" 2>&1
-grep -E "Chip area|Number of cells" "$OUT/area_$TAG.txt"
+grep -E "Chip area|Number of cells|RM_IHPSG13" "$OUT/area_$TAG.txt"
+echo "(SRAM macros are counted separately: 15240.448 um^2 each, from the macro liberty file)"

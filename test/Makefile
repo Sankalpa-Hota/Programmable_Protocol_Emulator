@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = project.v
+PROJECT_SOURCES = project.v pemu_engine.v pemu_fifo.v pemu_sync.v pemu_host_spi.v pemu_imem.v
 
 ifneq ($(GATES),yes)
 
@@ -34,6 +34,10 @@ VERILOG_SOURCES += $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_stdcell/verilog/$(PDK_CELL
 VERILOG_SOURCES += $(PWD)/gate_level_netlist.v
 
 endif
+
+# IHP SRAM macro simulation models (functional view), needed for RTL and gate level
+VERILOG_SOURCES += $(PWD)/models/RM_IHPSG13_1P_64x16_c2.v $(PWD)/models/RM_IHPSG13_1P_core_behavioral.v
+COMPILE_ARGS    += -DFUNCTIONAL
 
 # Allow sharing configuration between design and testbench via `include`:
 COMPILE_ARGS 		+= -I$(SRC_DIR)

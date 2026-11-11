@@ -8,21 +8,29 @@ from cocotb.triggers import Timer, ClockCycles
 
 from pemu_tb import setup, EventWave, Coverage, Checker, to_int
 from chip import Chip, REG_IRQ
-from protocols import PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom
+from protocols import (PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
+                       ps2_device_send, Ws2812Monitor, JtagTap)
 from pemu.iss import Config
-from pemu.library import load_example, clkdiv_for, i2c_start, i2c_rstart, i2c_stop, i2c_write, i2c_read
+from pemu.library import (load_example, clkdiv_for, i2c_start, i2c_rstart, i2c_stop, i2c_write, i2c_read,
+                          jtag_words, jtag_tdo_bits, jtag_shift_dr_sequence, jtag_shift_ir_sequence)
 
 F_CLK = 50_000_000
 PERIOD_NS = 20
 
 BINS = ["uart_tx_115200", "uart_tx_1M", "uart_rx_115200", "uart_rx_1M", "uart_rx_framing_error",
         "uart_concurrent", "spi_mode0", "spi_mode1", "spi_mode2", "spi_mode3",
-        "i2c_100k", "i2c_400k", "i2c_stretch", "i2c_nack_addr", "i2c_repeated_start"]
+        "i2c_100k", "i2c_400k", "i2c_stretch", "i2c_nack_addr", "i2c_repeated_start",
+        "spi_target", "spi_target_filler", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
+        "jtag_idcode", "jtag_bypass"]
 
 # engine pin assignment used by the system tests
 TX, RX = 9, 11              # uo[1], ui[3]
 SCK, MOSI, MISO, CS = 0, 1, 2, 3
 SDA, SCL = 4, 5
+T_MOSI, T_SCK, T_CS, T_MISO = 11, 12, 13, 10   # SPI target: inputs on ui[3..5], MISO on uo[2]
+PS2_DATA, PS2_CLK = 11, 12
+LED = 15                                        # uo[7]
+TDI, TMS, TCK, TDO = 0, 1, 2, 3
 
 
 async def end(chip, wave, chk, cov):
@@ -209,3 +217,143 @@ async def test_i2c_eeprom(dut):
 async def wait_words(chip, eng, n, f_scl):
     """Wait long enough for n bytes of I2C traffic (9 clocks each plus START/STOP)."""
     await Timer(int(1e9 / f_scl * (9 * n + 6)), unit="ns")
+
+
+@cocotb.test()
+async def test_spi_target(dut):
+    """The chip as an SPI device: an outside controller sends frames; the host pre-loads the replies,
+    and the device answers 0xFF when the host has nothing ready."""
+    chip, bus, chk, cov = await start(dut)
+    ctl = SpiControllerModel(bus, T_SCK, T_MOSI, T_MISO, T_CS, half_ns=500)        # 1 MHz SCK
+    wave = EventWave([("cs", lambda: bus.line(T_CS)), ("sck", lambda: bus.line(T_SCK)),
+                      ("mosi", lambda: bus.line(T_MOSI)), ("miso", lambda: bus.line(T_MISO))])
+    wave.start()
+    prog = load_example("spi_target_mode0")
+    await chip.load(0, prog, Config(in_base=T_MOSI, jmp_pin=T_CS, out_base=T_MISO, out_right=0,
+                                    pull_thresh=8, in_right=0), own=1 << T_MISO)
+    await chip.start(0b0001)
+    await chip.push_flow(0, [0xC3, 0x5A, 0x01])
+    got = await ctl.frame([0x9F, 0x10, 0x20, 0x30])
+    chk.check("MISO from the device", got, [0xC3, 0x5A, 0x01, 0xFF])
+    rx = await chip.pop_wait(0, 4)
+    chk.check("MOSI bytes seen by the device", rx, [0x9F, 0x10, 0x20, 0x30])
+    cov.hit("spi_target", rx == [0x9F, 0x10, 0x20, 0x30] and got[:3] == [0xC3, 0x5A, 0x01])
+    cov.hit("spi_target_filler", got[3:] == [0xFF])
+    await chip.push_flow(0, [0x77])
+    got = await ctl.frame([0xAB])                                                 # second frame
+    chk.check("second frame MISO", got, [0x77])
+    chk.check("second frame MOSI", await chip.pop_wait(0, 1), [0xAB])
+    await end(chip, wave, chk, cov)
+
+
+@cocotb.test()
+async def test_uart_autobaud(dut):
+    """Measure an unknown baud rate (76800) from a 0x55 sync byte with the cycle timer, then receive
+    at the measured rate with uart_rx."""
+    chip, bus, chk, cov = await start(dut)
+    bus.drive(RX, 1)
+    wave = EventWave([("rx", lambda: bus.line(RX))])
+    wave.start()
+    baud = 76800
+    true_clocks = F_CLK / baud                      # 651.04 clocks per bit
+    await chip.load(1, load_example("uart_autobaud"), Config(in_base=RX), own=0)
+    await chip.start(0b0010)
+    await uart_send(bus, RX, [0x55], baud)
+    measured = (await chip.pop_wait(1, 1))[0]
+    chk.check("measured bit time within 1 clock", abs(measured - true_clocks) <= 1.5, True)
+    div = round(measured / 8) - 1
+    await chip.load(1, load_example("uart_rx"), Config(in_right=1, in_base=RX, jmp_pin=RX), own=0, clkdiv=div)
+    await chip.start(0b0010)
+    data = [0x12, 0xEF, 0x80]
+    await uart_send(bus, RX, data, baud)
+    got = await chip.pop_wait(1, len(data))
+    chk.check("bytes at the measured baud", got, data)
+    cov.hit("uart_autobaud", got == data)
+    dut._log.info("auto-baud: measured %d clocks per bit (true %.2f), CLKDIV %d" % (measured, true_clocks, div))
+    await end(chip, wave, chk, cov)
+
+
+@cocotb.test()
+async def test_ps2_rx(dut):
+    """PS/2 keyboard frames (device-clocked at 16.7 kHz); the host checks start, parity and stop."""
+    chip, bus, chk, cov = await start(dut)
+    bus.drive(PS2_DATA, 1)
+    bus.drive(PS2_CLK, 1)
+    wave = EventWave([("clk", lambda: bus.line(PS2_CLK)), ("data", lambda: bus.line(PS2_DATA))])
+    wave.start()
+    await chip.load(2, load_example("ps2_rx"), Config(in_base=PS2_DATA, in_right=1), own=0)
+    await chip.start(0b0100)
+    keys = [0x1C, 0xF0, 0x1C]                       # 'A' make, break prefix, 'A' break
+    for k in keys:
+        await ps2_device_send(bus, PS2_DATA, PS2_CLK, k)
+    await ps2_device_send(bus, PS2_DATA, PS2_CLK, 0x5A, bad_parity=True)
+    frames = await chip.pop_wait(2, 4)
+    decoded, ok = [], []
+    for f in frames:
+        data = (f >> 1) & 0xFF
+        parity_ok = (bin(f & 0x3FE).count("1") & 1) == 1           # data + parity bits: odd
+        decoded.append(data)
+        ok.append(((f & 1) == 0) and ((f >> 10) & 1) == 1 and parity_ok)
+    chk.check("PS/2 data", decoded, keys + [0x5A])
+    chk.check("frame checks (last has bad parity)", ok, [True, True, True, False])
+    cov.hit("ps2_rx", decoded[:3] == keys)
+    cov.hit("ps2_bad_parity_seen", ok[3] is False)
+    await end(chip, wave, chk, cov)
+
+
+@cocotb.test()
+async def test_ws2812(dut):
+    """Two frames of three LEDs (G R B bytes) checked against the WS2812 timing limits."""
+    chip, bus, chk, cov = await start(dut)
+    mon = Ws2812Monitor(bus, LED)
+    wave = EventWave([("din", lambda: bus.line(LED))])
+    wave.start()
+    div, _ = clkdiv_for(F_CLK, 1 / 120e-9)          # 120 ns tick
+    await chip.load(3, load_example("ws2812"), Config(side_base=LED, autopull=1, out_right=0, pull_thresh=8),
+                    own=1 << LED, clkdiv=div)
+    await chip.start(0b1000)
+    frame1 = [0xFF, 0x00, 0x80, 0x01, 0x55, 0xAA, 0x0F, 0xF0, 0x3C]
+    await chip.push_flow(3, frame1)
+    await Timer(80_000, unit="ns")                  # > 50 us low: LEDs latch
+    frame2 = [0x12, 0x34, 0x56]
+    await chip.push_flow(3, frame2)
+    await Timer(60_000, unit="ns")
+    frames = [f for f in mon.frames if f]
+    chk.check("LED frames", frames[:2], [frame1, frame2])
+    chk.check("timing errors", mon.errors, [])
+    cov.hit("ws2812", frames[:2] == [frame1, frame2] and not mon.errors)
+    await end(chip, wave, chk, cov)
+
+
+@cocotb.test()
+async def test_jtag(dut):
+    """JTAG: read the IDCODE of an IEEE 1149.1 TAP model, then select BYPASS and check the one-bit delay."""
+    chip, bus, chk, cov = await start(dut)
+    tap = JtagTap(bus, TCK, TMS, TDI, TDO, idcode=0x1BA0_0477)
+    wave = EventWave([("tck", lambda: bus.line(TCK)), ("tms", lambda: bus.line(TMS)),
+                      ("tdi", lambda: bus.line(TDI)), ("tdo", lambda: bus.line(TDO))])
+    wave.start()
+    div, _ = clkdiv_for(F_CLK, 4 * 1_000_000)       # 4 ticks per TCK: 1 MHz
+    await chip.load(0, load_example("jtag"), Config(out_base=TDI, side_base=TCK, in_base=TDO, autopull=1,
+                                                    out_right=1, pull_thresh=0, autopush=1, in_right=1,
+                                                    push_thresh=8), own=(1 << TDI) | (1 << TMS) | (1 << TCK), clkdiv=div)
+    await chip.start(0b0001)
+    pairs, first = jtag_shift_dr_sequence(32)
+    words = jtag_words(pairs)
+    await chip.push_flow(0, words)
+    tdo = jtag_tdo_bits(await chip.pop_wait(0, len(words)), len(pairs))
+    idcode = sum(b << k for k, b in enumerate(tdo[first:first + 32]))
+    chk.check("IDCODE", hex(idcode), hex(0x1BA0_0477))
+    cov.hit("jtag_idcode", idcode == 0x1BA0_0477)
+    # BYPASS: load IR = 1111, then shift a pattern through the 1-bit bypass register
+    pattern = [1, 0, 1, 1, 0, 0, 1, 0]
+    pairs = jtag_shift_ir_sequence(0b1111)
+    p2, first2 = jtag_shift_dr_sequence(len(pattern) + 1, pattern + [0], from_reset=False)
+    words = jtag_words(pairs + p2)
+    await chip.push_flow(0, words)
+    tdo = jtag_tdo_bits(await chip.pop_wait(0, len(words)), len(pairs) + len(p2))
+    shifted = tdo[len(pairs) + first2: len(pairs) + first2 + len(pattern) + 1]
+    chk.check("BYPASS: TDO is TDI delayed by one clock", shifted, [0] + pattern)
+    cov.hit("jtag_bypass", shifted == [0] + pattern)
+    await end(chip, wave, chk, cov)
+
