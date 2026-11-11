@@ -171,7 +171,8 @@ Global routing | plan wires per tile -then-> Detailed routing | exact wires and 
 | 4 | ac96606 | cancelled by us | Stopped to analyse the congestion fully before using another 6 hours (see below) | Engine slices (configuration registers next to each engine) |
 
 | 5 | af50bd9 | full flow finished in 1 h 29 min, then failed the setup check | Routing converged: 0 DRC, LVS clean, 0 antenna violations, hold met in every corner. Setup met in the typical (+4.26 ns) and fast (+9.42 ns) corners but not in the slow corner: worst slack -5.38 ns, 557 failing paths, total -659 ns. 125 max-slew and 21 max-cap warnings (reported, not errors). Standard-cell utilisation 36.8%, 31,837 cells, 2,377 flops, global-route wirelength 2.67 m | Run 7: line-coder path cut in the RTL, `CLOCK_PERIOD` 25, post-routing timing and slew/cap repair |
-| 6 | 341646f | started after a GitHub Actions outage kept it queued for hours; same 20 ns settings as run 5 | Expected to fail the same slow-corner check; kept as a routability check of the newest RTL (fractional divider, coder hand-back) | none |
+| 6 | 341646f | cancelled by us | Queued for hours during a GitHub Actions outage; it had the old 20 ns settings and would have failed like run 5 | none |
+| 7 | f8a87b3 | failed after 15 min at step 45 (post-routing timing repair) | Steps 1-44 passed, including the new slew/cap repair after global routing (step 42). The post-routing timing repair then upsized and added cells and re-ran global routing, which ended with overflow (`GRT-0116`), so `GRT_ALLOW_CONGESTION` 0 stopped the run as designed | Run 8: `RUN_POST_GRT_RESIZER_TIMING` 0, keep step 42 and the 25 ns period |
 
 Run 4 to run 5 used the engine slices, the area-oriented synthesis and placement density 45, and two "fail fast" settings in `src/config.json`: `GRT_ALLOW_CONGESTION` 0 (global routing stops the run if any overflow remains, so a congested floorplan costs about an hour instead of six and still leaves the full reports) and `DRT_OPT_ITERS` 40 (caps detailed routing). Together they turned a run that could not route in 6 hours into one that routes cleanly in 1.5 hours.
 
@@ -211,7 +212,7 @@ The 557 failing paths sort into three groups:
 
 1. **RTL: take the line level from the pin register (outlier group).** On a raw pin write (`SET PINS` or `MOV PINS` while the coder is on), the line coder must learn the new pin level. The old code took it from `nx_pout[out_base]`, the output of the full pin-write unit, in the same cycle, so the 16-bit rotate-and-mask sat in front of the coder flops. Now a flag `line_pend` is set, and one clock later the level is read from `pins_out_r[out_base]` (`line_e`). Nothing can observe the difference: the raw write also takes the pin away from the coder (`coder_own` = 0) for that clock. The engine bench compares `line_e` and `lvl_e` against the reference model every clock, so the change is checked cycle by cycle. This removes about 2.3 ns from the worst group.
 2. **Flow: sign off at 25 ns (40 MHz) in the slow corner.** After step 1 the worst path is about -3.1 ns at 20 ns, so 25 ns leaves about 1.9 ns of margin in the slow corner. The typical corner already met 20 ns with 4.26 ns to spare, so a demo board at room temperature runs at 50 MHz as all the benches assume.
-3. **Flow: repair after global routing** (`RUN_POST_GRT_DESIGN_REPAIR`, `RUN_POST_GRT_RESIZER_TIMING`). Run 5 repaired timing only after clock-tree synthesis, using estimated wires. The worst path showed chains of the smallest buffers (`buf_1`) on decode nets with slews of 0.4 to 1.3 ns. Repairing again with the real global-route wires upsizes those and also removes most max-slew and max-cap warnings.
+3. **Flow: slew and capacitance repair after global routing** (`RUN_POST_GRT_DESIGN_REPAIR`). The worst path showed chains of the smallest buffers (`buf_1`) on decode nets with slews of 0.4 to 1.3 ns. Repairing with the real global-route wires fixes most max-slew and max-cap warnings. Timing repair after global routing (`RUN_POST_GRT_RESIZER_TIMING`) was tried in run 7 and removed: the cells it added made the re-route overflow, and on a die where Metal3 is the only horizontal signal layer, routability comes first.
 
 **Alternatives considered.**
 
@@ -222,7 +223,7 @@ The 557 failing paths sort into three groups:
 | Timing-driven placement (`PL_TIMING_DRIVEN`) | Pulls critical cells together, which re-crowds Metal3 (the run 3 problem) | Rejected for now; keep routability first |
 | 25 ns sign-off plus RTL cut plus post-route repair | 40 MHz guaranteed in the worst corner instead of 50 MHz | **Chosen** |
 
-Next: run 7 with these changes. Its results will be added here.
+Next: run 8 with these changes. Its results will be added here.
 
 ### Diagnosis of run 3
 
