@@ -10,27 +10,27 @@
  39670.00ns INFO     cocotb.tb_host                     checks=5 errors=0
  39670.00ns INFO     cocotb.regression                  test_host_spi.test_regs passed
  39670.00ns INFO     cocotb.regression                  running test_host_spi.test_imem (2/6)
-                                                            Program memory burst write and read-back, address wraps at 64.
-223445.00ns INFO     test                               coverage this run: 2 of 16 bins
-223445.00ns INFO     cocotb.tb_host                     checks=72 errors=0
-223445.00ns INFO     cocotb.regression                  test_host_spi.test_imem passed
-223445.00ns INFO     cocotb.regression                  running test_host_spi.test_fifos (3/6)
+                                                            Program memory burst write and read-back over all 4 engine regions, wrapping at 256.
+717525.00ns INFO     test                               coverage this run: 2 of 16 bins
+717525.00ns INFO     cocotb.tb_host                     checks=266 errors=0
+717525.00ns INFO     cocotb.regression                  test_host_spi.test_imem passed
+717525.00ns INFO     cocotb.regression                  running test_host_spi.test_fifos (3/6)
                                                             Push to every engine's TX FIFO (with overflow), pop every RX FIFO (with underflow).
-281965.00ns INFO     test                               coverage this run: 5 of 16 bins
-281965.00ns INFO     cocotb.tb_host                     checks=41 errors=0
-281965.00ns INFO     cocotb.regression                  test_host_spi.test_fifos passed
-281965.00ns INFO     cocotb.regression                  running test_host_spi.test_pop_no_overread (4/6)
+776045.00ns INFO     test                               coverage this run: 5 of 16 bins
+776045.00ns INFO     cocotb.tb_host                     checks=41 errors=0
+776045.00ns INFO     cocotb.regression                  test_host_spi.test_fifos passed
+776045.00ns INFO     cocotb.regression                  running test_host_spi.test_pop_no_overread (4/6)
                                                             Words popped one per frame must arrive in order with none lost (catches read-ahead pops).
-286280.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [13107] expected [8738]
-288370.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [0] expected [13107]
-290460.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [0] expected [17476]
-295470.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [0] expected [21845]
-295505.00ns ERROR    cocotb.tb_host                     MISMATCH error count: got 0x4 expected 0x1
-295505.00ns INFO     test                               coverage this run: 2 of 16 bins
-295505.00ns INFO     cocotb.tb_host                     checks=7 errors=5
-295505.00ns WARNING  ..no_overread.test_pop_no_overread 5 mismatches
+780360.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [13107] expected [8738]
+782450.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [0] expected [13107]
+784540.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [0] expected [17476]
+789550.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [0] expected [21845]
+789585.00ns ERROR    cocotb.tb_host                     MISMATCH error count: got 0x4 expected 0x1
+789585.00ns INFO     test                               coverage this run: 2 of 16 bins
+789585.00ns INFO     cocotb.tb_host                     checks=7 errors=5
+789585.00ns WARNING  ..no_overread.test_pop_no_overread 5 mismatches
                                                         assert 5 == 0
-                                                         +  where 5 = <pemu_tb.Checker object at 0x109942e50>.errors
+                                                         +  where 5 = <pemu_tb.Checker object at 0x10a06b0d0>.errors
                                                         Traceback (most recent call last):
                                                           File "./tb/04_host_spi/test_host_spi.py", line 199, in test_pop_no_overread
                                                             b.finish()
@@ -40,29 +40,29 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 5 mismatches
                                                         assert 5 == 0
-                                                         +  where 5 = <pemu_tb.Checker object at 0x109942e50>.errors
-295505.00ns WARNING  cocotb.regression                  test_host_spi.test_pop_no_overread failed
-295505.00ns INFO     cocotb.regression                  running test_host_spi.test_abort (5/6)
+                                                         +  where 5 = <pemu_tb.Checker object at 0x10a06b0d0>.errors
+789585.00ns WARNING  cocotb.regression                  test_host_spi.test_pop_no_overread failed
+789585.00ns INFO     cocotb.regression                  running test_host_spi.test_abort (5/6)
                                                             CS rises in the middle of a byte or a word: nothing is written, the next frame works.
-315880.00ns INFO     test                               coverage this run: 4 of 16 bins
-315880.00ns INFO     cocotb.tb_host                     checks=3 errors=0
-315880.00ns INFO     cocotb.regression                  test_host_spi.test_abort passed
-315880.00ns INFO     cocotb.regression                  running test_host_spi.test_random (6/6)
+809960.00ns INFO     test                               coverage this run: 4 of 16 bins
+809960.00ns INFO     cocotb.tb_host                     checks=3 errors=0
+809960.00ns INFO     cocotb.regression                  test_host_spi.test_abort passed
+809960.00ns INFO     cocotb.regression                  running test_host_spi.test_random (6/6)
                                                             Random command mix at random SCK speeds.
-807750.01ns INFO     test                               coverage this run: 11 of 16 bins
-807750.01ns INFO     cocotb.tb_host                     checks=58 errors=0
-807750.01ns INFO     cocotb.regression                  test_host_spi.test_random passed
-807750.01ns INFO     cocotb.regression                  ********************************************************************************************
-                                                        ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
-                                                        ********************************************************************************************
-                                                        ** test_host_spi.test_regs              PASS       39670.00           0.12     325162.08  **
-                                                        ** test_host_spi.test_imem              PASS      183775.00           0.53     345820.00  **
-                                                        ** test_host_spi.test_fifos             PASS       58520.00           0.17     340870.57  **
-                                                        ** test_host_spi.test_pop_no_overread   FAIL       13540.00           0.05     282429.26  **
-                                                        ** test_host_spi.test_abort             PASS       20375.00           0.07     301387.20  **
-                                                        ** test_host_spi.test_random            PASS      491870.00           1.33     370568.77  **
-                                                        ********************************************************************************************
-                                                        ** TESTS=6 PASS=5 FAIL=1 SKIP=0                   807750.01           2.27     355463.70  **
-                                                        ********************************************************************************************
+1301830.00ns INFO     test                               coverage this run: 11 of 16 bins
+1301830.00ns INFO     cocotb.tb_host                     checks=53 errors=0
+1301830.00ns INFO     cocotb.regression                  test_host_spi.test_random passed
+1301830.00ns INFO     cocotb.regression                  ********************************************************************************************
+                                                         ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                         ********************************************************************************************
+                                                         ** test_host_spi.test_regs              PASS       39670.00           0.13     303837.95  **
+                                                         ** test_host_spi.test_imem              PASS      677855.00           2.03     334241.64  **
+                                                         ** test_host_spi.test_fifos             PASS       58520.00           0.20     292013.02  **
+                                                         ** test_host_spi.test_pop_no_overread   FAIL       13540.00           0.05     268948.40  **
+                                                         ** test_host_spi.test_abort             PASS       20375.00           0.07     289635.37  **
+                                                         ** test_host_spi.test_random            PASS      491870.00           1.40     351599.93  **
+                                                         ********************************************************************************************
+                                                         ** TESTS=6 PASS=5 FAIL=1 SKIP=0                  1301830.00           3.88     335232.30  **
+                                                         ********************************************************************************************
 make[2]: *** [results_bug.xml] Error 1
 make[1]: *** [sim] Error 2

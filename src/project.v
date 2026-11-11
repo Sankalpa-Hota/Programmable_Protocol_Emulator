@@ -7,7 +7,7 @@
 
 // PEMU: programmable protocol emulator. Four protocol engines share a 64-word
 // program memory; a host loads programs and moves data over an SPI target.
-// See docs/architecture.md.
+// See docs/01_architecture_and_isa.md.
 module tt_um_pemu_protocol_emulator (
     input  wire [7:0] ui_in,    // Dedicated inputs
     output wire [7:0] uo_out,   // Dedicated outputs

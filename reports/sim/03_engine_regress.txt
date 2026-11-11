@@ -19,10 +19,25 @@ PASS  test_crc16_usb seed 3
 PASS  test_wrap_restart_clkdiv seed 1
 PASS  test_wrap_restart_clkdiv seed 2
 PASS  test_wrap_restart_clkdiv seed 3
+PASS  test_event_vector seed 1
+PASS  test_event_vector seed 2
+PASS  test_event_vector seed 3
 PASS  test_osre_loop seed 1
 PASS  test_osre_loop seed 2
 PASS  test_osre_loop seed 3
+PASS  test_fifo_backpressure seed 1
+PASS  test_fifo_backpressure seed 2
+PASS  test_fifo_backpressure seed 3
+PASS  test_coder_usb_tx seed 1
+PASS  test_coder_usb_tx seed 2
+PASS  test_coder_usb_tx seed 3
+PASS  test_coder_manchester seed 1
+PASS  test_coder_manchester seed 2
+PASS  test_coder_manchester seed 3
+PASS  test_coder_usb_rx seed 1
+PASS  test_coder_usb_rx seed 2
+PASS  test_coder_usb_rx seed 3
 PASS  test_random seed 1
 PASS  test_random seed 2
 PASS  test_random seed 3
-merged functional coverage = 100.0% (92/92 bins)
+merged functional coverage = 100.0% (106/106 bins)

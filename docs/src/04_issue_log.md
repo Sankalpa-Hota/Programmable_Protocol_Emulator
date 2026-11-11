@@ -66,6 +66,18 @@ Every real design or specification problem found during verification, with the c
 | **How to think about it** | Same family as I3: anything prefetched speculatively must be distinguishable from committed data, or be undoable. |
 | **Other ways to catch it** | Multi-frame tests where the host is late on purpose (this test); a coverage bin for "underrun at a frame boundary". |
 
+## PD1. Synthesis used an I/O pad cell as a buffer inside the core
+
+| | |
+|---|---|
+| **Stage** | Tiny Tapeout LibreLane flow (physical design), first run with the SRAM macros |
+| **Symptom** | Global placement failed: `[GRT-0010] Instance _51418_ is not placed`. |
+| **Caught by** | The GitHub Actions `gds` job. The flow's run directory (artifact `GDS_logs`) showed that `_51418_` is an `sg13cmos5l_IOPadOut16mA`, and the synthesis log said `ABC RESULTS: sg13cmos5l_IOPadOut16mA cells: 1`. |
+| **Cause** | The cell libraries given to synthesis include the CMOS5L I/O library, and the PDK's `synth_exclude.cells` only removes five special flops and clock gates. ABC found that the pad cell computes "output = input" and used it as a buffer. A pad cell has no legal site in the core rows, so placement could never place it. |
+| **Fix** | Our own `src/synth_exclude.cells` and `src/pnr_exclude.cells`: the PDK's entries plus all 22 cells of the I/O library, set in `src/config.json` (`SYNTH_EXCLUDED_CELL_FILE`, `PNR_EXCLUDED_CELL_FILE`). PnR is covered too, because the resizer could make the same choice when it inserts buffers. |
+| **How to think about it** | A technology mapper picks any cell whose function matches. Every library given to it must contain only cells that are legal in the place they will be used. Check the synthesis cell report for unexpected cell types before blaming placement. |
+| **Other ways to catch it** | Grep the synthesis statistics for cell families other than standard cells; a pre-placement check that every instance's master is a CORE-class cell or a declared macro. |
+
 ## Testbench and method lessons
 
 | # | What went wrong | Effect | Fix and lesson |

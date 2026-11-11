@@ -23,7 +23,7 @@ Pins: engine pins 0-7 are `uio[7:0]` (bidirectional, with output enable for open
 
 The host talks to the chip over an SPI target (mode 0, SCK at most clk / 8) on `ui[0]` SCK, `ui[1]` CS_N, `ui[2]` MOSI and `uo[0]` MISO. It writes the programs and registers and pushes and pops FIFO data.
 
-Example programs (in `sw/examples`) cover UART TX and RX (with framing errors and auto-baud), SPI controller in modes 0-3, SPI target, I2C controller with clock stretching, PS/2, WS2812 LEDs and JTAG. The full architecture and instruction set are in `docs/architecture.md` in the repository.
+Example programs (in `sw/examples`) cover UART TX and RX (with framing errors and auto-baud), SPI controller in modes 0-3, SPI target, I2C controller with clock stretching, PS/2, WS2812 LEDs and JTAG. The full architecture and instruction set are in `docs/01_architecture_and_isa.md` in the repository.
 
 ## How to test
 

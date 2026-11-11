@@ -1,6 +1,6 @@
 """Driver for the whole PEMU chip through its real pins only.
 
-Pin map (docs/architecture.md):
+Pin map (docs/01_architecture_and_isa.md):
     ui[0] SCK, ui[1] CS_N, ui[2] MOSI, uo[0] MISO      host SPI
     engine pins 0-7  = uio (bidirectional, with output enable)
     engine pins 8-15 = ui[0..7] as inputs, uo[0..7] as outputs (pin 8 output = MISO, not available)

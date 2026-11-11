@@ -16,4 +16,4 @@ PASS  test_control seed 3
 PASS  test_four_engines_random seed 1
 PASS  test_four_engines_random seed 2
 PASS  test_four_engines_random seed 3
-merged functional coverage = 100.0% (18/18 bins)
+merged functional coverage = 100.0% (19/19 bins)

@@ -1,4 +1,4 @@
-"""Cycle-exact reference model of one PEMU engine, written from docs/architecture.md.
+"""Cycle-exact reference model of one PEMU engine, written from docs/01_architecture_and_isa.md.
 
 It is used two ways:
   * the engine testbench runs it in lock step with the RTL and compares every register,

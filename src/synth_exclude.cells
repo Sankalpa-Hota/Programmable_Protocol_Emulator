@@ -1,0 +1,30 @@
+# The PDK's default list (libs.tech/librelane/sg13cmos5l_stdcell/synth_exclude.cells) ...
+sg13cmos5l_lgcp_1
+sg13cmos5l_sighold
+sg13cmos5l_slgcp_1
+sg13cmos5l_sdfbbp_1
+sg13cmos5l_dfrbp_2
+# ... plus every IO-library cell: without this, ABC used sg13cmos5l_IOPadOut16mA as a buffer
+# inside the core and global placement failed (GRT-0010, see docs issue log PD1).
+sg13cmos5l_Corner
+sg13cmos5l_Filler1000
+sg13cmos5l_Filler10000
+sg13cmos5l_Filler200
+sg13cmos5l_Filler2000
+sg13cmos5l_Filler400
+sg13cmos5l_Filler4000
+sg13cmos5l_IOPadAnalog
+sg13cmos5l_IOPadIOVdd
+sg13cmos5l_IOPadIOVss
+sg13cmos5l_IOPadIn
+sg13cmos5l_IOPadInOut16mA
+sg13cmos5l_IOPadInOut30mA
+sg13cmos5l_IOPadInOut4mA
+sg13cmos5l_IOPadOut16mA
+sg13cmos5l_IOPadOut30mA
+sg13cmos5l_IOPadOut4mA
+sg13cmos5l_IOPadTriOut16mA
+sg13cmos5l_IOPadTriOut30mA
+sg13cmos5l_IOPadTriOut4mA
+sg13cmos5l_IOPadVdd
+sg13cmos5l_IOPadVss

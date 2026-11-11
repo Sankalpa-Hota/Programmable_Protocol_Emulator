@@ -16,7 +16,7 @@ Source syntax (one instruction per line, ';' or '#' start a comment):
         out pins, 1   side 0 [6]      ; [n] = extra delay ticks
         jmp x-- bit
 
-Mnemonics (see docs/architecture.md):
+Mnemonics (see docs/01_architecture_and_isa.md):
     jmp [cond,] target       cond: !x x-- !y y-- x!=y pin !osre
     wait pol src idx         src: pin inpin irq edge
     in src, n                src: pins x y null timer crc isr osr      n = 1..16

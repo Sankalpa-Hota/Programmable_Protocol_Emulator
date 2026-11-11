@@ -3,7 +3,7 @@
 """Tiny Tapeout test for PEMU, run on the RTL and on the gate-level netlist (make GATES=yes).
 
 It uses only the chip pins: the host SPI port loads a program, and the result is read back
-from the pins and the FIFOs. The full verification suite is in ../tb (see docs/verification.md).
+from the pins and the FIFOs. The full verification suite is in ../tb (see docs/03_verification.md).
 """
 import os
 import sys

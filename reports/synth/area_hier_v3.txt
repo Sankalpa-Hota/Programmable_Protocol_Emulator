@@ -1,0 +1,266 @@
+
+12. Printing statistics.
+
+=== pemu_imem ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+        5        - wires
+       40        - wire bits
+        5        - public wires
+       40        - public wire bits
+        5        - ports
+       40        - port bits
+        1        - cells
+        1        -   RM_IHPSG13_1P_64x16_c2
+
+   Area for cell type \RM_IHPSG13_1P_64x16_c2 is unknown!
+
+=== pemu_host_spi ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+      396        - wires
+      609        - wire bits
+       39        - public wires
+      252        - public wire bits
+       22        - ports
+      186        - port bits
+      419 5.95E+03 cells
+       10  127.008   sg13cmos5l_a21o_1
+       50    453.6   sg13cmos5l_a21oi_1
+       24  348.365   sg13cmos5l_a221oi_1
+       46  499.036   sg13cmos5l_a22oi_1
+        9   81.648   sg13cmos5l_and2_1
+        5   63.504   sg13cmos5l_and3_1
+        5   72.576   sg13cmos5l_and4_1
+       50  2449.44   sg13cmos5l_dfrbpq_1
+       25   136.08   sg13cmos5l_inv_1
+        2   36.288   sg13cmos5l_mux2_1
+        1   38.102   sg13cmos5l_mux4_1
+       35  254.016   sg13cmos5l_nand2_1
+       14  127.008   sg13cmos5l_nand2b_1
+        6   54.432   sg13cmos5l_nand3_1
+        3   38.102   sg13cmos5l_nand3b_1
+        2   21.773   sg13cmos5l_nand4_1
+       38  275.789   sg13cmos5l_nor2_1
+       12  108.864   sg13cmos5l_nor2b_1
+       15   136.08   sg13cmos5l_nor3_1
+        6   65.318   sg13cmos5l_nor4_1
+       56  508.032   sg13cmos5l_o21ai_1
+        3   27.216   sg13cmos5l_or2_1
+        1   12.701   sg13cmos5l_or3_1
+        1   14.515   sg13cmos5l_or4_1
+
+   Chip area for module '\pemu_host_spi': 5949.493200
+     of which used for sequential elements: 2449.440000 (41.17%)
+
+=== tt_um_pemu_protocol_emulator ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+     3081        - wires
+     4420        - wire bits
+      118        - public wires
+     1442        - public wire bits
+        8        - ports
+       43        - port bits
+     3632 5.68E+04 cells
+        8  101.606   sg13cmos5l_a21o_1
+      696 6.31E+03   sg13cmos5l_a21oi_1
+       54  783.821   sg13cmos5l_a221oi_1
+      340 3.69E+03   sg13cmos5l_a22oi_1
+      117 1.06E+03   sg13cmos5l_and2_1
+        9  114.307   sg13cmos5l_and3_1
+        6   87.091   sg13cmos5l_and4_1
+      607 2.97E+04   sg13cmos5l_dfrbpq_1
+      505 2.75E+03   sg13cmos5l_inv_1
+      103 1.87E+03   sg13cmos5l_mux2_1
+      252 1.83E+03   sg13cmos5l_nand2_1
+       35   317.52   sg13cmos5l_nand2b_1
+       21  190.512   sg13cmos5l_nand3_1
+        1   12.701   sg13cmos5l_nand3b_1
+       15  163.296   sg13cmos5l_nand4_1
+      107  776.563   sg13cmos5l_nor2_1
+       15   136.08   sg13cmos5l_nor2b_1
+       23  208.656   sg13cmos5l_nor3_1
+       36   391.91   sg13cmos5l_nor4_1
+      648 5.88E+03   sg13cmos5l_o21ai_1
+       14  127.008   sg13cmos5l_or2_1
+        2   25.402   sg13cmos5l_or3_1
+       18  261.274   sg13cmos5l_or4_1
+       10        - submodules
+        1        -   $paramod\pemu_sync\WIDTH=s32'00000000000000000000000000010000
+        4        -   pemu_engine
+        1        -   pemu_host_spi
+        4        -   pemu_imem
+
+   Area for cell type \RM_IHPSG13_1P_64x16_c2 is unknown!
+
+   Chip area for module '\tt_um_pemu_protocol_emulator': 56823.228000
+     of which used for sequential elements: 29736.201600 (52.33%)
+
+=== pemu_fifo ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+      252        - wires
+      347        - wire bits
+       16        - public wires
+      110        - public wire bits
+        9        - ports
+       39        - port bits
+      326 6.04E+03 cells
+        2   25.402   sg13cmos5l_a21o_1
+        4   36.288   sg13cmos5l_a21oi_1
+        3   27.216   sg13cmos5l_and2_1
+        1   14.515   sg13cmos5l_and4_1
+       73 3.58E+03   sg13cmos5l_dfrbpq_1
+       67  364.694   sg13cmos5l_inv_1
+        1   18.144   sg13cmos5l_mux2_1
+       16  609.638   sg13cmos5l_mux4_1
+       53  384.653   sg13cmos5l_nand2_1
+        5    45.36   sg13cmos5l_nand2b_1
+       17  154.224   sg13cmos5l_nand3_1
+        1   12.701   sg13cmos5l_nand3b_1
+        1   10.886   sg13cmos5l_nand4_1
+        5   36.288   sg13cmos5l_nor2_1
+        3   27.216   sg13cmos5l_nor2b_1
+        1    9.072   sg13cmos5l_nor3_1
+        2   21.773   sg13cmos5l_nor4_1
+       67  607.824   sg13cmos5l_o21ai_1
+        3   43.546   sg13cmos5l_xnor2_1
+        1   14.515   sg13cmos5l_xor2_1
+
+   Chip area for module '\pemu_fifo': 6040.137600
+     of which used for sequential elements: 3576.182400 (59.21%)
+
+=== pemu_engine ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+     4228        - wires
+     5275        - wire bits
+      139        - public wires
+     1186        - public wire bits
+       50        - ports
+      339        - port bits
+     4422 5.56E+04 cells
+      119 1.51E+03   sg13cmos5l_a21o_1
+      625     5670   sg13cmos5l_a21oi_1
+      146 2.12E+03   sg13cmos5l_a221oi_1
+      253 2.74E+03   sg13cmos5l_a22oi_1
+      151 1.37E+03   sg13cmos5l_and2_1
+       37   469.93   sg13cmos5l_and3_1
+       25   362.88   sg13cmos5l_and4_1
+      276 1.35E+04   sg13cmos5l_dfrbpq_1
+      212 1.15E+03   sg13cmos5l_inv_1
+      104 1.89E+03   sg13cmos5l_mux2_1
+       95 3.62E+03   sg13cmos5l_mux4_1
+      449 3.26E+03   sg13cmos5l_nand2_1
+      138 1.25E+03   sg13cmos5l_nand2b_1
+      132  1.2E+03   sg13cmos5l_nand3_1
+       16  203.213   sg13cmos5l_nand3b_1
+       34  370.138   sg13cmos5l_nand4_1
+      455  3.3E+03   sg13cmos5l_nor2_1
+       78  707.616   sg13cmos5l_nor2b_1
+      154  1.4E+03   sg13cmos5l_nor3_1
+       29  315.706   sg13cmos5l_nor4_1
+      616 5.59E+03   sg13cmos5l_o21ai_1
+       74  671.328   sg13cmos5l_or2_1
+       29  368.323   sg13cmos5l_or3_1
+        5   72.576   sg13cmos5l_or4_1
+      100  1451.52   sg13cmos5l_xnor2_1
+       70 1.02E+03   sg13cmos5l_xor2_1
+        2        - submodules
+        2        -   pemu_fifo
+
+   Chip area for module '\pemu_engine': 55601.796600
+     of which used for sequential elements: 13520.908800 (24.32%)
+
+=== $paramod\pemu_sync\WIDTH=s32'00000000000000000000000000010000 ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+       37        - wires
+       82        - wire bits
+        5        - public wires
+       50        - public wire bits
+        4        - ports
+       34        - port bits
+       64 1.86E+03 cells
+       32  290.304   sg13cmos5l_and2_1
+       32 1.57E+03   sg13cmos5l_dfrbpq_1
+
+   Chip area for module '$paramod\pemu_sync\WIDTH=s32'00000000000000000000000000010000': 1857.945600
+     of which used for sequential elements: 1567.641600 (84.38%)
+
+=== design hierarchy ===
+
+        +----------Count including submodules.
+        |        +-Area including submodules.
+        |        | 
+    24415 3.35E+05 tt_um_pemu_protocol_emulator
+       64 1.86E+03 $paramod\pemu_sync\WIDTH=s32'00000000000000000000000000010000
+     4422 5.56E+04 pemu_engine
+      326 6.04E+03   pemu_fifo
+      419 5.95E+03 pemu_host_spi
+        1        - pemu_imem
+
+        +----------Count including submodules.
+        |        +-Area including submodules.
+        |        | 
+    22462        - wires
+    29147        - wire bits
+      866        - public wires
+     7528        - public wire bits
+      326        - ports
+     2091        - port bits
+        -        - memories
+        -        - memory bits
+        -        - processes
+    24415 3.35E+05 cells
+        4        -   RM_IHPSG13_1P_64x16_c2
+      510 6.48E+03   sg13cmos5l_a21o_1
+     3278 2.97E+04   sg13cmos5l_a21oi_1
+      662 9.61E+03   sg13cmos5l_a221oi_1
+     1398 1.52E+04   sg13cmos5l_a22oi_1
+      786 7.13E+03   sg13cmos5l_and2_1
+      162  2057.53   sg13cmos5l_and3_1
+      119 1.73E+03   sg13cmos5l_and4_1
+     2377 1.16E+05   sg13cmos5l_dfrbpq_1
+     1914 1.04E+04   sg13cmos5l_inv_1
+      529  9.6E+03   sg13cmos5l_mux2_1
+      509 1.94E+04   sg13cmos5l_mux4_1
+     2507 1.82E+04   sg13cmos5l_nand2_1
+      641 5.82E+03   sg13cmos5l_nand2b_1
+      691 6.27E+03   sg13cmos5l_nand3_1
+       76  965.261   sg13cmos5l_nand3b_1
+      161  1752.71   sg13cmos5l_nand4_1
+     2005 1.46E+04   sg13cmos5l_nor2_1
+      363 3.29E+03   sg13cmos5l_nor2b_1
+      662 6.01E+03   sg13cmos5l_nor3_1
+      174 1.89E+03   sg13cmos5l_nor4_1
+     3704 3.36E+04   sg13cmos5l_o21ai_1
+      313 2.84E+03   sg13cmos5l_or2_1
+      119 1.51E+03   sg13cmos5l_or3_1
+       39  566.093   sg13cmos5l_or4_1
+      424 6.15E+03   sg13cmos5l_xnor2_1
+      288 4.18E+03   sg13cmos5l_xor2_1
+       10 2.79E+05 submodules
+        1 1.86E+03   $paramod\pemu_sync\WIDTH=s32'00000000000000000000000000010000
+        4 2.71E+05   pemu_engine
+        1 5.95E+03   pemu_host_spi
+        4        -   pemu_imem
+
+   Area for cell type \RM_IHPSG13_1P_64x16_c2 is unknown!
+
+   Chip area for top module '\tt_um_pemu_protocol_emulator': 335358.954000
+     of which used for sequential elements: 116446.377600 (34.72%)
+

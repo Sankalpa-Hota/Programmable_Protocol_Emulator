@@ -17,7 +17,7 @@ This is the idea behind the RP2040 PIO and TI PRU, which the competition page na
 
 ## D2. Four engines
 
-Four engines give: a protocol in both directions at once (UART TX + RX), a controller and a target at the same time, or four independent protocols. Measured (reports/synth/area_sram_v2.txt): the whole design with four engines, the host interface and the registers is 278,800 um^2 of standard cells plus 61,000 um^2 of SRAM macros, about a third of the 8x4 tile area, which leaves room for routing and for line-coding hardware. Two engines would make the concurrency demonstrations impossible; eight would not fit with per-engine CRC units and FIFOs. (A per-module area breakdown is added in the area study section of docs/tools_and_flow.md.)
+Four engines give: a protocol in both directions at once (UART TX + RX), a controller and a target at the same time, or four independent protocols. Measured (reports/synth/area_sram_v2.txt): the whole design with four engines, the host interface and the registers is 278,800 um^2 of standard cells plus 61,000 um^2 of SRAM macros, about a third of the 8x4 tile area, which leaves room for routing and for line-coding hardware. Two engines would make the concurrency demonstrations impossible; eight would not fit with per-engine CRC units and FIFOs. (A per-module area breakdown is added in the area study section of docs/07_tools_commands_reports.md.)
 
 ## D3. Instruction encoding: 16 bits, 4-bit opcode, 3-bit delay/side-set field
 

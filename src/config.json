@@ -73,6 +73,10 @@
     "imem3.u_sram VPWR VGND VDDARRAY! VSS!"
   ],
 
+  "//": "IO pad cells must never be used inside the core (issue PD1): exclude them from synthesis and PnR",
+  "SYNTH_EXCLUDED_CELL_FILE": "dir::synth_exclude.cells",
+  "PNR_EXCLUDED_CELL_FILE": "dir::pnr_exclude.cells",
+
   "PDN_CFG": "dir::pdn_cfg.tcl",
   "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": true,
   "ERROR_ON_PDN_VIOLATIONS": 0,

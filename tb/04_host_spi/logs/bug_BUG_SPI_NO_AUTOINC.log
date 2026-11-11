@@ -12,7 +12,7 @@
  39670.00ns INFO     cocotb.tb_host                     checks=5 errors=2
  39670.00ns WARNING  cocotb.Test test_regs.test_regs    2 mismatches
                                                         assert 2 == 0
-                                                         +  where 2 = <pemu_tb.Checker object at 0x108088990>.errors
+                                                         +  where 2 = <pemu_tb.Checker object at 0x107de1010>.errors
                                                         Traceback (most recent call last):
                                                           File "./tb/04_host_spi/test_host_spi.py", line 155, in test_regs
                                                             b.finish()
@@ -22,25 +22,25 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 2 mismatches
                                                         assert 2 == 0
-                                                         +  where 2 = <pemu_tb.Checker object at 0x108088990>.errors
+                                                         +  where 2 = <pemu_tb.Checker object at 0x107de1010>.errors
  39670.00ns WARNING  cocotb.regression                  test_host_spi.test_regs failed
  39670.00ns INFO     cocotb.regression                  running test_host_spi.test_imem (2/6)
-                                                            Program memory burst write and read-back, address wraps at 64.
-206465.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @00: got 0xad45 expected 0x2265
-206465.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @01: got -1 expected 0x91b7
-206465.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @02: got -1 expected 0xd8f1
-206465.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @03: got -1 expected 0xcd61
-206465.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @04: got -1 expected 0xc386
-206465.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @05: got -1 expected 0x1027
-206465.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @06: got -1 expected 0x414c
-206465.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @07: got -1 expected 0x1e2f
-206465.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @08: got -1 expected 0x7ed4
-206465.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @09: got -1 expected 0xc2ce
-223445.00ns INFO     test                               coverage this run: 2 of 16 bins
-223445.00ns INFO     cocotb.tb_host                     checks=72 errors=72
-223445.00ns WARNING  cocotb.Test test_imem.test_imem    72 mismatches
-                                                        assert 72 == 0
-                                                         +  where 72 = <pemu_tb.Checker object at 0x108104910>.errors
+                                                            Program memory burst write and read-back over all 4 engine regions, wrapping at 256.
+697985.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @00: got 0x44c5 expected 0x2265
+697985.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @01: got -1 expected 0x91b7
+697985.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @02: got -1 expected 0xd8f1
+697985.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @03: got -1 expected 0xcd61
+697985.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @04: got -1 expected 0xc386
+697985.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @05: got -1 expected 0x1027
+697985.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @06: got -1 expected 0x414c
+697985.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @07: got -1 expected 0x1e2f
+697985.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @08: got -1 expected 0x7ed4
+697985.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @09: got -1 expected 0xc2ce
+717525.00ns INFO     test                               coverage this run: 2 of 16 bins
+717525.00ns INFO     cocotb.tb_host                     checks=266 errors=266
+717525.00ns WARNING  cocotb.Test test_imem.test_imem    266 mismatches
+                                                        assert 266 == 0
+                                                         +  where 266 = <pemu_tb.Checker object at 0x107e69010>.errors
                                                         Traceback (most recent call last):
                                                           File "./tb/04_host_spi/test_host_spi.py", line 168, in test_imem
                                                             b.finish()
@@ -48,58 +48,55 @@
                                                             self.chk.finish()
                                                           File "./tb/common/pemu_tb.py", line 123, in finish
                                                             assert self.errors == 0, "%d mismatches" % self.errors
-                                                        AssertionError: 72 mismatches
-                                                        assert 72 == 0
-                                                         +  where 72 = <pemu_tb.Checker object at 0x108104910>.errors
-223445.00ns WARNING  cocotb.regression                  test_host_spi.test_imem failed
-223445.00ns INFO     cocotb.regression                  running test_host_spi.test_fifos (3/6)
+                                                        AssertionError: 266 mismatches
+                                                        assert 266 == 0
+                                                         +  where 266 = <pemu_tb.Checker object at 0x107e69010>.errors
+717525.00ns WARNING  cocotb.regression                  test_host_spi.test_imem failed
+717525.00ns INFO     cocotb.regression                  running test_host_spi.test_fifos (3/6)
                                                             Push to every engine's TX FIFO (with overflow), pop every RX FIFO (with underflow).
-281965.00ns INFO     test                               coverage this run: 5 of 16 bins
-281965.00ns INFO     cocotb.tb_host                     checks=41 errors=0
-281965.00ns INFO     cocotb.regression                  test_host_spi.test_fifos passed
-281965.00ns INFO     cocotb.regression                  running test_host_spi.test_pop_no_overread (4/6)
+776045.00ns INFO     test                               coverage this run: 5 of 16 bins
+776045.00ns INFO     cocotb.tb_host                     checks=41 errors=0
+776045.00ns INFO     cocotb.regression                  test_host_spi.test_fifos passed
+776045.00ns INFO     cocotb.regression                  running test_host_spi.test_pop_no_overread (4/6)
                                                             Words popped one per frame must arrive in order with none lost (catches read-ahead pops).
-295505.00ns INFO     test                               coverage this run: 2 of 16 bins
-295505.00ns INFO     cocotb.tb_host                     checks=7 errors=0
-295505.00ns INFO     cocotb.regression                  test_host_spi.test_pop_no_overread passed
-295505.00ns INFO     cocotb.regression                  running test_host_spi.test_abort (5/6)
+789585.00ns INFO     test                               coverage this run: 2 of 16 bins
+789585.00ns INFO     cocotb.tb_host                     checks=7 errors=0
+789585.00ns INFO     cocotb.regression                  test_host_spi.test_pop_no_overread passed
+789585.00ns INFO     cocotb.regression                  running test_host_spi.test_abort (5/6)
                                                             CS rises in the middle of a byte or a word: nothing is written, the next frame works.
-315880.00ns INFO     test                               coverage this run: 4 of 16 bins
-315880.00ns INFO     cocotb.tb_host                     checks=3 errors=0
-315880.00ns INFO     cocotb.regression                  test_host_spi.test_abort passed
-315880.00ns INFO     cocotb.regression                  running test_host_spi.test_random (6/6)
+809960.00ns INFO     test                               coverage this run: 4 of 16 bins
+809960.00ns INFO     cocotb.tb_host                     checks=3 errors=0
+809960.00ns INFO     cocotb.regression                  test_host_spi.test_abort passed
+809960.00ns INFO     cocotb.regression                  running test_host_spi.test_random (6/6)
                                                             Random command mix at random SCK speeds.
-621335.01ns ERROR    cocotb.tb_host                     MISMATCH read_imem @2e: got 0xf1fd expected 0x9755
-626105.01ns ERROR    cocotb.tb_host                     MISMATCH read_imem @07: got 0x2adf expected 0x2f42
-691135.01ns ERROR    cocotb.tb_host                     MISMATCH read_imem @2e: got 0xf1fd expected 0x9755
-691135.01ns ERROR    cocotb.tb_host                     MISMATCH read_imem @2f: got -1 expected 0xf1fd
-807750.01ns INFO     test                               coverage this run: 11 of 16 bins
-807750.01ns INFO     cocotb.tb_host                     checks=58 errors=4
-807750.01ns WARNING  ..otb.Test test_random.test_random 4 mismatches
-                                                        assert 4 == 0
-                                                         +  where 4 = <pemu_tb.Checker object at 0x10825bb10>.errors
-                                                        Traceback (most recent call last):
-                                                          File "./tb/04_host_spi/test_host_spi.py", line 249, in test_random
-                                                            b.finish()
-                                                          File "./tb/04_host_spi/test_host_spi.py", line 138, in finish
-                                                            self.chk.finish()
-                                                          File "./tb/common/pemu_tb.py", line 123, in finish
-                                                            assert self.errors == 0, "%d mismatches" % self.errors
-                                                        AssertionError: 4 mismatches
-                                                        assert 4 == 0
-                                                         +  where 4 = <pemu_tb.Checker object at 0x10825bb10>.errors
-807750.01ns WARNING  cocotb.regression                  test_host_spi.test_random failed
-807750.01ns INFO     cocotb.regression                  ********************************************************************************************
-                                                        ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
-                                                        ********************************************************************************************
-                                                        ** test_host_spi.test_regs              FAIL       39670.00           0.16     245579.97  **
-                                                        ** test_host_spi.test_imem              FAIL      183775.00           0.61     299521.90  **
-                                                        ** test_host_spi.test_fifos             PASS       58520.00           0.18     316596.57  **
-                                                        ** test_host_spi.test_pop_no_overread   PASS       13540.00           0.05     273274.80  **
-                                                        ** test_host_spi.test_abort             PASS       20375.00           0.07     296990.25  **
-                                                        ** test_host_spi.test_random            FAIL      491870.00           1.39     354230.88  **
-                                                        ********************************************************************************************
-                                                        ** TESTS=6 PASS=3 FAIL=3 SKIP=0                   807750.01           2.48     325807.19  **
-                                                        ********************************************************************************************
+1120185.00ns ERROR    cocotb.tb_host                     MISMATCH read_imem @1d: got -1 expected 0x582c
+1301830.00ns INFO     test                               coverage this run: 11 of 16 bins
+1301830.00ns INFO     cocotb.tb_host                     checks=53 errors=1
+1301830.00ns WARNING  ..otb.Test test_random.test_random 1 mismatches
+                                                         assert 1 == 0
+                                                          +  where 1 = <pemu_tb.Checker object at 0x108024d90>.errors
+                                                         Traceback (most recent call last):
+                                                           File "./tb/04_host_spi/test_host_spi.py", line 249, in test_random
+                                                             b.finish()
+                                                           File "./tb/04_host_spi/test_host_spi.py", line 138, in finish
+                                                             self.chk.finish()
+                                                           File "./tb/common/pemu_tb.py", line 123, in finish
+                                                             assert self.errors == 0, "%d mismatches" % self.errors
+                                                         AssertionError: 1 mismatches
+                                                         assert 1 == 0
+                                                          +  where 1 = <pemu_tb.Checker object at 0x108024d90>.errors
+1301830.00ns WARNING  cocotb.regression                  test_host_spi.test_random failed
+1301830.00ns INFO     cocotb.regression                  ********************************************************************************************
+                                                         ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                         ********************************************************************************************
+                                                         ** test_host_spi.test_regs              FAIL       39670.00           0.13     300830.85  **
+                                                         ** test_host_spi.test_imem              FAIL      677855.00           2.02     335861.92  **
+                                                         ** test_host_spi.test_fifos             PASS       58520.00           0.18     320255.67  **
+                                                         ** test_host_spi.test_pop_no_overread   PASS       13540.00           0.05     274911.18  **
+                                                         ** test_host_spi.test_abort             PASS       20375.00           0.07     299739.20  **
+                                                         ** test_host_spi.test_random            FAIL      491870.00           1.43     344951.18  **
+                                                         ********************************************************************************************
+                                                         ** TESTS=6 PASS=3 FAIL=3 SKIP=0                  1301830.00           3.88     335477.46  **
+                                                         ********************************************************************************************
 make[2]: *** [results_bug.xml] Error 3
 make[1]: *** [sim] Error 2

@@ -15,6 +15,8 @@ There is no UART, SPI or I2C block inside. The chip has four small **protocol en
 | Host | SPI target on `ui[2:0]` / `uo[0]`: load programs, write registers, push and pop FIFO data |
 | Toolchain | assembler (`sw/pemu/asm.py`), cycle-exact reference model (`sw/pemu/iss.py`), host helpers, example programs |
 
+**All documentation is in one folder: start with [docs/00_index.md](docs/00_index.md).**
+
 ## Protocols demonstrated
 
 Every protocol below is a program in `sw/examples/`. Each is checked in simulation against an independent device model that implements the protocol from its standard, in real time.
@@ -35,21 +37,21 @@ Every protocol below is a program in `sw/examples/`. Each is checked in simulati
 
 ## Competition requirements
 
-The full list of rules and judging points, with where each one is met, is in [docs/competition_checklist.md](docs/competition_checklist.md). In short:
+The full list of rules and judging points, with where each one is met, is in [docs/06_competition_checklist.md](docs/06_competition_checklist.md). In short:
 
 | Requirement | Where |
 |---|---|
-| Reprogrammable after fabrication, not fixed protocol blocks | [docs/architecture.md](docs/architecture.md) |
+| Reprogrammable after fabrication, not fixed protocol blocks | [docs/01_architecture_and_isa.md](docs/01_architecture_and_isa.md) |
 | IHP CMOS5L Tiny Tapeout template (main branch), 8x4 tiles | [info.yaml](info.yaml) |
-| `rst_n` brings every flop to a known state; program is reloaded after reselection | [docs/architecture.md](docs/architecture.md), section "Reset" |
+| `rst_n` brings every flop to a known state; program is reloaded after reselection | [docs/01_architecture_and_isa.md](docs/01_architecture_and_isa.md), section "Reset" |
 | RTL | [src/](src/) |
 | Tests | [tb/](tb/) (IP, block, chip and system levels), [test/](test/) (Tiny Tapeout cocotb test, also used for gate level) |
 | GDS and precheck from the Tiny Tapeout flow | GitHub Actions `gds` workflow (badge above) |
-| Architecture and instruction set documentation | [docs/architecture.md](docs/architecture.md) |
+| Architecture and instruction set documentation | [docs/01_architecture_and_isa.md](docs/01_architecture_and_isa.md) |
 | Assembler and example programs | [sw/pemu/asm.py](sw/pemu/asm.py), [sw/examples/](sw/examples/) |
-| Verification write-up | [docs/verification.md](docs/verification.md) |
-| Every tool, command and report | [docs/tools_and_flow.md](docs/tools_and_flow.md), [reports/](reports/) |
-| Every design and verification problem found, and its fix | [docs/issue_log/issue_log.md](docs/issue_log/issue_log.md) |
+| Verification write-up | [docs/03_verification.md](docs/03_verification.md) |
+| Every tool, command and report | [docs/07_tools_commands_reports.md](docs/07_tools_commands_reports.md), [reports/](reports/) |
+| Every design and verification problem found, and its fix | [docs/04_issue_log.md](docs/04_issue_log.md) |
 
 ## Quick start
 
