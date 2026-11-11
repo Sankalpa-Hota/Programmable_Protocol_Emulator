@@ -300,6 +300,14 @@ module pemu_engine (
   reg [2:0]  mov_dst;
   // one shared pin-write unit for OUT / MOV / SET to pins or pin directions
   reg [15:0] side_res;
+  // shared shift datapath (OUT and IN never execute in the same tick)
+  reg [15:0] osr_in;               // OSR after an autopull refill (OUT)
+  reg [15:0] in_val;               // IN source bits, masked to n
+  reg [31:0] shl32;                // {16'b0, OSR or ISR} << n
+  reg [31:0] shr32;                // {0, OSR} or {IN bits, ISR} >> n
+  reg [15:0] wire_bits;            // OUT bits in the order they leave (CRC feed, serializer)
+  reg [15:0] push_raw;             // word to push, before right-justification
+  reg [4:0]  push_cnt;
   // line coder requests from the instruction being executed
   reg        tx_app;               // OUT PINS appends bits to the serializer
   reg [15:0] tx_app_bits;
@@ -379,6 +387,15 @@ module pemu_engine (
       3'd7: src_v = osr;
     endcase
 
+    // ---- shared datapath, computed once for the current instruction ----
+    osr_in    = (autopull && (osr_cnt >= pull_th)) ? pull_word : osr;
+    in_val    = ((rx_code && (arg[8:6] == 3'd0)) ? rbuf : src_v) & lowmask(nbit);
+    shl32     = {16'd0, (op == OP_OUT) ? osr_in : isr} << nbit;
+    shr32     = ((op == OP_OUT) ? {16'd0, osr_in} : {in_val, isr}) >> nbit;
+    wire_bits = out_right ? (osr_in & lowmask(nbit)) : (rev16(osr_in) & lowmask(nbit));
+    push_raw  = 16'd0;
+    push_cnt  = 5'd0;
+
     if (exec) begin
       // side-set is applied every time the instruction is tried
       side_res = put_bits(side_dir ? pins_dir : pins_out_r, {13'd0, side_val}, side_base, {3'd0, side_count});
@@ -441,10 +458,9 @@ module pemu_engine (
 
         // ------------------------------------------------------------
         OP_IN: begin
-          if (rx_code && (arg[8:6] == 3'd0)) val = rbuf & lowmask(nbit);   // decoded line bits
-          else                               val = src_v & lowmask(nbit);
-          if (in_right) isr_s = (isr >> nbit) | (val << (5'd16 - nbit));
-          else          isr_s = (isr << nbit) | val;
+          val = in_val;                                         // pins / X / Y / ... or decoded line bits
+          if (in_right) isr_s = shr32[15:0];                    // (isr >> n) | (val << (16 - n))
+          else          isr_s = shl32[15:0] | val;              // (isr << n) | val
           cnt_sum = (({1'b0, isr_cnt} + {1'b0, nbit}) > 6'd16) ? 5'd16 : isr_cnt + nbit;
           need_crc = crc_on_in || (arg[8:6] == 3'd5);
           if (need_crc && crc_busy) begin
@@ -468,7 +484,8 @@ module pemu_engine (
             end
             if (autopush && (cnt_sum >= push_th)) begin
               rx_push_eng  = 1'b1;
-              rx_wdata_eng = in_right ? (isr_s >> (5'd16 - cnt_sum)) : isr_s;
+              push_raw     = isr_s;
+              push_cnt     = cnt_sum;
               nx_isr       = 16'd0;
               nx_isr_cnt   = 5'd0;
             end else begin
@@ -480,16 +497,13 @@ module pemu_engine (
 
         // ------------------------------------------------------------
         OP_OUT: begin
-          if (autopull && (osr_cnt >= pull_th)) begin
-            osr_s = pull_word;
-            cnt_s = 5'd0;
-          end
+          if (autopull && (osr_cnt >= pull_th)) cnt_s = 5'd0;
           if (out_right) begin
-            val   = osr_s & lowmask(nbit);
-            osr_s = osr_s >> nbit;
+            val   = osr_in & lowmask(nbit);
+            osr_s = shr32[15:0];                                // osr >> n
           end else begin
-            val   = osr_s >> (5'd16 - nbit);
-            osr_s = osr_s << nbit;
+            val   = shl32[31:16];                               // osr >> (16 - n)
+            osr_s = shl32[15:0];                                // osr << n
           end
           cnt_sum  = (({1'b0, cnt_s} + {1'b0, nbit}) > 6'd16) ? 5'd16 : cnt_s + nbit;
           need_crc = crc_on_out || (arg[8:6] == 3'd7);
@@ -509,7 +523,7 @@ module pemu_engine (
 `ifdef BUG_CRC_MSB_ORDER
               crc_load_bits = val;                                       // planted bug: wrong bit order for MSB-first
 `else
-              crc_load_bits = out_right ? val : (rev16(val) >> (5'd16 - nbit));
+              crc_load_bits = wire_bits;
 `endif
               crc_load_n    = nbit;
             end
@@ -517,7 +531,7 @@ module pemu_engine (
               3'd0: begin
                 if (tx_on) begin                      // bits go to the line coder, in wire order
                   tx_app      = 1'b1;
-                  tx_app_bits = out_right ? val : (rev16(val) >> (5'd16 - nbit));
+                  tx_app_bits = wire_bits;
                   tx_app_n    = nbit;
                 end else begin
                   pw_en = 1'b1; pw_val = val; pw_base = out_base; pw_n = nbit;
@@ -548,7 +562,8 @@ module pemu_engine (
             end else begin
               done         = 1'b1;
               rx_push_eng  = 1'b1;
-              rx_wdata_eng = (in_right && isr_cnt != 5'd0) ? (isr >> (5'd16 - isr_cnt)) : isr;
+              push_raw     = isr;
+              push_cnt     = isr_cnt;
               nx_isr       = 16'd0;
               nx_isr_cnt   = 5'd0;
             end
@@ -649,6 +664,9 @@ module pemu_engine (
         default: done = 1'b1;   // reserved opcodes act as NOP
       endcase
 
+      // one shared right-justification shifter for autopush and PUSH
+      if (rx_push_eng) rx_wdata_eng = (in_right && (push_cnt != 5'd0)) ? (push_raw >> (5'd16 - push_cnt)) : push_raw;
+
       // the single shared pin-write unit (instruction writes win over side-set)
       if (pw_en) begin
         if (pw_dir) nx_pdir = put_bits(nx_pdir, pw_val, pw_base, pw_n);
@@ -656,6 +674,8 @@ module pemu_engine (
       end
     end
   end
+
+  wire _unused_shr = &{shr32[31:16], 1'b0};    // only the low half of the right shift is used
 
   // Address for the synchronous program memory: the PC this engine will have after the
   // coming clock edge, so the memory output always holds the instruction at PC.

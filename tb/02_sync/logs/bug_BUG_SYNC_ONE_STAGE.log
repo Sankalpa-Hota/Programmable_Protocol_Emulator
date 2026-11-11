@@ -19,7 +19,7 @@
    640.00ns INFO     cocotb.pemu_sync                   checks=59 errors=9
    640.00ns WARNING  ..b.Test test_latency.test_latency 9 mismatches
                                                         assert 9 == 0
-                                                         +  where 9 = <pemu_tb.Checker object at 0x10ba08d10>.errors
+                                                         +  where 9 = <pemu_tb.Checker object at 0x107bf0d10>.errors
                                                         Traceback (most recent call last):
                                                           File "./tb/02_sync/test_sync.py", line 61, in test_latency
                                                             chk.finish()
@@ -27,7 +27,7 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 9 mismatches
                                                         assert 9 == 0
-                                                         +  where 9 = <pemu_tb.Checker object at 0x10ba08d10>.errors
+                                                         +  where 9 = <pemu_tb.Checker object at 0x107bf0d10>.errors
    640.00ns WARNING  cocotb.regression                  test_sync.test_latency failed
    640.00ns INFO     cocotb.regression                  running test_sync.test_random (2/2)
                                                             Random values changing at random times within the clock period.
@@ -45,7 +45,7 @@
  10690.00ns INFO     cocotb.pemu_sync                   checks=998 errors=899
  10690.00ns WARNING  ..otb.Test test_random.test_random 899 mismatches
                                                         assert 899 == 0
-                                                         +  where 899 = <pemu_tb.Checker object at 0x10ba4c710>.errors
+                                                         +  where 899 = <pemu_tb.Checker object at 0x107c34c50>.errors
                                                         Traceback (most recent call last):
                                                           File "./tb/02_sync/test_sync.py", line 82, in test_random
                                                             chk.finish()
@@ -53,15 +53,15 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 899 mismatches
                                                         assert 899 == 0
-                                                         +  where 899 = <pemu_tb.Checker object at 0x10ba4c710>.errors
+                                                         +  where 899 = <pemu_tb.Checker object at 0x107c34c50>.errors
  10690.00ns WARNING  cocotb.regression                  test_sync.test_random failed
  10690.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_sync.test_latency         FAIL         640.00           0.00     160480.33  **
-                                                        ** test_sync.test_random          FAIL       10050.00           0.04     258146.58  **
+                                                        ** test_sync.test_latency         FAIL         640.00           0.00     164998.13  **
+                                                        ** test_sync.test_random          FAIL       10050.00           0.04     258257.29  **
                                                         **************************************************************************************
-                                                        ** TESTS=2 PASS=0 FAIL=2 SKIP=0              10690.00           0.05     231435.28  **
+                                                        ** TESTS=2 PASS=0 FAIL=2 SKIP=0              10690.00           0.05     231953.70  **
                                                         **************************************************************************************
 make[2]: *** [results_bug.xml] Error 2
 make[1]: *** [sim] Error 2

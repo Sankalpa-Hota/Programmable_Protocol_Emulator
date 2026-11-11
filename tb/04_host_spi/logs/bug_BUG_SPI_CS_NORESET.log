@@ -33,7 +33,7 @@
 809960.00ns INFO     cocotb.tb_host                     checks=3 errors=3
 809960.00ns WARNING  cocotb.Test test_abort.test_abort  3 mismatches
                                                         assert 3 == 0
-                                                         +  where 3 = <pemu_tb.Checker object at 0x10956b110>.errors
+                                                         +  where 3 = <pemu_tb.Checker object at 0x1099cf110>.errors
                                                         Traceback (most recent call last):
                                                           File "./tb/04_host_spi/test_host_spi.py", line 218, in test_abort
                                                             b.finish()
@@ -43,7 +43,7 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 3 mismatches
                                                         assert 3 == 0
-                                                         +  where 3 = <pemu_tb.Checker object at 0x10956b110>.errors
+                                                         +  where 3 = <pemu_tb.Checker object at 0x1099cf110>.errors
 809960.00ns WARNING  cocotb.regression                  test_host_spi.test_abort failed
 809960.00ns INFO     cocotb.regression                  running test_host_spi.test_random (6/6)
                                                             Random command mix at random SCK speeds.
@@ -53,14 +53,14 @@
 1301830.00ns INFO     cocotb.regression                  ********************************************************************************************
                                                          ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                          ********************************************************************************************
-                                                         ** test_host_spi.test_regs              PASS       39670.00           0.14     293621.12  **
-                                                         ** test_host_spi.test_imem              PASS      677855.00           2.07     327945.30  **
-                                                         ** test_host_spi.test_fifos             PASS       58520.00           0.18     328067.17  **
-                                                         ** test_host_spi.test_pop_no_overread   PASS       13540.00           0.05     262596.12  **
-                                                         ** test_host_spi.test_abort             FAIL       20375.00           0.08     257751.94  **
-                                                         ** test_host_spi.test_random            PASS      491870.00           1.39     354948.57  **
+                                                         ** test_host_spi.test_regs              PASS       39670.00           0.13     309506.17  **
+                                                         ** test_host_spi.test_imem              PASS      677855.00           1.97     344865.77  **
+                                                         ** test_host_spi.test_fifos             PASS       58520.00           0.18     317713.70  **
+                                                         ** test_host_spi.test_pop_no_overread   PASS       13540.00           0.05     275510.00  **
+                                                         ** test_host_spi.test_abort             FAIL       20375.00           0.07     293098.23  **
+                                                         ** test_host_spi.test_random            PASS      491870.00           1.40     352497.69  **
                                                          ********************************************************************************************
-                                                         ** TESTS=6 PASS=5 FAIL=1 SKIP=0                  1301830.00           3.90     333690.03  **
+                                                         ** TESTS=6 PASS=5 FAIL=1 SKIP=0                  1301830.00           3.80     342899.51  **
                                                          ********************************************************************************************
 make[2]: *** [results_bug.xml] Error 1
 make[1]: *** [sim] Error 2

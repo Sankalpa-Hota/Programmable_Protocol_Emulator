@@ -1,0 +1,9 @@
+full               66561
+no_line_coder      56747
+no_crc             61939
+no_event           64693
+fixed_pin_bases    FAILED
+fixed_pin_bases    60199
+no_side_set        64556
+fixed_shift_cfg    60462
+clkdiv_8bit        65604

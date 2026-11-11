@@ -1,6 +1,43 @@
-# PEMU issue log
+# 13 Issue log
 
 Every real design or specification problem found during verification, with the cause, the fix, how it was caught, and how to think about this class of problem. Testbench-only mistakes are listed separately at the end.
+
+## How to read this log
+
+Each entry has an id and a table with the same rows:
+
+- **Block** (or **Stage**): the part of the chip, or the step of the flow, where the problem was.
+- **Symptom**: what was seen from outside, before the cause was known.
+- **Caught by**: the bench and test (or the flow job) that showed it. The benches are `tb/01_fifo` to `tb/06_system`; the verification method is taught in 11 Verification.
+- **Cause** and **Fix**: what was wrong and what was changed. When the RTL, the reference model and the specification all changed, the entry says so.
+- **Why this fix is best**: the alternatives and why they lost.
+- **How to think about it** and **Other ways to catch it**: the general lesson, for the reader's own designs.
+
+Ids: **I** entries are design or specification issues; **PD** entries are physical-design (flow) issues; **T** entries are testbench and method lessons. For the design issues a small before / after picture is added. These pictures are drawn from the facts in the entry (they are not copied from a simulation log), and cycles are numbered from 0.
+
+Two words used below: the **reference model** (`sw/pemu/iss.py`) is a Python model of the chip that runs the same program and is compared with the RTL every clock (**lock-step**); a **planted bug** is a deliberate error compiled into the RTL with a `BUG_*` define to prove that the tests can see it.
+
+## Summary
+
+| Id | Block | Found by | Fix |
+|---|---|---|---|
+| I1 | `pemu_engine` MARK / TIMER | `tb/03_engine` `test_wait_irq_timer` (hand-computed width) | MARK loads 1, so TIMER is the exact elapsed clocks |
+| I2 | `pemu_engine` CRC unit | `tb/03_engine` `test_crc16_usb` (published check value) | CRC width taken from the polynomial; every write and step masked |
+| I3 | `pemu_host_spi` POP | `tb/04_host_spi` `test_fifos`, `test_random` (error counter) | Peek, then commit at the first SCK rise of the word |
+| I4 | `pemu_engine` clock divider | `tb/06_system` `test_uart_rx` | Restart preloads the divider, first instruction on the next clock |
+| I5 | engine PULL, `spi_target_mode0` program | `tb/06_system` `test_spi_target` | Non-blocking PULL from an empty FIFO leaves the OSR marked empty |
+| PD1 | LibreLane synthesis / placement | GitHub Actions `gds` job | Exclude all I/O cells from synthesis and PnR |
+| T1 | planted-bug runner | reading a bug log | Runner requires a real run and a real failure |
+| T2 | `tb/03_engine` stimulus | planted bug `BUG_OSRE_COND` MISSED | Boundary coverage bin and `test_osre_loop` |
+| T3 | `test_osre_loop` expectation | RTL and model agreed | Expectation corrected |
+| T4 | chip-level UART test | false failure | Monitor started before the push |
+| T5 | chip-level crossbar check | false mismatches | Same-cycle masks |
+| T6 | system tests | HOST_ERR set | `push_flow` and an end-of-test HOST_ERR check |
+| T7 | protocol device models | SPI mode 3 and I2C 400 kHz failures | `stop()` on every model |
+| T8 | I2C tests | last byte missing | `pop_wait` polls STATUS |
+| T9 | I2C target model | I2C 400 kHz with stretching failed | Model samples on each SCL high |
+| T10 | `test_uart_rx` after SRAM move | HOST_ERR check failed | Driver stops an engine before loading it |
+| T11 | line-coder directed tests | three false failures | Counted loop, decode from coder start, stream timed from test start |
 
 ## I1. TIMER read one less than the elapsed clocks
 
@@ -13,6 +50,16 @@ Every real design or specification problem found during verification, with the c
 | **Fix** | MARK loads 1. Now TIMER is exactly the number of clocks elapsed since the MARK instruction, and a measurement framed by two identical waits returns the true width. RTL, model and spec changed together. |
 | **How to think about it** | Any counter that is "reset by an event and read later" has a fencepost question: is the reset cycle counted? Write the intended reading for a concrete case (MARK at cycle 10, IN at cycle 15 reads 5) into the spec before writing RTL. |
 | **Other ways to catch it** | A directed test with a known-width pulse (used here); a formal property `MARK at t, IN at t+k ⇒ value = k`; a review checklist item for every counter. |
+
+
+**Before and after.** In this picture `mark` executes in cycle 1 and `in timer` executes in cycle 6, five clocks later. Before the fix TIMER was 0 in the clock after MARK, so the read in cycle 6 gave 4; after the fix it starts at 1 and the read gives 5.
+
+```wave
+clk     | pppppppppp
+instr   | x=xxxx=xxx | mark in
+before  | xx=====xxx | 0 1 2 3 4
+after   | xx=====xxx | 1 2 3 4 5
+```
 
 ## I2. CRC-16 gave a wrong value because unused upper CRC bits were set
 
@@ -27,6 +74,19 @@ Every real design or specification problem found during verification, with the c
 | **How to think about it** | When a register is wider than the value it holds, ask what the unused bits do on every operation. Shifts move unused bits into used ones. |
 | **Other ways to catch it** | Compare against standard check values for every supported CRC (done for CRC-16/USB; CRC5 and CRC32 are covered in the system tests); an assertion that bits above the CRC width are always 0. |
 
+
+**Before and after** (CRC-16/USB, POLY 0x0000A001, whose top set bit is bit 15):
+
+```flow
+box: BEFORE: MOV CRC, ~null | CRC = 0xFFFFFFFF, all 32 bits set | bad
+arrow: first CRC step
+box: Bit 16 shifts into bit 15 | result 0xB4D3, wrong | bad
+back: after the fix
+box: AFTER: mask from POLY | top set bit 15, so mask = 0x0000FFFF | hw
+arrow: MOV CRC, ~null is ANDed with the mask
+box: CRC = 0x0000FFFF | result 0xB4C8, the published check value | ok
+```
+
 ## I3. Host POP read one word past the end of a transfer (data loss)
 
 | | |
@@ -39,6 +99,19 @@ Every real design or specification problem found during verification, with the c
 | **Why this fix is best** | Alternatives were: (a) a length field in the POP command, which costs a byte per frame and the host must know the count; (b) a one-cycle-later load, which does not remove the read-ahead because the next byte can start immediately; (c) a dummy byte between words, which halves throughput. Peek and commit keeps full speed and needs only 2 flops. |
 | **How to think about it** | Any read with a side effect (pop, clear-on-read, interrupt acknowledge) must happen when the consumer commits, not when data is prefetched. Prefetching is only safe for side-effect-free reads. |
 | **Other ways to catch it** | Check side effects, not only data: FIFO occupancy and error counters after every frame (this is what caught it); a test that pops one word per frame; an assertion "rx_pop only while a POP word is being shifted out". |
+
+
+**Before and after.** The case that loses data: the host reads word N and then ends the frame (CS rises) without reading word N+1.
+
+```hflow
+Last bit of word N | arrives -load-> BEFORE: word N+1 loaded and popped | bad -CS rises-> Word N+1 lost | never read | bad
+```
+
+```hflow
+Last bit of word N | arrives -load-> AFTER: word N+1 copied, pending | hw -CS rises-> Nothing consumed | word N+1 stays in FIFO | ok
+```
+
+If instead the host goes on reading, the first SCK rise of word N+1 commits it: only then is it removed from the FIFO.
 
 ## I4. First instruction after a restart was delayed by a whole divider period
 
@@ -53,6 +126,16 @@ Every real design or specification problem found during verification, with the c
 | **How to think about it** | Whenever a counter gates the first action after a start event, check the latency of that first action at the slowest setting, not just the steady-state period. |
 | **Other ways to catch it** | A directed test that measures start latency for several CLKDIV values; an assertion "restart at t, then the first instruction executes at t+1". |
 
+
+**Before and after.** In this picture `CLKDIV` is 3, so the divider gives one tick every 4 clocks, and restart is in cycle 1. Before the fix the first tick (the first instruction) came `CLKDIV + 1` = 4 clocks later, in cycle 5; after the fix it comes on the next clock, in cycle 2, and the period is unchanged.
+
+```wave
+clk     | pppppppppppp
+restart | 010000000000
+before  | 000001000100
+after   | 001000100010
+```
+
 ## I5. SPI target: a filler byte prefetched at the end of a frame was sent in the next frame
 
 | | |
@@ -66,6 +149,17 @@ Every real design or specification problem found during verification, with the c
 | **How to think about it** | Same family as I3: anything prefetched speculatively must be distinguishable from committed data, or be undoable. |
 | **Other ways to catch it** | Multi-frame tests where the host is late on purpose (this test); a coverage bin for "underrun at a frame boundary". |
 
+
+**Before and after.** Frame 1 ends with an underrun, so the device prefetches the filler (0xFF from X); the host then queues 0x77 before frame 2.
+
+```hflow
+Frame 1 ends | TX FIFO empty -pull noblock-> BEFORE: filler loaded, OSR full | bad -CS falls-> Frame 2 answers 0xFF | 0x77 ignored | bad
+```
+
+```hflow
+Frame 1 ends | TX FIFO empty -pull noblock-> AFTER: filler loaded, OSR empty | hw -pull ifempty noblock-> Frame 2 answers 0x77 | queued data used | ok
+```
+
 ## PD1. Synthesis used an I/O pad cell as a buffer inside the core
 
 | | |
@@ -77,6 +171,17 @@ Every real design or specification problem found during verification, with the c
 | **Fix** | Our own `src/synth_exclude.cells` and `src/pnr_exclude.cells`: the PDK's entries plus all 22 cells of the I/O library, set in `src/config.json` (`SYNTH_EXCLUDED_CELL_FILE`, `PNR_EXCLUDED_CELL_FILE`). PnR is covered too, because the resizer could make the same choice when it inserts buffers. |
 | **How to think about it** | A technology mapper picks any cell whose function matches. Every library given to it must contain only cells that are legal in the place they will be used. Check the synthesis cell report for unexpected cell types before blaming placement. |
 | **Other ways to catch it** | Grep the synthesis statistics for cell families other than standard cells; a pre-placement check that every instance's master is a CORE-class cell or a declared macro. |
+
+
+**Before and after:**
+
+```hflow
+Synthesis libraries | standard cells and I/O cells -ABC-> IOPadOut16mA | used as a buffer | bad -placement-> GRT-0010 | instance not placed | bad
+```
+
+```hflow
+Synthesis libraries | I/O cells excluded -ABC-> Standard cells only | CORE-class buffers | ok -placement-> Placement passes | run 3 reached routing | ok
+```
 
 ## Testbench and method lessons
 

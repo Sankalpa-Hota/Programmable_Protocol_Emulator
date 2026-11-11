@@ -111,7 +111,11 @@
   "//": "Absolute die size",
   "FP_SIZING": "absolute",
 
-  "GRT_ALLOW_CONGESTION": 1,
+  "//": "Fail fast (2026-11-11): run 3 spent 4 h 47 min in detailed routing on a congested global route",
+  "//": "and hit the 6-hour limit. With 0, global routing stops the run if any overflow remains, so a",
+  "//": "congested floorplan costs about an hour and leaves the full reports; detailed routing is capped too.",
+  "GRT_ALLOW_CONGESTION": 0,
+  "DRT_OPT_ITERS": 40,
 
   "FP_IO_HLENGTH": 2,
   "FP_IO_VLENGTH": 2,

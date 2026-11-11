@@ -1,0 +1,6 @@
+read_verilog -DSYNTHESIS ./reports/synth/ablation/engine_no_line_coder.v ./src/pemu_fifo.v
+synth -flatten -top pemu_engine
+dfflibmap -liberty ./pdk/sg13cmos5l_stdcell_typ.lib
+abc -liberty ./pdk/sg13cmos5l_stdcell_typ.lib -script +strash;dch;map,-a;topo;dnsize
+opt_clean
+tee -q -o ./reports/synth/ablation/area_no_line_coder.txt stat -liberty ./pdk/sg13cmos5l_stdcell_typ.lib
