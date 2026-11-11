@@ -1,5 +1,5 @@
 read_verilog -lib src/sram_bb.v
-read_verilog -DSYNTHESIS src/project.v src/pemu_engine.v src/pemu_fifo.v src/pemu_sync.v src/pemu_host_spi.v src/pemu_imem.v
+read_verilog -DSYNTHESIS src/project.v src/pemu_slice.v src/pemu_engine.v src/pemu_fifo.v src/pemu_sync.v src/pemu_host_spi.v src/pemu_imem.v
 synth -top tt_um_pemu_protocol_emulator
 dfflibmap -liberty pdk/sg13cmos5l_stdcell_typ.lib
 abc -liberty pdk/sg13cmos5l_stdcell_typ.lib

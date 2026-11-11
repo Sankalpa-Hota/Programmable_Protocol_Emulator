@@ -34,8 +34,8 @@ def wave_for(dut):
         ("ui", dut.ui_in, "h"), ("uo", dut.uo_out, "h"), ("uio_out", dut.uio_out, "h"),
         ("uio_oe", dut.uio_oe, "h"), ("uio_in", dut.uio_in, "h"), ("pins", dut.pins, "h"),
         ("en", dut.en, "h"), ("irq", dut.irq, "h"),
-        ("pc0", dut.eng[0].u_eng.pc, "h"), ("pc1", dut.eng[1].u_eng.pc, "h"),
-        ("pc2", dut.eng[2].u_eng.pc, "h"), ("pc3", dut.eng[3].u_eng.pc, "h"),
+        ("pc0", dut.eng[0].u_slice.u_eng.pc, "h"), ("pc1", dut.eng[1].u_slice.u_eng.pc, "h"),
+        ("pc2", dut.eng[2].u_slice.u_eng.pc, "h"), ("pc3", dut.eng[3].u_slice.u_eng.pc, "h"),
         ("reg_we", dut.reg_we, "b"), ("reg_addr", dut.reg_addr, "h"), ("reg_wdata", dut.reg_wdata, "h"),
         ("imem_we", dut.imem_we, "b"), ("tx_push", dut.tx_push, "h"), ("rx_pop", dut.rx_pop, "h")], limit=1500)
 
@@ -229,21 +229,21 @@ class ChipObserver:
         d = self.dut
         for e in range(4):
             c = self.cfgs[e]
-            c.clkdiv = to_int(d.r_clkdiv[e])
-            w = to_int(d.r_wrap[e])
+            c.clkdiv = to_int(d.eng[e].u_slice.r_clkdiv)
+            w = to_int(d.eng[e].u_slice.r_wrap)
             c.wrap_top, c.wrap_bot = w >> 6, w & 63
-            c.start = to_int(d.r_start[e])
-            o = to_int(d.r_outcfg[e]); c.out_count, c.out_base = o >> 4, o & 15
-            s = to_int(d.r_setcfg[e]); c.set_count, c.set_base = s >> 4, s & 15
-            s = to_int(d.r_side[e]); c.side_dir, c.side_count, c.side_base = s >> 6, (s >> 4) & 3, s & 15
-            s = to_int(d.r_incfg[e]); c.jmp_pin, c.in_base = s >> 4, s & 15
-            sh = to_int(d.r_shift[e])
+            c.start = to_int(d.eng[e].u_slice.r_start)
+            o = to_int(d.eng[e].u_slice.r_outcfg); c.out_count, c.out_base = o >> 4, o & 15
+            s = to_int(d.eng[e].u_slice.r_setcfg); c.set_count, c.set_base = s >> 4, s & 15
+            s = to_int(d.eng[e].u_slice.r_side); c.side_dir, c.side_count, c.side_base = s >> 6, (s >> 4) & 3, s & 15
+            s = to_int(d.eng[e].u_slice.r_incfg); c.jmp_pin, c.in_base = s >> 4, s & 15
+            sh = to_int(d.eng[e].u_slice.r_shift)
             c.out_right, c.in_right, c.autopull, c.autopush = sh & 1, (sh >> 1) & 1, (sh >> 2) & 1, (sh >> 3) & 1
             c.pull_thresh, c.push_thresh = (sh >> 4) & 15, (sh >> 8) & 15
             c.crc_on_out, c.crc_on_in = (sh >> 12) & 1, (sh >> 13) & 1
-            c.poly = to_int(d.r_poly[e])
-            c.own = to_int(d.r_own[e])
-            ev = to_int(d.r_ev[e])
+            c.poly = to_int(d.eng[e].u_slice.r_poly)
+            c.own = to_int(d.eng[e].u_slice.r_own)
+            ev = to_int(d.eng[e].u_slice.r_ev)
             c.ev_en, c.ev_pol, c.ev_pin, c.ev_pc = (ev >> 15) & 1, (ev >> 14) & 1, (ev >> 8) & 15, ev & 63
 
     async def run(self):
@@ -284,14 +284,14 @@ class ChipObserver:
         d = self.dut
         tag = "cycle %d " % self.cycle
         for e in range(4):
-            r = d.eng[e].u_eng
+            r = d.eng[e].u_slice.u_eng
             m = self.models[e]
             for rtl, attr in (("pc", "pc"), ("x", "x"), ("y", "y"), ("osr", "osr"), ("isr", "isr"),
                               ("timer", "timer"), ("crc", "crc"), ("pins_out", "pins_out"),
                               ("pins_dir", "pins_dir"), ("stall_q", "stalled")):
                 self.chk.check(tag + "eng%d %s" % (e, rtl), to_int(getattr(r, rtl)), getattr(m, attr))
         self.chk.check(tag + "irq", to_int(d.irq), self.flags)
-        own = [to_int(d.r_own[e]) for e in range(4)]      # masks in effect now
+        own = [to_int(d.eng[e].u_slice.r_own) for e in range(4)]      # masks in effect now
         val = dirs = own_any = 0
         for p in range(16):
             for e in range(4):

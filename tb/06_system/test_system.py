@@ -92,10 +92,10 @@ async def test_uart_rx(dut):
     """UART RX at 115200 and 1 Mbaud from a UART transmitter model, plus a framing error."""
     chip, bus, chk, cov = await start(dut)
     bus.drive(RX, 1)
-    e1 = dut.eng[1].u_eng
+    e1 = dut.eng[1].u_slice.u_eng
     wave = EventWave([("rx", lambda: bus.line(RX)), ("en", lambda: to_int(dut.en)), ("pc1", lambda: to_int(e1.pc)),
                       ("isr1", lambda: to_int(e1.isr)), ("rxc1", lambda: to_int(e1.u_rxf.count)),
-                      ("clkdiv1", lambda: to_int(dut.r_clkdiv[1]))])
+                      ("clkdiv1", lambda: to_int(dut.eng[1].u_slice.r_clkdiv))])
     wave.start()
     for baud, bin_ in ((115200, "uart_rx_115200"), (1_000_000, "uart_rx_1M")):
         await load_uart_rx(chip, 1, baud)

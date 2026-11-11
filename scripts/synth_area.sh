@@ -12,7 +12,7 @@ LIB="$ROOT/pdk/sg13cmos5l_stdcell_typ.lib"
 OUT="$ROOT/reports/synth"
 mkdir -p "$OUT"
 cd "$ROOT/src"
-SRCS="project.v pemu_engine.v pemu_fifo.v pemu_sync.v pemu_host_spi.v pemu_imem.v"
+SRCS="project.v pemu_slice.v pemu_engine.v pemu_fifo.v pemu_sync.v pemu_host_spi.v pemu_imem.v"
 DEFS="${DEFS:-}"
 cat > "$OUT/synth_$TAG.ys" <<YS
 read_verilog -lib $ROOT/scripts/sram_blackbox.v
