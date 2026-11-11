@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_engine.test_uart_tx (1/1)
                                                             A UART transmitter program: decode the pin waveform and compare with the bytes sent.
-  9135.00ns INFO     test                               coverage this run: 15 of 106 bins
-  9135.00ns INFO     cocotb.tb_engine                   checks=34888 errors=0
+  9135.00ns INFO     test                               coverage this run: 15 of 110 bins
+  9135.00ns INFO     cocotb.tb_engine                   checks=37615 errors=0
   9135.00ns INFO     cocotb.regression                  test_engine.test_uart_tx passed
   9135.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_engine.test_uart_tx       PASS        9135.00           0.11      84145.47  **
+                                                        ** test_engine.test_uart_tx       PASS        9135.00           0.21      44057.82  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0               9135.00           0.11      80796.45  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0               9135.00           0.22      42034.98  **
                                                         **************************************************************************************

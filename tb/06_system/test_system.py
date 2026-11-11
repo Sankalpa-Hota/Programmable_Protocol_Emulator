@@ -11,7 +11,7 @@ from chip import Chip, REG_IRQ
 from protocols import (PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
                        ps2_device_send, Ws2812Monitor, JtagTap)
 from pemu.iss import Config
-from pemu.library import (load_example, clkdiv_for, i2c_start, i2c_rstart, i2c_stop, i2c_write, i2c_read,
+from pemu.library import (load_example, clkdiv_for, clkdiv_frac_for, i2c_start, i2c_rstart, i2c_stop, i2c_write, i2c_read,
                           jtag_words, jtag_tdo_bits, jtag_shift_dr_sequence, jtag_shift_ir_sequence)
 
 F_CLK = 50_000_000
@@ -20,7 +20,7 @@ PERIOD_NS = 20
 BINS = ["uart_tx_115200", "uart_tx_1M", "uart_rx_115200", "uart_rx_1M", "uart_rx_framing_error",
         "uart_concurrent", "spi_mode0", "spi_mode1", "spi_mode2", "spi_mode3",
         "i2c_100k", "i2c_400k", "i2c_stretch", "i2c_nack_addr", "i2c_repeated_start",
-        "spi_target", "spi_target_filler", "spi_target_rearm", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
+        "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
         "jtag_idcode", "jtag_bypass"]
 
 # engine pin assignment used by the system tests
@@ -54,15 +54,16 @@ def finish(wave, chk, cov):
 
 async def load_uart_tx(chip, eng, baud, origin=0):
     prog = load_example("uart_tx", origin=origin)
-    div, _ = clkdiv_for(F_CLK, 8 * baud)
-    await chip.load(eng, prog, Config(out_right=1, out_base=TX, set_base=TX, set_count=1), own=1 << TX, clkdiv=div)
+    div, frac, _ = clkdiv_frac_for(F_CLK, 8 * baud)      # fractional divider: exact average baud rate
+    await chip.load(eng, prog, Config(out_right=1, out_base=TX, set_base=TX, set_count=1), own=1 << TX,
+                    clkdiv=div, clkfrac=frac)
     return prog
 
 
 async def load_uart_rx(chip, eng, baud, origin=0):
     prog = load_example("uart_rx", origin=origin)
-    div, _ = clkdiv_for(F_CLK, 8 * baud)
-    await chip.load(eng, prog, Config(in_right=1, in_base=RX, jmp_pin=RX), own=0, clkdiv=div)
+    div, frac, _ = clkdiv_frac_for(F_CLK, 8 * baud)
+    await chip.load(eng, prog, Config(in_right=1, in_base=RX, jmp_pin=RX), own=0, clkdiv=div, clkfrac=frac)
     return prog
 
 
@@ -233,7 +234,7 @@ async def test_spi_target(dut):
                       ("mosi", lambda: bus.line(T_MOSI)), ("miso", lambda: bus.line(T_MISO))])
     wave.start()
     prog = load_example("spi_target_mode0")
-    await chip.load(0, prog, Config(in_base=T_MOSI, out_base=T_MISO, out_right=0, pull_thresh=8, in_right=0,
+    await chip.load(0, prog, Config(in_base=T_MOSI, out_base=T_MISO, out_count=1, out_right=0, pull_thresh=8, in_right=0,
                                     ev_en=1, ev_pol=1, ev_pin=T_CS, ev_pc=prog.labels["start"]),
                     own=1 << T_MISO)
     await chip.start(0b0001)
@@ -254,6 +255,17 @@ async def test_spi_target(dut):
     chk.check("third frame MISO (event re-armed)", got, [0x5A])
     chk.check("third frame MOSI", await chip.pop_wait(0, 1), [0x99])
     cov.hit("spi_target_rearm", got == [0x5A])
+    # fourth frame cut off in the middle of its second byte, then a fifth frame: the half-sent
+    # reply byte is dropped and the next reply starts clean
+    await chip.push_flow(0, [0x11, 0x22])
+    part = await ctl.frame_partial([0xC0, 0xDE], bits=12)
+    chk.check("aborted frame first reply byte", part[:1], [0x11])
+    chk.check("aborted frame: only whole MOSI bytes delivered", await chip.pop_wait(0, 1), [0xC0])
+    await chip.push_flow(0, [0x5A])
+    got = await ctl.frame([0x99])
+    chk.check("frame after an aborted frame starts clean", got, [0x5A])
+    chk.check("frame after an aborted frame MOSI", await chip.pop_wait(0, 1), [0x99])
+    cov.hit("spi_target_abort", got == [0x5A])
     await end(chip, wave, chk, cov)
 
 

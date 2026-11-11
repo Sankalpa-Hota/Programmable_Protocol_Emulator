@@ -18,6 +18,7 @@ module pemu_engine (
 
     // configuration
     input  wire [15:0] clkdiv,
+    input  wire [3:0]  clkfrac,      // fractional divider: average tick period = CLKDIV + 1 + CLKFRAC/16 clocks
     input  wire [5:0]  wrap_top,
     input  wire [5:0]  wrap_bot,
     input  wire [5:0]  start_pc,
@@ -43,7 +44,8 @@ module pemu_engine (
     input  wire [2:0]  stuff_n,      // 0 off, else bit stuffing after N bits (TX) / destuffing (RX)
     input  wire        stuff_any,    // 1: N equal bits (CAN rule), 0: N ones (USB rule)
     input  wire        rx_sync,      // re-align the divider to mid-bit on transitions of IN_BASE
-    input  wire        rx_code,      // IN PINS reads the RX deserializer (NRZI decode if tx_mode = 2)
+    input  wire        rx_code,      // IN PINS reads the RX deserializer
+    input  wire        rx_nrzi,      // NRZI-decode received bits (also implied by tx_mode = 2)
 
     // program memory (synchronous read: instr is the word at the fetch_pc of the previous clock)
     output wire [5:0]  fetch_pc,
@@ -114,7 +116,10 @@ module pemu_engine (
   reg [15:0] isr;
   reg [4:0]  isr_cnt;
   reg [2:0]  dly;
-  reg [15:0] div_cnt;
+  reg [16:0] div_cnt;              // 17 bits: a stretched period of the largest divider still fits
+  reg [3:0]  fracc;                // fractional divider accumulator
+  reg        stretch;              // this tick period is one clock longer
+  reg        coder_own;            // the line coder drives its pins (until a raw pin write)
   reg [15:0] timer;
   reg [31:0] crc;
   reg [15:0] crc_buf;
@@ -227,7 +232,10 @@ module pemu_engine (
   // ------------------------------------------------------------------
   // tick generation
   // ------------------------------------------------------------------
-  wire tick  = enable && (div_cnt == clkdiv);
+  wire [16:0] tgt   = {1'b0, clkdiv} + {16'd0, stretch};   // last count of this tick period
+  wire tick  = enable && (div_cnt == tgt);
+  wire [4:0]  frac_sum  = {1'b0, fracc} + {1'b0, clkfrac};
+  wire        stretch_n = restart ? 1'b0 : (tick ? frac_sum[4] : stretch);
 `ifdef BUG_EVENT_LEVEL
   wire ev_fire = enable && ev_en && ev_arm && (pins_in[ev_pin] == ev_pol);         // planted bug: level, not edge
 `else
@@ -249,7 +257,7 @@ module pemu_engine (
   wire [15:0] b_base    = tx_pop ? (cbuf >> 1) : cbuf;
 
   wire        rx_s      = pins_in[in_base];
-  wire        rx_d      = (tx_mode == 2'd2) ? (rx_s == rprev) : rx_s;      // NRZI: no change = 1
+  wire        rx_d      = ((tx_mode == 2'd2) || rx_nrzi) ? (rx_s == rprev) : rx_s;   // NRZI: no change = 1
   wire        r_stuff   = (stuff_n != 3'd0) && (rrun == stuff_n) && (stuff_any || rlast);
   wire        rx_sample = tick && rx_code && !restart && !ev_fire;
   wire        rx_resync = rx_sync && (rx_s != rx_lvl);
@@ -590,6 +598,8 @@ module pemu_engine (
         OP_MOV: begin
           case (arg[5:4])
             2'd1:    val = ~src_v;
+            2'd3:    val = (arg[2:0] == 3'd6) ? {11'd0, isr_cnt} :          // %isr: bits in ISR
+                           (arg[2:0] == 3'd7) ? {11'd0, osr_cnt} : src_v;   // %osr: bits shifted out of OSR
             2'd2:    val = rev16(src_v);
             default: val = src_v;
           endcase
@@ -686,11 +696,11 @@ module pemu_engine (
   // ------------------------------------------------------------------
   wire        do_ins = exec && done;                       // an instruction completes this clock
 
-  wire [15:0] div_n = restart ? clkdiv :
+  wire [16:0] div_n = restart ? {1'b0, clkdiv} :
                       (!enable ? div_cnt :
-                      (rx_resync ? (clkdiv >> 1) :         // clock recovery: next tick at mid-bit
-                      (ev_fire ? clkdiv :
-                      ((div_cnt == clkdiv) ? 16'd0 : div_cnt + 16'd1))));
+                      (rx_resync ? {2'b0, clkdiv[15:1]} :  // clock recovery: next tick at mid-bit
+                      (ev_fire ? tgt :
+                      ((div_cnt == tgt) ? 17'd0 : div_cnt + 17'd1))));
 
   // serializer
   wire        tx_append = do_ins && tx_app;
@@ -704,8 +714,9 @@ module pemu_engine (
 `else
                           (tx_emit ? ((tx_mode == 2'd2) ? (tx_bit ? line : ~line) : tx_bit) : line);
 `endif
-  wire [16:0] half_at   = ({1'b0, clkdiv} + 17'd1) >> 1;
-  wire        half_n    = ({1'b0, div_n} >= half_at);
+  wire [16:0] tgt_n     = {1'b0, clkdiv} + {16'd0, stretch_n};
+  wire [16:0] half_at   = (tgt_n + 17'd1) >> 1;
+  wire        half_n    = (div_n >= half_at);
 `ifdef BUG_MANCH_PHASE
   wire        lvl_n     = ((tx_mode == 2'd3) && mact_n) ? (half_n ? ~cur_n : cur_n) : line_n;   // planted bug: halves swapped
 `else
@@ -727,7 +738,8 @@ module pemu_engine (
   // effective pin outputs: the coder owns OUT_BASE (and OUT_BASE+1 for a differential pair)
   wire [15:0] cm0 = 16'd1 << out_base;
   wire [15:0] cm1 = tx_diff ? (16'd1 << (out_base + 4'd1)) : 16'd0;
-  assign pins_out = tx_on ? ((pins_out_r & ~(cm0 | cm1)) | (coder_lvl ? cm0 : cm1)) : pins_out_r;
+  // the coder owns its pins from its first bit until a raw pin write (so SET can make USB SE0 or J)
+  assign pins_out = (tx_on && coder_own) ? ((pins_out_r & ~(cm0 | cm1)) | (coder_lvl ? cm0 : cm1)) : pins_out_r;
 
   // ------------------------------------------------------------------
   // registers
@@ -742,7 +754,10 @@ module pemu_engine (
       isr         <= 16'd0;
       isr_cnt     <= 5'd0;
       dly         <= 3'd0;
-      div_cnt     <= 16'd0;
+      div_cnt     <= 17'd0;
+      fracc       <= 4'd0;
+      stretch     <= 1'b0;
+      coder_own   <= 1'b0;
       timer       <= 16'd0;
       crc         <= 32'd0;
       crc_buf     <= 16'd0;
@@ -778,6 +793,9 @@ module pemu_engine (
       isr_cnt     <= 5'd0;
       dly         <= 3'd0;
       div_cnt     <= div_n;         // = CLKDIV: first instruction runs on the next clock
+      fracc       <= 4'd0;
+      stretch     <= 1'b0;
+      coder_own   <= 1'b0;
       timer       <= 16'd0;
       crc_buf     <= 16'd0;
       crc_n       <= 5'd0;
@@ -790,6 +808,7 @@ module pemu_engine (
       cbuf        <= 16'd0;
       ccnt        <= 5'd0;
       mact        <= 1'b0;
+      cur         <= 1'b0;
       line        <= pins_out_r[out_base];
       coder_lvl   <= pins_out_r[out_base];
       trun        <= 3'd0;
@@ -823,6 +842,7 @@ module pemu_engine (
       cbuf        <= 16'd0;         // both line coders restart
       ccnt        <= 5'd0;
       mact        <= 1'b0;
+      coder_own   <= 1'b0;
       coder_lvl   <= line;
       trun        <= 3'd0;
       tlast       <= 1'b0;
@@ -836,6 +856,10 @@ module pemu_engine (
       ev_last <= pins_in[ev_pin];
       rx_lvl  <= rx_s;
       div_cnt <= div_n;
+      stretch <= stretch_n;
+      if (tick) fracc <= frac_sum[3:0];
+      if (do_ins && tx_raw) coder_own <= 1'b0;
+      else if (tx_emit)     coder_own <= 1'b1;
 
       // timer counts system clocks while enabled
       if (enable) begin

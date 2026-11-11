@@ -23,7 +23,7 @@ Mnemonics (see docs/01_architecture_and_isa.md):
     out dst, n               dst: pins x y null pindirs pc isr crc     n = 1..16
     push [iffull] [block|noblock]
     pull [ifempty] [block|noblock]
-    mov dst, [~|::]src       dst: pins x y crc pindirs pc isr osr
+    mov dst, [~|::|%]src     dst: pins x y crc pindirs pc isr osr  (%isr / %osr read the shift counters)
     irq set|clear|wait n
     set dst, value           dst: pins x y event pindirs, value 0..63 (set event, 1 re-arms the pin-event vector)
     ldi x|y, value           value 0..255
@@ -231,6 +231,8 @@ def _encode(mn, ops, side, delay, side_count, defines, labels):
         op = 0
         if s.startswith("~") or s.startswith("!"):
             op, s = 1, s[1:]
+        elif s.startswith("%"):
+            op, s = 3, s[1:]                # %isr / %osr: number of bits in ISR / shifted out of OSR
         elif s.startswith("::"):
             op, s = 2, s[2:]
         if s not in MOV_SRC:

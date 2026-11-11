@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_engine.test_coder_usb_tx (1/1)
                                                             Serializer with NRZI and USB bit stuffing: the line levels, one per tick, match the reference
-  4425.00ns INFO     test                               coverage this run: 20 of 106 bins
-  4425.00ns INFO     cocotb.tb_engine                   checks=16858 errors=0
+  4425.00ns INFO     test                               coverage this run: 21 of 110 bins
+  4425.00ns INFO     cocotb.tb_engine                   checks=18172 errors=0
   4425.00ns INFO     cocotb.regression                  test_engine.test_coder_usb_tx passed
   4425.00ns INFO     cocotb.regression                  ***************************************************************************************
                                                         ** TEST                           STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         ***************************************************************************************
-                                                        ** test_engine.test_coder_usb_tx   PASS        4425.00           0.07      62111.32  **
+                                                        ** test_engine.test_coder_usb_tx   PASS        4425.00           0.11      39245.77  **
                                                         ***************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                4425.00           0.08      57879.62  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                4425.00           0.12      35974.73  **
                                                         ***************************************************************************************

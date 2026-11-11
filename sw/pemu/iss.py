@@ -74,6 +74,8 @@ class Config:
         self.ev_pol = 0
         self.ev_pin = 0
         self.ev_pc = 0
+        self.clkfrac = 0       # fractional divider: average tick period = clkdiv + 1 + clkfrac / 16
+        self.rx_nrzi = 0       # NRZI-decode received bits (also implied by tx_mode = 2)
         self.tx_mode = 0       # line coder: 0 off, 1 serial, 2 NRZI, 3 Manchester
         self.tx_diff = 0
         self.stuff_n = 0
@@ -145,6 +147,9 @@ class Engine:
         self.isr_cnt = 0
         self.dly = 0
         self.div = 0
+        self.fracc = 0
+        self.stretch = 0
+        self.coder_own = 0
         self.timer = 0
         self.crc = 0
         self.crc_buf = 0
@@ -175,7 +180,7 @@ class Engine:
     def pins_out(self):
         """Pin values as driven: the line coder owns OUT_BASE (and OUT_BASE+1 if differential)."""
         c = self.cfg
-        if not c.tx_mode:
+        if not c.tx_mode or not self.coder_own:
             return self.pins_out_r
         m0 = 1 << c.out_base
         m1 = (1 << ((c.out_base + 1) & 15)) if c.tx_diff else 0
@@ -221,8 +226,9 @@ class Engine:
             self.ev = ["event"]
             self.pc = c.ev_pc
             self.isr, self.isr_cnt, self.dly = 0, 0, 0
-            self.div = (c.clkdiv >> 1) if rx_resync else c.clkdiv
+            self.div = (c.clkdiv >> 1) if rx_resync else c.clkdiv + self.stretch
             self.ev_arm = 0
+            self.coder_own = 0
             self.cbuf = self.ccnt = self.mact = self.trun = self.tlast = 0
             self.coder_lvl = self.line
             self.rbuf = self.rcnt = self.rrun = self.rlast = 0
@@ -243,7 +249,8 @@ class Engine:
             return 0, 0
         self.ev_last = ev_level
 
-        tick = enable and self.div == c.clkdiv
+        tgt = c.clkdiv + self.stretch          # last count of this tick period
+        tick = enable and self.div == tgt
         execute = tick and self.dly == 0
 
         # line coder, combinational part (values before this clock edge)
@@ -254,7 +261,7 @@ class Engine:
         tx_bit = (1 - self.tlast) if stuff_due else (self.cbuf & 1)
         c_base = self.ccnt - (1 if c_pop else 0)
         b_base = (self.cbuf >> 1) if c_pop else self.cbuf
-        rx_d = (1 if rx_s == self.rprev else 0) if c.tx_mode == 2 else rx_s
+        rx_d = (1 if rx_s == self.rprev else 0) if (c.tx_mode == 2 or c.rx_nrzi) else rx_s
         r_stuff = c.stuff_n != 0 and self.rrun == c.stuff_n and (c.stuff_any or self.rlast)
         rx_sample = tick and c.rx_code
         tx_app = None        # (bits, n) appended by OUT PINS
@@ -480,6 +487,8 @@ class Engine:
                     v = (~v) & M16
                 elif o == 2:
                     v = rev16(v)
+                elif o == 3:
+                    v = self.isr_cnt if s == 6 else (self.osr_cnt if s == 7 else v)   # %isr / %osr counters
                 ev.append('mov_dst%d' % d)
                 ev.append('mov_op%d' % o)
                 if (s == 5 or d == 3) and self.crc_n:
@@ -572,7 +581,10 @@ class Engine:
             if rx_resync:
                 self.div = c.clkdiv >> 1                 # clock recovery: next tick at mid-bit
             else:
-                self.div = 0 if self.div == c.clkdiv else (self.div + 1) & M16
+                self.div = 0 if self.div == tgt else self.div + 1
+            if tick:
+                fsum = self.fracc + c.clkfrac
+                self.fracc, self.stretch = fsum & 15, fsum >> 4
 
         # line coder: serializer
         raw = do_ins and tx_raw
@@ -588,7 +600,7 @@ class Engine:
             line = ((self.line if tx_bit else 1 - self.line) if c.tx_mode == 2 else tx_bit)
         else:
             line = self.line
-        half = self.div >= ((c.clkdiv + 1) >> 1)
+        half = self.div >= ((c.clkdiv + self.stretch + 1) >> 1)
         if c.tx_mode == 3 and mact:
             self.coder_lvl = cur if half else 1 - cur
         else:
@@ -600,6 +612,10 @@ class Engine:
             self.tlast = tx_bit
             self.ev.append('tx_code_stuff' if stuff_due else 'tx_code_bit')
         self.cbuf, self.ccnt, self.mact, self.cur, self.line = cbuf & M16, ccnt, mact, cur, line
+        if raw:
+            self.coder_own = 0
+        elif tx_emit:
+            self.coder_own = 1
 
         # line coder: deserializer
         rbuf, rcnt = self.rbuf, self.rcnt

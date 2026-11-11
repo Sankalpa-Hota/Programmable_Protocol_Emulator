@@ -54,10 +54,10 @@ module pemu_slice (
 
   reg [15:0] r_clkdiv;
   reg [11:0] r_wrap;    // {top, bottom}
-  reg [5:0]  r_start;
+  reg [9:0]  r_start;   // {clkfrac[3:0], start pc[5:0]}
   reg [8:0]  r_outcfg;  // {count[4:0], base[3:0]}
   reg [15:0] r_setcfg;  // {coder config [15:7], count[6:4], base[3:0]}
-  reg [6:0]  r_side;    // {dir, count[1:0], base[3:0]}
+  reg [7:0]  r_side;    // {rx_nrzi, dir, count[1:0], base[3:0]}
   reg [7:0]  r_incfg;   // {jmp_pin, in_base}
   reg [13:0] r_shift;
   reg [15:0] r_own;
@@ -68,10 +68,10 @@ module pemu_slice (
     if (!rst_n) begin
       r_clkdiv <= 16'd0;
       r_wrap   <= {6'd63, 6'd0};
-      r_start  <= 6'd0;
+      r_start  <= 10'd0;
       r_outcfg <= 9'd0;
       r_setcfg <= 16'd0;
-      r_side   <= 7'd0;
+      r_side   <= 8'd0;
       r_incfg  <= 8'd0;
       r_shift  <= 14'd0;
       r_own    <= 16'd0;
@@ -81,10 +81,10 @@ module pemu_slice (
       case (cfg_addr)
         4'h0: r_clkdiv       <= cfg_wdata;
         4'h1: r_wrap         <= {cfg_wdata[13:8], cfg_wdata[5:0]};
-        4'h2: r_start        <= cfg_wdata[5:0];
+        4'h2: r_start        <= {cfg_wdata[11:8], cfg_wdata[5:0]};
         4'h3: r_outcfg       <= cfg_wdata[8:0];
         4'h4: r_setcfg       <= cfg_wdata;
-        4'h5: r_side         <= cfg_wdata[6:0];
+        4'h5: r_side         <= cfg_wdata[7:0];
         4'h6: r_incfg        <= cfg_wdata[7:0];
         4'h7: r_shift        <= cfg_wdata[13:0];
         4'h8: r_own          <= cfg_wdata;
@@ -104,8 +104,8 @@ module pemu_slice (
   pemu_engine u_eng (
       .clk(clk), .rst_n(rst_n),
       .enable(enable), .restart(restart), .fifo_clear(fifo_clear),
-      .clkdiv(r_clkdiv),
-      .wrap_top(r_wrap[11:6]), .wrap_bot(r_wrap[5:0]), .start_pc(r_start),
+      .clkdiv(r_clkdiv), .clkfrac(r_start[9:6]),
+      .wrap_top(r_wrap[11:6]), .wrap_bot(r_wrap[5:0]), .start_pc(r_start[5:0]),
       .out_base(r_outcfg[3:0]), .out_count(r_outcfg[8:4]),
       .set_base(r_setcfg[3:0]), .set_count(r_setcfg[6:4]),
       .side_base(r_side[3:0]), .side_count(r_side[5:4]), .side_dir(r_side[6]),
@@ -113,7 +113,7 @@ module pemu_slice (
       .shiftcfg(r_shift), .poly(r_poly), .own(r_own),
       .ev_en(r_ev[15]), .ev_pol(r_ev[14]), .ev_pin(r_ev[11:8]), .ev_pc(r_ev[5:0]),
       .tx_mode(r_setcfg[8:7]), .tx_diff(r_setcfg[9]), .stuff_n(r_setcfg[12:10]),
-      .stuff_any(r_setcfg[13]), .rx_sync(r_setcfg[14]), .rx_code(r_setcfg[15]),
+      .stuff_any(r_setcfg[13]), .rx_sync(r_setcfg[14]), .rx_code(r_setcfg[15]), .rx_nrzi(r_side[7]),
       .fetch_pc(fetch_pc), .instr(instr), .dbg_pc(e_pc),
       .pins_in(pins_in), .pins_out(pins_out), .pins_dir(pins_dir),
       .irq_in(irq_in), .irq_set(irq_set), .irq_clr(irq_clr),
@@ -129,10 +129,10 @@ module pemu_slice (
     case (cfg_addr)
       4'h0: cfg_rdata = r_clkdiv;
       4'h1: cfg_rdata = {2'd0, r_wrap[11:6], 2'd0, r_wrap[5:0]};
-      4'h2: cfg_rdata = {10'd0, r_start};
+      4'h2: cfg_rdata = {4'd0, r_start[9:6], 2'd0, r_start[5:0]};
       4'h3: cfg_rdata = {7'd0, r_outcfg};
       4'h4: cfg_rdata = r_setcfg;
-      4'h5: cfg_rdata = {9'd0, r_side};
+      4'h5: cfg_rdata = {8'd0, r_side};
       4'h6: cfg_rdata = {8'd0, r_incfg};
       4'h7: cfg_rdata = {2'd0, r_shift};
       4'h8: cfg_rdata = r_own;

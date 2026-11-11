@@ -25,7 +25,7 @@ BINS = ["reg_reset_values", "reg_rw_all", "imem_readback", "imem_blocked_while_r
         "uart_out_pin", "uo_pin_driven", "random_programs"]
 
 # register masks (bits that are stored) for engine registers 0..0xA
-ENG_MASKS = [0xFFFF, 0x3F3F, 0x003F, 0x01FF, 0xFFFF, 0x007F, 0x00FF, 0x3FFF, 0xFFFF, 0xFFFF, 0xFFFF]
+ENG_MASKS = [0xFFFF, 0x3F3F, 0x0F3F, 0x01FF, 0xFFFF, 0x00FF, 0x00FF, 0x3FFF, 0xFFFF, 0xFFFF, 0xFFFF]
 ENG_RESET = [0x0000, 0x3F00, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 
@@ -232,10 +232,11 @@ class ChipObserver:
             c.clkdiv = to_int(d.eng[e].u_slice.r_clkdiv)
             w = to_int(d.eng[e].u_slice.r_wrap)
             c.wrap_top, c.wrap_bot = w >> 6, w & 63
-            c.start = to_int(d.eng[e].u_slice.r_start)
+            st = to_int(d.eng[e].u_slice.r_start)
+            c.start, c.clkfrac = st & 63, st >> 6
             o = to_int(d.eng[e].u_slice.r_outcfg); c.out_count, c.out_base = o >> 4, o & 15
             s = to_int(d.eng[e].u_slice.r_setcfg); c.set_count, c.set_base = s >> 4, s & 15
-            s = to_int(d.eng[e].u_slice.r_side); c.side_dir, c.side_count, c.side_base = s >> 6, (s >> 4) & 3, s & 15
+            s = to_int(d.eng[e].u_slice.r_side); c.rx_nrzi, c.side_dir, c.side_count, c.side_base = s >> 7, (s >> 6) & 1, (s >> 4) & 3, s & 15
             s = to_int(d.eng[e].u_slice.r_incfg); c.jmp_pin, c.in_base = s >> 4, s & 15
             sh = to_int(d.eng[e].u_slice.r_shift)
             c.out_right, c.in_right, c.autopull, c.autopush = sh & 1, (sh >> 1) & 1, (sh >> 2) & 1, (sh >> 3) & 1

@@ -17,6 +17,7 @@
  "spi_target": 1,
  "spi_target_filler": 1,
  "spi_target_rearm": 1,
+ "spi_target_abort": 1,
  "i2c_stop_after_nack": 0,
  "uart_autobaud": 0,
  "ps2_rx": 0,

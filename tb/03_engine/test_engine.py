@@ -20,13 +20,14 @@ BINS = (["op_%d" % k for k in range(11)]
         + ["wait%d_%s" % (s, r) for s in range(4) for r in ("done", "stall")]
         + ["in_src%d" % s for s in range(8)]
         + ["out_dst%d" % d for d in range(8)]
-        + ["mov_dst%d" % d for d in range(8)] + ["mov_op%d" % o for o in range(3)]
+        + ["mov_dst%d" % d for d in range(8)] + ["mov_op%d" % o for o in range(4)]
         + ["push_c%d_b%d" % (c, b) for c in range(2) for b in range(2)]
         + ["pull_c%d_b%d" % (c, b) for c in range(2) for b in range(2)]
         + ["irq_mode%d" % m for m in range(3)]
         + ["set_dst%d" % d for d in (0, 1, 2, 3, 4)]
         + ["tx_code_bit", "tx_code_stuff", "tx_code_full", "tx_code_drain", "tx_code_append",
-           "rx_code_take", "rx_code_wait", "rx_code_destuff", "tx_mode_1", "tx_mode_2", "tx_mode_3"]
+           "rx_code_take", "rx_code_wait", "rx_code_destuff", "tx_mode_1", "tx_mode_2", "tx_mode_3",
+           "frac_stretch", "mov_count", "coder_release"]
         + ["side_count_%d" % k for k in (1, 2, 3)]
         + ["delay", "wrap", "autopull", "autopull_stall", "autopush", "autopush_stall", "crc_busy_stall",
            "side_dir", "event", "clkdiv_gt0", "jmp7_boundary", "restart", "fifo_clear", "host_push_full", "host_pop_empty"])
@@ -38,7 +39,8 @@ STATE = [("pc", "pc"), ("x", "x"), ("y", "y"), ("osr", "osr"), ("osr_cnt", "osr_
          ("irq_waiting", "irq_waiting"), ("stall_q", "stalled"), ("ev_last", "ev_last"), ("ev_arm", "ev_arm"),
          ("pins_out_r", "pins_out_r"), ("cbuf", "cbuf"), ("ccnt", "ccnt"), ("cur", "cur"), ("mact", "mact"),
          ("line", "line"), ("trun", "trun"), ("tlast", "tlast"), ("coder_lvl", "coder_lvl"), ("rbuf", "rbuf"),
-         ("rcnt", "rcnt"), ("rprev", "rprev"), ("rrun", "rrun"), ("rlast", "rlast"), ("rx_lvl", "rx_lvl"), ("pins_out", "pins_out"),
+         ("rcnt", "rcnt"), ("rprev", "rprev"), ("rrun", "rrun"), ("rlast", "rlast"), ("rx_lvl", "rx_lvl"),
+         ("fracc", "fracc"), ("stretch", "stretch"), ("coder_own", "coder_own"), ("pins_out", "pins_out"),
          ("pins_dir", "pins_dir")]
 
 
@@ -57,7 +59,7 @@ class Bench:
         for name in ("enable", "restart", "fifo_clear", "clkdiv", "wrap_top", "wrap_bot", "start_pc",
                      "out_base", "out_count", "set_base", "set_count", "side_base", "side_count", "side_dir",
                      "in_base", "jmp_pin", "shiftcfg", "poly", "own", "ev_en", "ev_pol", "ev_pin", "ev_pc",
-                     "tx_mode", "tx_diff", "stuff_n", "stuff_any", "rx_sync", "rx_code", "pins_in", "imem_we", "imem_addr",
+                     "tx_mode", "tx_diff", "stuff_n", "stuff_any", "rx_sync", "rx_code", "clkfrac", "rx_nrzi", "pins_in", "imem_we", "imem_addr",
                      "imem_wdata", "host_irq_set", "host_irq_clr", "tx_push", "tx_wdata", "rx_pop"):
             getattr(dut, name).value = 0
         self.apply_cfg()
@@ -93,7 +95,7 @@ class Bench:
         d.ev_pol.value = c.ev_pol
         d.ev_pin.value = c.ev_pin
         d.ev_pc.value = c.ev_pc
-        for k in ("tx_mode", "tx_diff", "stuff_n", "stuff_any", "rx_sync", "rx_code"):
+        for k in ("tx_mode", "tx_diff", "stuff_n", "stuff_any", "rx_sync", "rx_code", "clkfrac", "rx_nrzi"):
             getattr(d, k).value = getattr(c, k)
 
     async def start(self):
@@ -129,17 +131,22 @@ class Bench:
         cov.hit("host_push_full", tx_push and m.tx.full())
         cov.hit("host_pop_empty", rx_pop and m.rx.empty())
         cov.hit("clkdiv_gt0", enable and self.cfg.clkdiv > 0)
+        cov.hit("frac_stretch", enable and m.stretch)
         if enable and self.cfg.tx_mode:
             cov.hit("tx_mode_%d" % self.cfg.tx_mode)
         if rx_pop and not m.rx.empty():
             self.rx_words.append(m.rx.head())
+        own_before = m.coder_own
         e_set, e_clr = m.clock(enable=enable, restart=restart, fifo_clear=fifo_clear, pins=self.pins,
                                irq=self.flags, tx_push=tx_push, tx_data=tx or 0, rx_pop=rx_pop)
         for ev in getattr(m, "ev", []) if not restart else []:
             if ev == "event":
                 cov.hit("event")
+            if ev == "mov_op3":
+                cov.hit("mov_count")
             if ev in cov.hits:
                 cov.hit(ev)
+        cov.hit("coder_release", own_before and not m.coder_own and self.cfg.tx_mode != 0)
         self.flags = ((self.flags & ~(e_clr | irq_clr)) | e_set | irq_set) & 0xFF
         if imem is not None:
             self.imem[imem[0]] = imem[1]
@@ -599,7 +606,8 @@ async def test_coder_manchester(dut):
         trace.append(((b.model.pins_out >> 6) & 1, (b.model.pins_out >> 7) & 1))
         if first is None and b.model.mact:
             first = cyc                                 # first clock of the first coded bit
-    b.chk.check("differential pair complementary", all(p != n for p, n in trace), True)
+    # the coder owns its pins from its first bit on (before that the pins show the raw values)
+    b.chk.check("differential pair complementary", all(p != n for p, n in trace[first:]), True)
     # decode: per bit (6 clocks) the second half is the bit value, the first half its complement
     got = []
     for bit in range(8):
@@ -648,6 +656,87 @@ async def test_coder_usb_rx(dut):
     b.finish()
 
 
+@cocotb.test()
+async def test_fractional_divider(dut):
+    """CLKDIV 5 + CLKFRAC 4/16: the average tick period is exactly 6.25 clocks (1 Mbaud x 8 ticks
+    per bit at 50 MHz). 64 toggles of a one-instruction loop must take exactly 400 clocks."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    .wrap_target
+    set pins, 1
+    set pins, 0
+    .wrap
+    """
+    await b.load(assemble(src), clkdiv=5, clkfrac=4, set_base=1, set_count=1)
+    edges = []
+    last = 0
+    for cyc in range(460):
+        await b.step()
+        v = (b.model.pins_out >> 1) & 1
+        if v != last:
+            edges.append(cyc)
+        last = v
+    b.chk.check("64 ticks take 400 clocks", edges[64] - edges[0], 400)
+    gaps = sorted(set(edges[i + 1] - edges[i] for i in range(64)))
+    b.chk.check("tick periods are 6 or 7 clocks (dithered)", gaps, [6, 7])
+    b.finish()
+
+
+@cocotb.test()
+async def test_mov_counters(dut):
+    """MOV x, %isr / %osr read the shift counters (for partial bytes and variable-length frames)."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    in pins, 3
+    mov x, %isr             ; 3 bits are in ISR
+    pull block
+    out null, 5
+    mov y, %osr             ; 5 bits have been shifted out of OSR
+    mov isr, x
+    push
+    mov isr, y
+    push
+    end: jmp end
+    """
+    await b.load(assemble(src))
+    await b.step(tx=0x1234)
+    await b.run(30)
+    await b.pop_all()
+    b.chk.check("ISR count then OSR count", b.rx_words, [3, 5])
+    b.finish()
+
+
+@cocotb.test()
+async def test_coder_se0(dut):
+    """Differential NRZI output, then a raw SET drives both lines low (USB SE0) and then J:
+    the coder hands its pins back on a raw write."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    pull block
+    out pins, 8             ; 8 bits through the coder (differential pair on pins 4, 5)
+    set pins, 0             ; SE0: both lines low (waits for the coder to drain)
+    set pins, 0 [1]
+    set pins, 1             ; J (pin 4 high, pin 5 low)
+    end: jmp end
+    """
+    await b.load(assemble(src), out_base=4, out_right=1, set_base=4, set_count=2, tx_mode=2, tx_diff=1, clkdiv=1)
+    seen, owned = [], []
+    for cyc in range(80):
+        await b.step(tx=0x00F0 if cyc == 0 else None)
+        seen.append((b.model.pins_out >> 4) & 3)
+        owned.append(b.model.coder_own)
+    coded = [v for v, o in zip(seen, owned) if o]
+    b.chk.check("coder drove the pins for 8 bits", len(coded) >= 16, True)
+    b.chk.check("differential pair complementary while the coder owns it", all(v in (1, 2) for v in coded), True)
+    first_release = owned.index(0, owned.index(1))
+    b.chk.check("SE0 (both lines low) after the coder hands the pins back", seen[first_release], 0)
+    b.chk.check("ends in J", seen[-1], 1)
+    b.finish()
+
+
 # ----------------------------------------------------------------------
 # random test
 # ----------------------------------------------------------------------
@@ -687,6 +776,7 @@ async def test_random(dut):
             tx_mode=random.choice([0, 0, 1, 2, 3]), tx_diff=random.getrandbits(1),
             stuff_n=random.choice([0, 0, 1, 2, 5, 6]), stuff_any=random.getrandbits(1),
             rx_sync=random.getrandbits(1), rx_code=random.getrandbits(1),
+            clkfrac=random.choice([0, 0, random.getrandbits(4)]), rx_nrzi=random.getrandbits(1),
         )
         for k, v in cfg.items():
             setattr(b.cfg, k, v)

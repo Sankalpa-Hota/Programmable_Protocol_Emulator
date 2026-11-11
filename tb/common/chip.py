@@ -47,7 +47,7 @@ class Chip:
         return r if n > 1 else r[0]
 
     # ---- programs ----
-    async def load(self, eng, prog, cfg=None, own=0, clkdiv=0, start=None):
+    async def load(self, eng, prog, cfg=None, own=0, clkdiv=0, start=None, clkfrac=None):
         """Load a program (pemu.asm.Program) at its origin and configure engine `eng`.
 
         cfg: pemu.iss.Config with pin / shift settings (wrap and side_count are taken from prog).
@@ -59,6 +59,8 @@ class Chip:
         cfg.side_count = prog.side_count
         cfg.start = prog.origin if start is None else start
         cfg.clkdiv = clkdiv
+        if clkfrac is not None:
+            cfg.clkfrac = clkfrac
         await self.stop(1 << eng)          # program memory can only be written while the engine is stopped
         await self.spi.write_imem((eng << 6) | prog.origin, prog.words)   # engine's own memory
         await self.config(eng, cfg, own)
@@ -66,9 +68,9 @@ class Chip:
 
     async def config(self, eng, cfg, own):
         b = eng_base(eng)
-        await self.wr(b, cfg.clkdiv, (cfg.wrap_top << 8) | cfg.wrap_bot, cfg.start,
+        await self.wr(b, cfg.clkdiv, (cfg.wrap_top << 8) | cfg.wrap_bot, (cfg.clkfrac << 8) | cfg.start,
                       (cfg.out_count << 4) | cfg.out_base, (cfg.set_count << 4) | cfg.set_base,
-                      (cfg.side_dir << 6) | (cfg.side_count << 4) | cfg.side_base, (cfg.jmp_pin << 4) | cfg.in_base,
+                      (cfg.rx_nrzi << 7) | (cfg.side_dir << 6) | (cfg.side_count << 4) | cfg.side_base, (cfg.jmp_pin << 4) | cfg.in_base,
                       cfg.shiftcfg(), own, cfg.poly & 0xFFFF, (cfg.poly >> 16) & 0xFFFF)
         await self.wr(b + 0xE, (cfg.ev_en << 15) | (cfg.ev_pol << 14) | (cfg.ev_pin << 8) | cfg.ev_pc)
 

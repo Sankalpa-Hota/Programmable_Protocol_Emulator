@@ -8,13 +8,13 @@
                                                             UART RX at 115200 and 1 Mbaud from a UART transmitter model, plus a framing error.
      0.00ns WARNING  py.warnings                        ./tb/common/protocols.py:65: DeprecationWarning: Use `signal.value_change` instead.
                                                           await First(Edge(self.dut.uio_out), Edge(self.dut.uio_oe))
-750530.00ns INFO     test                               coverage this run: 3 of 23 bins
+750530.00ns INFO     test                               coverage this run: 3 of 26 bins
 750530.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=5 errors=0
 750530.00ns INFO     cocotb.regression                  test_system.test_uart_rx passed
 750530.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_system.test_uart_rx       PASS      750530.00           2.48     302365.05  **
+                                                        ** test_system.test_uart_rx       PASS      750530.00           4.54     165280.53  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             750530.00           2.49     301821.28  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             750530.00           4.55     164948.86  **
                                                         **************************************************************************************

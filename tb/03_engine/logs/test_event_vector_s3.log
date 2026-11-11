@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_engine.test_event_vector (1/1)
                                                             A pin event aborts a blocked WAIT and a long delay: the engine jumps to the vector at once,
-   515.00ns INFO     test                               coverage this run: 17 of 106 bins
-   515.00ns INFO     cocotb.tb_engine                   checks=1811 errors=0
+   515.00ns INFO     test                               coverage this run: 17 of 110 bins
+   515.00ns INFO     cocotb.tb_engine                   checks=1952 errors=0
    515.00ns INFO     cocotb.regression                  test_engine.test_event_vector passed
    515.00ns INFO     cocotb.regression                  ***************************************************************************************
                                                         ** TEST                           STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         ***************************************************************************************
-                                                        ** test_engine.test_event_vector   PASS         515.00           0.01      50381.74  **
+                                                        ** test_engine.test_event_vector   PASS         515.00           0.02      31022.07  **
                                                         ***************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                 515.00           0.01      34842.03  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                 515.00           0.03      19655.73  **
                                                         ***************************************************************************************

@@ -15,6 +15,14 @@ def load_example(name, origin=None):
         return assemble(f.read(), origin=origin)
 
 
+def clkdiv_frac_for(f_clk, f_tick):
+    """CLKDIV and CLKFRAC (sixteenths) so that the average tick rate is f_tick; returns (clkdiv, clkfrac, actual rate).
+    Example: 50 MHz and 8 MHz (1 Mbaud x 8 ticks per bit) gives (5, 4, 8.0 MHz): 6.25 clocks per tick."""
+    period16 = max(16, round(16 * f_clk / f_tick))
+    div, frac = period16 // 16 - 1, period16 % 16
+    return div, frac, f_clk / (period16 / 16)
+
+
 def clkdiv_for(f_clk, f_tick):
     """CLKDIV value so that ticks come at (about) f_tick; returns (clkdiv, actual tick rate)."""
     div = max(1, round(f_clk / f_tick))

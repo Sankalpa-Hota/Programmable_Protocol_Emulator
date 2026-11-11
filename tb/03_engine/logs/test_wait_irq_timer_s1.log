@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_engine.test_wait_irq_timer (1/1)
                                                             Edge waits, IRQ handshake with the host, and MARK / TIMER measuring a pulse width.
-   755.00ns INFO     test                               coverage this run: 21 of 106 bins
-   755.00ns INFO     cocotb.tb_engine                   checks=2723 errors=0
+   755.00ns INFO     test                               coverage this run: 21 of 110 bins
+   755.00ns INFO     cocotb.tb_engine                   checks=2936 errors=0
    755.00ns INFO     cocotb.regression                  test_engine.test_wait_irq_timer passed
    755.00ns INFO     cocotb.regression                  *****************************************************************************************
                                                         ** TEST                             STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         *****************************************************************************************
-                                                        ** test_engine.test_wait_irq_timer   PASS         755.00           0.01      60275.61  **
+                                                        ** test_engine.test_wait_irq_timer   PASS         755.00           0.02      31546.49  **
                                                         *****************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                   755.00           0.02      44524.27  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                   755.00           0.03      22551.47  **
                                                         *****************************************************************************************
