@@ -1,0 +1,18 @@
+{
+ "write_reg": 8,
+ "read_reg": 12,
+ "write_imem": 10,
+ "read_imem": 11,
+ "push": 9,
+ "pop": 10,
+ "burst_write_4plus": 1,
+ "burst_read_4plus": 4,
+ "push_full_err": 1,
+ "pop_empty_err": 10,
+ "abort_mid_byte": 0,
+ "abort_mid_word": 0,
+ "max_speed": 28,
+ "slow_speed": 23,
+ "all_engines": 0,
+ "addr_wrap_ff": 0
+}

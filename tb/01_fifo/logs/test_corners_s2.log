@@ -1,0 +1,18 @@
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ./.venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 2
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_fifo.test_corners (1/1)
+                                                            Directed corner cases: simultaneous push/pop at empty, middle and full; clear with data.
+   290.00ns INFO     test                               coverage this run: 13 of 13 bins
+   290.00ns INFO     cocotb.pemu_fifo                   checks=60 errors=0
+   290.00ns INFO     cocotb.regression                  test_fifo.test_corners passed
+   290.00ns INFO     cocotb.regression                  **************************************************************************************
+                                                        ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                        **************************************************************************************
+                                                        ** test_fifo.test_corners         PASS         290.00           0.00     148480.00  **
+                                                        **************************************************************************************
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                290.00           0.00      84698.01  **
+                                                        **************************************************************************************

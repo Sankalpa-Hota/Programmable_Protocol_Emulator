@@ -1,0 +1,4 @@
+  CAUGHT BUG_SPI_SHIFT_EVERY_FALL  (FAIL=6, first: MISMATCH read_regs @12: got [31966] expected [48879])
+  CAUGHT BUG_SPI_NO_AUTOINC  (FAIL=3, first: MISMATCH read_regs @3f: got [16191, 21845, 16705, 16962, 172)
+  CAUGHT BUG_SPI_CS_NORESET  (FAIL=1, first: MISMATCH read_regs @20: got [0] expected [3855])
+  CAUGHT BUG_SPI_POP_ON_LOAD  (FAIL=1, first: MISMATCH pop eng 2: got [13107] expected [8738])

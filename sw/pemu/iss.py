@@ -1,0 +1,487 @@
+"""Cycle-exact reference model of one PEMU engine, written from docs/architecture.md.
+
+It is used two ways:
+  * the engine testbench runs it in lock step with the RTL and compares every register,
+    every clock (so the model must match timing exactly, not just results);
+  * the system tests and the example programs use it as a simulator ("run my UART
+    program and show me the pin trace") without any RTL.
+
+The model is written independently from the RTL, from the spec, so that a mistake in
+one is caught by the other.
+"""
+
+M16 = 0xFFFF
+
+
+def rev16(v):
+    r = 0
+    for k in range(16):
+        if (v >> k) & 1:
+            r |= 1 << (15 - k)
+    return r
+
+
+def mask(n):
+    return (1 << n) - 1 if n < 16 else M16
+
+
+def crc_mask(poly):
+    """Bits used by a reflected CRC: everything up to the top set bit of the polynomial."""
+    if poly == 0:
+        return 0
+    return (1 << poly.bit_length()) - 1
+
+
+def put_bits(vec, val, base, n):
+    """Write the low n bits of val into vec starting at pin `base`, wrapping at 16."""
+    for k in range(min(n, 16)):
+        p = (base + k) & 15
+        if (val >> k) & 1:
+            vec |= 1 << p
+        else:
+            vec &= ~(1 << p)
+    return vec & M16
+
+
+class Config:
+    """Engine configuration registers (see the register map)."""
+
+    def __init__(self, **kw):
+        self.clkdiv = 0
+        self.wrap_top = 63
+        self.wrap_bot = 0
+        self.start = 0
+        self.out_base = 0
+        self.out_count = 0
+        self.set_base = 0
+        self.set_count = 0
+        self.side_base = 0
+        self.side_count = 0
+        self.side_dir = 0
+        self.in_base = 0
+        self.jmp_pin = 0
+        self.out_right = 0
+        self.in_right = 0
+        self.autopull = 0
+        self.autopush = 0
+        self.pull_thresh = 0       # 0 means 16
+        self.push_thresh = 0
+        self.crc_on_out = 0
+        self.crc_on_in = 0
+        self.poly = 0
+        for k, v in kw.items():
+            if not hasattr(self, k):
+                raise KeyError(k)
+            setattr(self, k, v)
+
+    @property
+    def pull_th(self):
+        return self.pull_thresh or 16
+
+    @property
+    def push_th(self):
+        return self.push_thresh or 16
+
+    def shiftcfg(self):
+        return (self.out_right | (self.in_right << 1) | (self.autopull << 2) | (self.autopush << 3)
+                | ((self.pull_thresh & 15) << 4) | ((self.push_thresh & 15) << 8)
+                | (self.crc_on_out << 12) | (self.crc_on_in << 13))
+
+
+class Fifo:
+    """Same behaviour as the 4-entry hardware FIFO: a push to a full FIFO is dropped."""
+
+    def __init__(self, depth=4):
+        self.depth = depth
+        self.q = []
+
+    def full(self):
+        return len(self.q) >= self.depth
+
+    def empty(self):
+        return not self.q
+
+    def head(self):
+        return self.q[0] if self.q else 0
+
+    def clock(self, push, din, pop, clear):
+        if clear:
+            self.q = []
+            return
+        do_push = push and not self.full()
+        do_pop = pop and not self.empty()
+        if do_pop:
+            self.q.pop(0)
+        if do_push:
+            self.q.append(din & M16)
+
+
+class Engine:
+    def __init__(self, cfg, imem):
+        self.cfg = cfg
+        self.imem = imem            # list of 64 words, shared with other engines
+        self.tx = Fifo()
+        self.rx = Fifo()
+        self.reset()
+
+    def reset(self):
+        self.pc = 0
+        self.x = 0
+        self.y = 0
+        self.osr = 0
+        self.osr_cnt = 16
+        self.isr = 0
+        self.isr_cnt = 0
+        self.dly = 0
+        self.div = 0
+        self.timer = 0
+        self.crc = 0
+        self.crc_buf = 0
+        self.crc_n = 0
+        self.last_pins = 0
+        self.irq_waiting = 0
+        self.stalled = 0
+        self.pins_out = 0
+        self.pins_dir = 0
+
+    def restart(self, pins):
+        keep = (self.pins_out, self.pins_dir, self.crc)
+        self.reset()
+        self.pins_out, self.pins_dir, self.crc = keep
+        self.pc = self.cfg.start
+        self.last_pins = pins
+
+    # ------------------------------------------------------------------
+    def clock(self, enable=1, restart=0, fifo_clear=0, pins=0, irq=0,
+              tx_push=0, tx_data=0, rx_pop=0):
+        """Advance one system clock. Returns (irq_set, irq_clr) driven during this clock."""
+        c = self.cfg
+        irq_set = 0
+        irq_clr = 0
+        tx_pop = 0
+        rx_push = 0
+        rx_data = 0
+
+        if restart:
+            self.tx.clock(tx_push, tx_data, 0, fifo_clear)
+            self.rx.clock(0, 0, rx_pop, fifo_clear)
+            self.restart(pins)
+            return 0, 0
+
+        tick = enable and self.div == c.clkdiv
+        execute = tick and self.dly == 0
+
+        new = None           # dict of architectural updates when the instruction completes
+        crc_load = None      # (bits, n) handed to the CRC unit
+        mark = False
+        pins_out = self.pins_out
+        done = False
+
+        self.ev = []
+        if execute:
+            w = self.imem[self.pc]
+            op = (w >> 12) & 15
+            ds = (w >> 9) & 7
+            arg = w & 0x1FF
+            sc = c.side_count
+            side_val = ds >> (3 - sc)
+            dly_field = ds & (7 >> sc)
+            side_pdir = self.pins_dir
+            if c.side_dir:
+                side_pdir = put_bits(self.pins_dir, side_val, c.side_base, sc)
+            else:
+                pins_out = put_bits(pins_out, side_val, c.side_base, sc)
+            pdir = side_pdir
+            nxt = c.wrap_bot if self.pc == c.wrap_top else (self.pc + 1) & 63
+            n = (arg & 15) + 1
+            new = {"pc": nxt}
+            pins_rot = ((pins | (pins << 16)) >> c.in_base) & M16
+
+            def src(sel):
+                return [pins_rot, self.x, self.y, 0, self.timer, self.crc & M16, self.isr, self.osr][sel]
+
+            ev = self.ev
+            ev.append('op_%d' % op)
+            if sc:
+                ev.append('side_count_%d' % sc)
+            if dly_field:
+                ev.append('delay')
+            if self.pc == c.wrap_top and c.wrap_top != 63:
+                ev.append('wrap')
+            if op == 0:                                   # JMP
+                done = True
+                cond = (arg >> 6) & 7
+                if cond == 0:
+                    t = True
+                elif cond == 1:
+                    t = self.x == 0
+                elif cond == 2:
+                    t = self.x != 0
+                    new["x"] = (self.x - 1) & M16
+                elif cond == 3:
+                    t = self.y == 0
+                elif cond == 4:
+                    t = self.y != 0
+                    new["y"] = (self.y - 1) & M16
+                elif cond == 5:
+                    t = self.x != self.y
+                elif cond == 6:
+                    t = bool((pins >> c.jmp_pin) & 1)
+                else:
+                    t = self.osr_cnt < c.pull_th
+                    if self.osr_cnt == c.pull_th:
+                        self.ev.append('jmp7_boundary')
+                ev.append('jmp%d_%s' % (cond, 'taken' if t else 'not'))
+                if t:
+                    new["pc"] = arg & 63
+
+            elif op == 1:                                 # WAIT
+                pol = (arg >> 8) & 1
+                s = (arg >> 6) & 3
+                idx = arg & 15
+                if s == 0:
+                    done = ((pins >> idx) & 1) == pol
+                elif s == 1:
+                    done = ((pins >> ((c.in_base + idx) & 15)) & 1) == pol
+                elif s == 2:
+                    done = ((irq >> (idx & 7)) & 1) == pol
+                    if done and pol:
+                        irq_clr |= 1 << (idx & 7)
+                else:
+                    p = (c.in_base + idx) & 15
+                    done = ((self.last_pins >> p) & 1) != pol and ((pins >> p) & 1) == pol
+                ev.append('wait%d_%s' % (s, 'done' if done else 'stall'))
+
+            elif op == 2:                                 # IN
+                s = (arg >> 6) & 7
+                v = src(s) & mask(n)
+                if c.in_right:
+                    isr = ((self.isr >> n) | (v << (16 - n))) & M16
+                else:
+                    isr = ((self.isr << n) | v) & M16
+                cnt = min(self.isr_cnt + n, 16)
+                need_crc = c.crc_on_in or s == 5
+                will_push = c.autopush and cnt >= c.push_th
+                ev.append('in_src%d' % s)
+                if need_crc and self.crc_n:
+                    done = False
+                    ev.append('crc_busy_stall')
+                elif will_push and self.rx.full():
+                    done = False
+                    ev.append('autopush_stall')
+                else:
+                    done = True
+                    if c.crc_on_in:
+                        crc_load = (v, n)
+                    if will_push:
+                        ev.append('autopush')
+                        rx_push = 1
+                        rx_data = (isr >> (16 - cnt)) if c.in_right else isr
+                        new["isr"], new["isr_cnt"] = 0, 0
+                    else:
+                        new["isr"], new["isr_cnt"] = isr, cnt
+
+            elif op == 3:                                 # OUT
+                d = (arg >> 6) & 7
+                refill = c.autopull and self.osr_cnt >= c.pull_th
+                osr, cnt = self.osr, self.osr_cnt
+                if refill:
+                    h = self.tx.head()
+                    osr = h if c.out_right else (h << (16 - c.pull_th)) & M16
+                    cnt = 0
+                if c.out_right:
+                    v = osr & mask(n)
+                    osr = osr >> n
+                else:
+                    v = osr >> (16 - n)
+                    osr = (osr << n) & M16
+                cnt = min(cnt + n, 16)
+                need_crc = c.crc_on_out or d == 7
+                ev.append('out_dst%d' % d)
+                if refill and self.tx.empty():
+                    done = False
+                    ev.append('autopull_stall')
+                elif need_crc and self.crc_n:
+                    done = False
+                    ev.append('crc_busy_stall')
+                else:
+                    done = True
+                    if refill:
+                        tx_pop = 1
+                        ev.append('autopull')
+                    new["osr"], new["osr_cnt"] = osr, cnt
+                    if need_crc:
+                        if c.out_right:
+                            crc_load = (v, n)
+                        else:
+                            crc_load = (rev16(v) >> (16 - n), n)
+                    if d == 0:
+                        pins_out = put_bits(pins_out, v, c.out_base, n)
+                    elif d == 1:
+                        new["x"] = v
+                    elif d == 2:
+                        new["y"] = v
+                    elif d == 4:
+                        new["pins_dir"] = put_bits(pdir, v, c.out_base, n)
+                    elif d == 5:
+                        new["pc"] = v & 63
+                    elif d == 6:
+                        new["isr"], new["isr_cnt"] = v, n
+
+            elif op == 4:                                 # PUSH / PULL
+                is_pull = (arg >> 8) & 1
+                cond = (arg >> 7) & 1
+                block = (arg >> 6) & 1
+                ev.append('%s_c%d_b%d' % ('pull' if is_pull else 'push', cond, block))
+                if not is_pull:
+                    if cond and self.isr_cnt < c.push_th:
+                        done = True
+                    elif self.rx.full():
+                        done = not block
+                        if done:
+                            new["isr"], new["isr_cnt"] = 0, 0
+                    else:
+                        done = True
+                        rx_push = 1
+                        if c.in_right and self.isr_cnt:
+                            rx_data = self.isr >> (16 - self.isr_cnt)
+                        else:
+                            rx_data = self.isr
+                        new["isr"], new["isr_cnt"] = 0, 0
+                else:
+                    if cond and self.osr_cnt < c.pull_th:
+                        done = True
+                    elif self.tx.empty():
+                        done = not block
+                        if done:
+                            new["osr"], new["osr_cnt"] = self.x, 0
+                    else:
+                        done = True
+                        tx_pop = 1
+                        h = self.tx.head()
+                        new["osr"] = h if c.out_right else (h << (16 - c.pull_th)) & M16
+                        new["osr_cnt"] = 0
+
+            elif op == 5:                                 # MOV
+                d = (arg >> 6) & 7
+                o = (arg >> 4) & 3
+                s = arg & 7
+                v = src(s)
+                if o == 1:
+                    v = (~v) & M16
+                elif o == 2:
+                    v = rev16(v)
+                ev.append('mov_dst%d' % d)
+                ev.append('mov_op%d' % o)
+                if (s == 5 or d == 3) and self.crc_n:
+                    done = False
+                    ev.append('crc_busy_stall')
+                else:
+                    done = True
+                    if d == 0:
+                        pins_out = put_bits(pins_out, v, c.out_base, c.out_count)
+                    elif d == 1:
+                        new["x"] = v
+                    elif d == 2:
+                        new["y"] = v
+                    elif d == 3:
+                        new["crc"] = (((0xFFFF if o == 1 else 0) << 16) | v) & crc_mask(c.poly)
+                    elif d == 4:
+                        new["pins_dir"] = put_bits(pdir, v, c.out_base, c.out_count)
+                    elif d == 5:
+                        new["pc"] = v & 63
+                    elif d == 6:
+                        new["isr"], new["isr_cnt"] = v, 0
+                    else:
+                        new["osr"], new["osr_cnt"] = v, 0
+
+            elif op == 6:                                 # IRQ
+                mode = (arg >> 6) & 3
+                f = 1 << (arg & 7)
+                ev.append('irq_mode%d' % mode)
+                if mode == 0:
+                    done = True
+                    irq_set |= f
+                elif mode == 1:
+                    done = True
+                    irq_clr |= f
+                elif mode == 2:
+                    if not self.irq_waiting:
+                        irq_set |= f
+                        new_wait = 1
+                    elif not (irq & f):
+                        done = True
+                        new_wait = 0
+                    else:
+                        new_wait = 1
+                    self._new_wait = new_wait
+                else:
+                    done = True
+
+            elif op == 7:                                 # SET
+                done = True
+                d = (arg >> 6) & 7
+                v = arg & 63
+                ev.append('set_dst%d' % d)
+                if d == 0:
+                    pins_out = put_bits(pins_out, v, c.set_base, c.set_count)
+                elif d == 1:
+                    new["x"] = v
+                elif d == 2:
+                    new["y"] = v
+                elif d == 4:
+                    new["pins_dir"] = put_bits(pdir, v, c.set_base, c.set_count)
+
+            elif op == 8:                                 # LDI
+                done = True
+                new["y" if (arg >> 8) & 1 else "x"] = arg & 0xFF
+
+            elif op == 9:                                 # MARK
+                done = True
+                mark = True
+
+            else:                                         # reserved: NOP
+                done = True
+
+        # ---------------- clock edge ----------------
+        old_crc_busy = self.crc_n != 0
+        if enable:
+            if mark:
+                self.timer = 1
+            elif self.timer != M16:
+                self.timer += 1
+            self.div = 0 if self.div == c.clkdiv else (self.div + 1) & M16
+
+        if crc_load is not None:
+            self.crc_buf, self.crc_n = crc_load[0] & M16, crc_load[1]
+        elif old_crc_busy:
+            b = (self.crc ^ self.crc_buf) & 1
+            self.crc = ((self.crc >> 1) ^ (c.poly if b else 0)) & crc_mask(c.poly)
+            self.crc_buf >>= 1
+            self.crc_n -= 1
+
+        if tick:
+            self.last_pins = pins
+            if self.dly:
+                self.dly -= 1
+            else:
+                self.pins_out = pins_out
+                if op == 6 and ((arg >> 6) & 3) == 2:
+                    self.irq_waiting = self._new_wait
+                self.stalled = 0 if done else 1
+                if done and "pins_dir" not in new:
+                    new["pins_dir"] = side_pdir
+                if not done:
+                    self.pins_dir = side_pdir
+                if done:
+                    for k, v in new.items():
+                        if k == "crc":
+                            if crc_load is None and not old_crc_busy:
+                                self.crc = v
+                        else:
+                            setattr(self, k, v)
+                    self.dly = dly_field
+
+        self.tx.clock(tx_push, tx_data, tx_pop, fifo_clear)
+        self.rx.clock(rx_push, rx_data, rx_pop, fifo_clear)
+        return irq_set, irq_clr

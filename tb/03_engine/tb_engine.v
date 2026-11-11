@@ -1,0 +1,77 @@
+`default_nettype none
+`timescale 1ns / 1ps
+
+// Block-level wrapper for one pemu_engine: a 64-word program memory written by the
+// testbench, configuration registers driven by the testbench, and the shared IRQ flag
+// register (same rule as the chip top: set wins over clear).
+module tb_engine (
+    input  wire        clk,
+    input  wire        rst_n,
+    input  wire        enable,
+    input  wire        restart,
+    input  wire        fifo_clear,
+    input  wire [15:0] clkdiv,
+    input  wire [5:0]  wrap_top,
+    input  wire [5:0]  wrap_bot,
+    input  wire [5:0]  start_pc,
+    input  wire [3:0]  out_base,
+    input  wire [4:0]  out_count,
+    input  wire [3:0]  set_base,
+    input  wire [2:0]  set_count,
+    input  wire [3:0]  side_base,
+    input  wire [1:0]  side_count,
+    input  wire        side_dir,
+    input  wire [3:0]  in_base,
+    input  wire [3:0]  jmp_pin,
+    input  wire [13:0] shiftcfg,
+    input  wire [31:0] poly,
+    input  wire [15:0] pins_in,
+    input  wire        imem_we,
+    input  wire [5:0]  imem_addr,
+    input  wire [15:0] imem_wdata,
+    input  wire [7:0]  host_irq_set,
+    input  wire [7:0]  host_irq_clr,
+    input  wire        tx_push,
+    input  wire [15:0] tx_wdata,
+    input  wire        rx_pop,
+    output wire [15:0] pins_out,
+    output wire [15:0] pins_dir,
+    output reg  [7:0]  irq,
+    output wire        tx_full,
+    output wire [15:0] rx_rdata,
+    output wire        rx_empty
+);
+
+  reg  [15:0] imem [0:63];
+  wire [5:0]  pc;
+  wire [7:0]  e_set, e_clr;
+  wire [15:0] dbg_x, dbg_y;
+  wire [31:0] dbg_crc;
+  wire        stalled, dly_pending;
+
+  always @(posedge clk) begin
+    if (imem_we) imem[imem_addr] <= imem_wdata;
+  end
+
+  always @(posedge clk) begin
+    if (!rst_n) irq <= 8'd0;
+    else        irq <= (irq & ~(e_clr | host_irq_clr)) | e_set | host_irq_set;
+  end
+
+  pemu_engine u_eng (
+      .clk(clk), .rst_n(rst_n),
+      .enable(enable), .restart(restart), .fifo_clear(fifo_clear),
+      .clkdiv(clkdiv), .wrap_top(wrap_top), .wrap_bot(wrap_bot), .start_pc(start_pc),
+      .out_base(out_base), .out_count(out_count), .set_base(set_base), .set_count(set_count),
+      .side_base(side_base), .side_count(side_count), .side_dir(side_dir), .in_base(in_base), .jmp_pin(jmp_pin),
+      .shiftcfg(shiftcfg), .poly(poly),
+      .pc_out(pc), .instr(imem[pc]),
+      .pins_in(pins_in), .pins_out(pins_out), .pins_dir(pins_dir),
+      .irq_in(irq), .irq_set(e_set), .irq_clr(e_clr),
+      .tx_push(tx_push), .tx_wdata(tx_wdata), .tx_full(tx_full),
+      .rx_pop(rx_pop), .rx_rdata(rx_rdata), .rx_empty(rx_empty),
+      .dbg_x(dbg_x), .dbg_y(dbg_y), .dbg_crc(dbg_crc),
+      .stalled(stalled), .dly_pending(dly_pending)
+  );
+
+endmodule

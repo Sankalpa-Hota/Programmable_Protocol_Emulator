@@ -1,0 +1,67 @@
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ./.venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_sync.test_latency (1/2)
+                                                            Directed: single bits, all bits, and one-cycle pulses travel with exactly 2 cycles of delay.
+   110.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x0 expected 0x1
+   160.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x8000 expected 0x0
+   210.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x0 expected 0x8000
+   260.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0xffff expected 0x0
+   310.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x0 expected 0xffff
+   360.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x5555 expected 0x0
+   410.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0xaaaa expected 0x5555
+   460.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x100 expected 0xaaaa
+   470.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x0 expected 0x100
+   640.00ns INFO     test                               coverage this run: 5 of 6 bins
+   640.00ns INFO     cocotb.pemu_sync                   checks=59 errors=9
+   640.00ns WARNING  ..b.Test test_latency.test_latency 9 mismatches
+                                                        assert 9 == 0
+                                                         +  where 9 = <pemu_tb.Checker object at 0x10a0c9750>.errors
+                                                        Traceback (most recent call last):
+                                                          File "./tb/02_sync/test_sync.py", line 61, in test_latency
+                                                            chk.finish()
+                                                          File "./tb/common/pemu_tb.py", line 123, in finish
+                                                            assert self.errors == 0, "%d mismatches" % self.errors
+                                                        AssertionError: 9 mismatches
+                                                        assert 9 == 0
+                                                         +  where 9 = <pemu_tb.Checker object at 0x10a0c9750>.errors
+   640.00ns WARNING  cocotb.regression                  test_sync.test_latency failed
+   640.00ns INFO     cocotb.regression                  running test_sync.test_random (2/2)
+                                                            Random values changing at random times within the clock period.
+   720.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x414c expected 0x91b7
+   730.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x7ed4 expected 0x414c
+   740.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x78e5 expected 0x7ed4
+   750.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x612e expected 0x78e5
+   760.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x1807 expected 0x612e
+   770.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x741 expected 0x1807
+   780.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x6ec9 expected 0x741
+   790.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0xc324 expected 0x6ec9
+   800.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0xb222 expected 0xc324
+   810.00ns ERROR    cocotb.pemu_sync                   MISMATCH q: got 0x442e expected 0xb222
+ 10690.00ns INFO     test                               coverage this run: 1 of 6 bins
+ 10690.00ns INFO     cocotb.pemu_sync                   checks=998 errors=899
+ 10690.00ns WARNING  ..otb.Test test_random.test_random 899 mismatches
+                                                        assert 899 == 0
+                                                         +  where 899 = <pemu_tb.Checker object at 0x10a118290>.errors
+                                                        Traceback (most recent call last):
+                                                          File "./tb/02_sync/test_sync.py", line 82, in test_random
+                                                            chk.finish()
+                                                          File "./tb/common/pemu_tb.py", line 123, in finish
+                                                            assert self.errors == 0, "%d mismatches" % self.errors
+                                                        AssertionError: 899 mismatches
+                                                        assert 899 == 0
+                                                         +  where 899 = <pemu_tb.Checker object at 0x10a118290>.errors
+ 10690.00ns WARNING  cocotb.regression                  test_sync.test_random failed
+ 10690.00ns INFO     cocotb.regression                  **************************************************************************************
+                                                        ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                        **************************************************************************************
+                                                        ** test_sync.test_latency         FAIL         640.00           0.00     196138.72  **
+                                                        ** test_sync.test_random          FAIL       10050.00           0.04     263453.07  **
+                                                        **************************************************************************************
+                                                        ** TESTS=2 PASS=0 FAIL=2 SKIP=0              10690.00           0.04     239933.61  **
+                                                        **************************************************************************************
+make[2]: *** [results_bug.xml] Error 2
+make[1]: *** [sim] Error 2

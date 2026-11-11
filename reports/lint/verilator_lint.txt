@@ -1,0 +1,4 @@
+- V e r i l a t i o n   R e p o r t: Verilator 5.052 2026-09-05 rev vUNKNOWN-built20260905
+- Verilator: Built from 0.216 MB sources in 6 modules, into 1.348 MB in 6 C++ files needing 0.000 MB
+- Verilator: Walltime 0.102 s (elab=0.011, cvt=0.067, bld=0.000); cpu 0.079 s on 1 threads; allocated 31.484 MB
+exit=0

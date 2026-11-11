@@ -1,0 +1,7 @@
+PASS  test_latency seed 1
+PASS  test_latency seed 2
+PASS  test_latency seed 3
+PASS  test_random seed 1
+PASS  test_random seed 2
+PASS  test_random seed 3
+merged functional coverage = 100.0% (6/6 bins)

@@ -1,0 +1,2 @@
+  CAUGHT BUG_FIFO_PUSH_FULL  (FAIL=3, first: MISMATCH full: got 0x0 expected 0x1)
+  CAUGHT BUG_FIFO_COUNT  (FAIL=2, first: MISMATCH full: got 0x1 expected 0x0)

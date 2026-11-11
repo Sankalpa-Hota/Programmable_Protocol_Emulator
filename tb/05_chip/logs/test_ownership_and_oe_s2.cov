@@ -1,0 +1,20 @@
+{
+ "reg_reset_values": 0,
+ "reg_rw_all": 0,
+ "imem_readback": 0,
+ "four_engines_run": 0,
+ "pin_priority": 1,
+ "uio_oe_follows_dir": 1,
+ "unowned_pin_input": 1,
+ "host_irq_set": 0,
+ "host_irq_clear": 0,
+ "engine_irq": 0,
+ "cmd_restart": 0,
+ "cmd_fifo_clear": 0,
+ "host_err_set": 0,
+ "host_err_clear": 0,
+ "status_bits": 0,
+ "uart_out_pin": 0,
+ "uo_pin_driven": 0,
+ "random_programs": 0
+}

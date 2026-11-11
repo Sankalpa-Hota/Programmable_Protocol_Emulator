@@ -1,0 +1,15 @@
+{
+ "count_0": 566,
+ "count_1": 470,
+ "count_2": 200,
+ "count_3": 261,
+ "count_4": 503,
+ "push_when_full": 389,
+ "pop_when_empty": 345,
+ "push_pop_same_cycle": 386,
+ "push_pop_when_full": 55,
+ "push_pop_when_empty": 90,
+ "clear_with_data": 20,
+ "clear_with_push": 13,
+ "ptr_wrap": 1970
+}

@@ -1,0 +1,10 @@
+PASS  test_smoke seed 1
+PASS  test_smoke seed 2
+PASS  test_smoke seed 3
+PASS  test_corners seed 1
+PASS  test_corners seed 2
+PASS  test_corners seed 3
+PASS  test_random seed 1
+PASS  test_random seed 2
+PASS  test_random seed 3
+merged functional coverage = 100.0% (13/13 bins)

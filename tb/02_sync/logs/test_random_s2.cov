@@ -1,0 +1,8 @@
+{
+ "reset_zero": 0,
+ "bit_rise": 0,
+ "bit_fall": 0,
+ "all_bits_toggle": 0,
+ "single_cycle_pulse": 0,
+ "async_change": 900
+}

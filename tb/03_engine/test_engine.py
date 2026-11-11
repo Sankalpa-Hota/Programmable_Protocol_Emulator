@@ -1,0 +1,516 @@
+"""Block bench for pemu_engine.
+
+Every test runs the RTL and the reference model (sw/pemu/iss.py) in lock step: the
+same inputs go to both each clock, and after every rising edge every architectural
+register of the RTL is compared with the model. On top of that, each directed test
+checks results computed by hand or from an outside standard (UART framing, the
+published CRC-16/USB check value), so the model itself is checked too.
+"""
+import random
+
+import cocotb
+from cocotb.triggers import RisingEdge, FallingEdge, ReadOnly, ClockCycles
+
+from pemu_tb import setup, TextWave, Coverage, Checker, to_int
+from pemu.asm import assemble
+from pemu.iss import Engine, Config
+
+BINS = (["op_%d" % k for k in range(11)]
+        + ["jmp%d_%s" % (c, t) for c in range(8) for t in ("taken", "not") if (c, t) != (0, "not")]
+        + ["wait%d_%s" % (s, r) for s in range(4) for r in ("done", "stall")]
+        + ["in_src%d" % s for s in range(8)]
+        + ["out_dst%d" % d for d in range(8)]
+        + ["mov_dst%d" % d for d in range(8)] + ["mov_op%d" % o for o in range(3)]
+        + ["push_c%d_b%d" % (c, b) for c in range(2) for b in range(2)]
+        + ["pull_c%d_b%d" % (c, b) for c in range(2) for b in range(2)]
+        + ["irq_mode%d" % m for m in range(3)]
+        + ["set_dst%d" % d for d in (0, 1, 2, 4)]
+        + ["side_count_%d" % k for k in (1, 2, 3)]
+        + ["delay", "wrap", "autopull", "autopull_stall", "autopush", "autopush_stall", "crc_busy_stall",
+           "side_dir", "clkdiv_gt0", "jmp7_boundary", "restart", "fifo_clear", "host_push_full", "host_pop_empty"])
+
+# RTL path, model attribute
+STATE = [("pc", "pc"), ("x", "x"), ("y", "y"), ("osr", "osr"), ("osr_cnt", "osr_cnt"),
+         ("isr", "isr"), ("isr_cnt", "isr_cnt"), ("dly", "dly"), ("timer", "timer"), ("crc", "crc"),
+         ("crc_n", "crc_n"), ("crc_buf", "crc_buf"), ("div_cnt", "div"), ("last_pins", "last_pins"),
+         ("irq_waiting", "irq_waiting"), ("stall_q", "stalled"), ("pins_out", "pins_out"),
+         ("pins_dir", "pins_dir")]
+
+
+class Bench:
+    def __init__(self, dut, name_wave=True):
+        self.dut = dut
+        self.cfg = Config()
+        self.imem = [0] * 64
+        self.model = Engine(self.cfg, self.imem)
+        self.flags = 0
+        self.chk = Checker(dut)
+        self.cov = Coverage(BINS)
+        self.cycle = 0
+        self.pins = 0
+        self.rx_words = []
+        for name in ("enable", "restart", "fifo_clear", "clkdiv", "wrap_top", "wrap_bot", "start_pc",
+                     "out_base", "out_count", "set_base", "set_count", "side_base", "side_count", "side_dir",
+                     "in_base", "jmp_pin", "shiftcfg", "poly", "pins_in", "imem_we", "imem_addr",
+                     "imem_wdata", "host_irq_set", "host_irq_clr", "tx_push", "tx_wdata", "rx_pop"):
+            getattr(dut, name).value = 0
+        self.apply_cfg()
+        e = dut.u_eng
+        self.wave = TextWave(dut, [
+            ("en", dut.enable, "b"), ("rs", dut.restart, "b"), ("pc", e.pc, "h"), ("instr", e.instr, "h"),
+            ("dly", e.dly, "h"), ("stall", e.stall_q, "b"), ("x", e.x, "h"), ("y", e.y, "h"),
+            ("osr", e.osr, "h"), ("oc", e.osr_cnt, "h"), ("isr", e.isr, "h"), ("ic", e.isr_cnt, "h"),
+            ("pins_in", dut.pins_in, "h"), ("pins_out", dut.pins_out, "h"), ("pins_dir", dut.pins_dir, "h"),
+            ("irq", dut.irq, "h"), ("txc", e.u_txf.count, "h"), ("rxc", e.u_rxf.count, "h"),
+            ("crc", e.crc, "h"), ("crc_n", e.crc_n, "h")], limit=600)
+
+    def apply_cfg(self):
+        c = self.cfg
+        d = self.dut
+        d.clkdiv.value = c.clkdiv
+        d.wrap_top.value = c.wrap_top
+        d.wrap_bot.value = c.wrap_bot
+        d.start_pc.value = c.start
+        d.out_base.value = c.out_base
+        d.out_count.value = c.out_count
+        d.set_base.value = c.set_base
+        d.set_count.value = c.set_count
+        d.side_base.value = c.side_base
+        d.side_count.value = c.side_count
+        d.side_dir.value = c.side_dir
+        d.in_base.value = c.in_base
+        d.jmp_pin.value = c.jmp_pin
+        d.shiftcfg.value = c.shiftcfg()
+        d.poly.value = c.poly
+
+    async def start(self):
+        self.wave.start()
+        await setup(self.dut)
+
+    async def step(self, enable=1, restart=0, fifo_clear=0, pins=None, tx=None, rx_pop=0,
+                   irq_set=0, irq_clr=0, imem=None):
+        """One clock in lock step. We are in the low half of the clock when called."""
+        d = self.dut
+        if pins is not None:
+            self.pins = pins & 0xFFFF
+        tx_push = 1 if tx is not None else 0
+        d.enable.value = enable
+        d.restart.value = restart
+        d.fifo_clear.value = fifo_clear
+        d.pins_in.value = self.pins
+        d.tx_push.value = tx_push
+        d.tx_wdata.value = tx if tx is not None else 0
+        d.rx_pop.value = rx_pop
+        d.host_irq_set.value = irq_set
+        d.host_irq_clr.value = irq_clr
+        if imem is not None:
+            d.imem_we.value = 1
+            d.imem_addr.value = imem[0]
+            d.imem_wdata.value = imem[1]
+        else:
+            d.imem_we.value = 0
+        m = self.model
+        cov = self.cov
+        cov.hit("restart", restart)
+        cov.hit("fifo_clear", fifo_clear)
+        cov.hit("host_push_full", tx_push and m.tx.full())
+        cov.hit("host_pop_empty", rx_pop and m.rx.empty())
+        cov.hit("clkdiv_gt0", enable and self.cfg.clkdiv > 0)
+        if rx_pop and not m.rx.empty():
+            self.rx_words.append(m.rx.head())
+        e_set, e_clr = m.clock(enable=enable, restart=restart, fifo_clear=fifo_clear, pins=self.pins,
+                               irq=self.flags, tx_push=tx_push, tx_data=tx or 0, rx_pop=rx_pop)
+        for ev in getattr(m, "ev", []) if not restart else []:
+            if ev in cov.hits:
+                cov.hit(ev)
+        self.flags = ((self.flags & ~(e_clr | irq_clr)) | e_set | irq_set) & 0xFF
+        if imem is not None:
+            self.imem[imem[0]] = imem[1]
+        await RisingEdge(d.clk)
+        await ReadOnly()
+        self.compare()
+        self.cycle += 1
+        await FallingEdge(d.clk)
+
+    def compare(self):
+        d = self.dut
+        e = d.u_eng
+        m = self.model
+        tag = "cycle %d " % self.cycle
+        for rtl, attr in STATE:
+            sig = getattr(d, rtl) if rtl in ("pins_out", "pins_dir") else getattr(e, rtl)
+            self.chk.check(tag + rtl, to_int(sig), getattr(m, attr))
+        self.chk.check(tag + "irq", to_int(d.irq), self.flags)
+        self.chk.check(tag + "tx_count", to_int(e.u_txf.count), len(m.tx.q))
+        self.chk.check(tag + "rx_count", to_int(e.u_rxf.count), len(m.rx.q))
+        if m.tx.q:
+            self.chk.check(tag + "tx_head", to_int(e.u_txf.dout), m.tx.head())
+        if m.rx.q:
+            self.chk.check(tag + "rx_head", to_int(d.rx_rdata), m.rx.head())
+
+    async def load(self, prog, **cfg):
+        """Write a program into the program memory, set the configuration, restart."""
+        for k, v in cfg.items():
+            setattr(self.cfg, k, v)
+        if prog is not None:
+            self.cfg.wrap_bot = prog.wrap_bottom
+            self.cfg.wrap_top = prog.wrap_top
+            self.cfg.side_count = prog.side_count
+            self.cfg.start = prog.origin if "start" not in cfg else cfg["start"]
+        self.apply_cfg()
+        if prog is not None:
+            for k, w in enumerate(prog.words):
+                await self.step(enable=0, imem=(prog.origin + k, w))
+        await self.step(enable=0, restart=1, fifo_clear=1)
+
+    async def run(self, cycles, **kw):
+        for _ in range(cycles):
+            await self.step(**kw)
+
+    async def pop_all(self):
+        while not self.model.rx.empty():
+            await self.step(rx_pop=1)
+
+    def finish(self):
+        self.wave.write()
+        self.cov.write()
+        self.chk.finish()
+
+
+# ----------------------------------------------------------------------
+# directed tests
+# ----------------------------------------------------------------------
+UART_TX = """
+.program uart_tx
+    set pins, 1         ; idle high
+start:
+    pull block
+    set pins, 0         ; start bit (2 ticks with the next instruction)
+    ldi x, 7
+bit:
+    out pins, 1         ; data bit, LSB first (2 ticks with the jmp)
+    jmp x-- bit
+    set pins, 1         ; stop bit
+    jmp start
+"""
+
+
+@cocotb.test()
+async def test_uart_tx(dut):
+    """A UART transmitter program: decode the pin waveform and compare with the bytes sent."""
+    b = Bench(dut)
+    await b.start()
+    prog = assemble(UART_TX)
+    await b.load(prog, clkdiv=3, out_right=1, out_base=2, set_base=2, set_count=1)
+    data = [0x55, 0xA3, 0x00, 0xFF, 0x81]
+    trace = []
+    k = 0
+    for cyc in range(900):
+        tx = None
+        if k < len(data) and not b.model.tx.full():
+            tx = data[k]
+            k += 1
+        await b.step(tx=tx)
+        trace.append((b.model.pins_out >> 2) & 1)
+    # decode: bit time is 2 ticks x 4 clocks = 8 clocks; sample in the middle of each bit
+    got = []
+    i = 0
+    while i < len(trace) - 80:
+        if trace[i] == 1 and trace[i + 1] == 0:
+            start = i + 1
+            byte = 0
+            for bit in range(8):
+                byte |= trace[start + 8 * (bit + 1) + 4] << bit
+            stop = trace[start + 8 * 9 + 4]
+            b.chk.check("stop bit", stop, 1)
+            got.append(byte)
+            i = start + 8 * 9
+        i += 1
+    b.chk.check("uart bytes", got, data)
+    b.finish()
+
+
+@cocotb.test()
+async def test_jmp_and_regs(dut):
+    """Every jump condition, X/Y decrement semantics and the pin condition, checked by values pushed out."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    ldi x, 3
+    l1: jmp x-- l1          ; runs 4 times, X ends at 0xffff
+    mov isr, x
+    push
+    ldi y, 0
+    jmp !y yz               ; taken
+    set x, 1
+    yz: ldi x, 5
+    ldi y, 5
+    jmp x!=y bad            ; not taken
+    jmp !x bad              ; not taken
+    jmp pin hi              ; pin 6 is high in this test
+    bad: set y, 63
+    hi: mov isr, y
+    push
+    ldi y, 2
+    l2: jmp y-- l2
+    mov isr, ::y            ; bit-reversed 0xffff = 0xffff
+    push
+    mov isr, ~x             ; ~5
+    push
+    end: jmp end
+    """
+    await b.load(assemble(src), jmp_pin=6)
+    await b.run(60, pins=0x0040)
+    await b.pop_all()
+    b.chk.check("pushed values", b.rx_words, [0xFFFF, 5, 0xFFFF, 0xFFFA])
+    b.finish()
+
+
+@cocotb.test()
+async def test_shift_justify(dut):
+    """Autopull with threshold 8 shifting left (MSB first) and autopush shifting right (LSB first)."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    loop:
+    out pins, 1             ; MSB first, byte right-justified by the host
+    in pins, 1              ; read the same pin back (pin 3 = out pin looped in the bench)
+    jmp loop
+    """
+    await b.load(assemble(src), autopull=1, pull_thresh=8, out_right=0, out_base=3,
+                 autopush=1, push_thresh=8, in_right=1, in_base=3)
+    seen = []
+    for cyc in range(120):
+        tx = [0x00A5, 0x003C][cyc // 40] if cyc in (0, 40) else None
+        await b.step(tx=tx, pins=b.model.pins_out)
+        seen.append((b.model.pins_out >> 3) & 1)
+    await b.pop_all()
+    # out MSB first of 0xA5 = 1,0,1,0,0,1,0,1; the IN shifts right so the byte read back is 0xA5
+    b.chk.check("loopback words", b.rx_words[:2], [0x00A5, 0x003C])
+    b.finish()
+
+
+@cocotb.test()
+async def test_side_set_delay(dut):
+    """SPI-style clocking: side-set drives SCK, delays stretch each half period."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    .program spi_clk
+    .side_set 1
+    ldi x, 7                side 0
+    bit:
+    out pins, 1             side 0 [1]
+    jmp x-- bit             side 1 [1]
+    end:
+    jmp end                 side 0
+    """
+    prog = assemble(src)
+    await b.load(prog, side_base=5, out_base=4, autopull=1, out_right=0, pull_thresh=8)
+    edges = []
+    last = 0
+    for cyc in range(60):
+        await b.step(tx=0x00C3 if cyc == 0 else None)
+        sck = (b.model.pins_out >> 5) & 1
+        if sck != last:
+            edges.append((cyc, sck))
+        last = sck
+    rises = [c for c, v in edges if v == 1]
+    b.chk.check("number of SCK rising edges", len(rises), 8)
+    b.chk.check("SCK period", sorted(set(rises[i + 1] - rises[i] for i in range(len(rises) - 1))), [4])
+    b.finish()
+
+
+@cocotb.test()
+async def test_wait_irq_timer(dut):
+    """Edge waits, IRQ handshake with the host, and MARK / TIMER measuring a pulse width."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    wait 1 edge 0           ; rising edge on in pin 0 (pin 9)
+    mark
+    wait 0 edge 0           ; falling edge
+    in timer, 16
+    push
+    irq wait 3              ; set flag 3, wait for the host to clear it
+    wait 1 irq 4            ; wait for the host to set flag 4 (cleared on exit)
+    ldi x, 77
+    mov isr, x
+    push
+    end: jmp end
+    """
+    await b.load(assemble(src), in_base=9)
+    await b.run(5, pins=0)
+    await b.run(30, pins=1 << 9)          # high for 30 cycles
+    await b.run(10, pins=0)
+    b.chk.check("irq flag 3 set by engine", (b.flags >> 3) & 1, 1)
+    await b.step(irq_clr=1 << 3)
+    await b.run(5)
+    await b.step(irq_set=1 << 4)
+    await b.run(5)
+    await b.pop_all()
+    # MARK runs one clock after the rising edge is seen and IN runs one clock after the falling
+    # edge is seen, so TIMER (clocks elapsed since MARK) equals the pulse width exactly
+    b.chk.check("measured width", b.rx_words[0], 30)
+    b.chk.check("flag 4 consumed", (b.flags >> 4) & 1, 0)
+    b.chk.check("after handshake", b.rx_words[1], 77)
+    b.finish()
+
+
+def crc16_usb_reference(data):
+    """Bitwise CRC-16/USB from the standard definition (poly 0x8005 reflected, init 0xffff, xorout 0xffff)."""
+    crc = 0xFFFF
+    for byte in data:
+        for k in range(8):
+            bit = (byte >> k) & 1
+            if (crc ^ bit) & 1:
+                crc = (crc >> 1) ^ 0xA001
+            else:
+                crc >>= 1
+    return crc ^ 0xFFFF
+
+
+@cocotb.test()
+async def test_crc16_usb(dut):
+    """CRC unit against the published CRC-16/USB check value of "123456789" (0xB4C8)."""
+    b = Bench(dut)
+    await b.start()
+    msg = b"123456789"
+    assert crc16_usb_reference(msg) == 0xB4C8
+    src = """
+    mov crc, ~null          ; init all ones
+    ldi x, 8
+    b: out null, 8          ; each byte goes to the CRC, LSB first
+    jmp x-- b
+    mov isr, ~crc           ; stalls until the CRC unit is idle; final xor
+    push
+    end: jmp end
+    """
+    await b.load(assemble(src), autopull=1, pull_thresh=8, out_right=1, crc_on_out=1, poly=0xA001)
+    k = 0
+    for cyc in range(200):
+        tx = None
+        if k < len(msg) and not b.model.tx.full():
+            tx = msg[k]
+            k += 1
+        await b.step(tx=tx)
+    await b.pop_all()
+    b.chk.check("CRC-16/USB check value", b.rx_words, [0xB4C8])
+    b.finish()
+
+
+@cocotb.test()
+async def test_wrap_restart_clkdiv(dut):
+    """.wrap loops without a jump, restart returns to START, clock divider spacing."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    ldi x, 0
+    .wrap_target
+    set pins, 1
+    set pins, 0
+    .wrap
+    """
+    await b.load(assemble(src), clkdiv=2, set_base=1, set_count=1)
+    toggles = []
+    last = 0
+    for cyc in range(40):
+        await b.step()
+        v = (b.model.pins_out >> 1) & 1
+        if v != last:
+            toggles.append(cyc)
+        last = v
+    gaps = set(toggles[i + 1] - toggles[i] for i in range(len(toggles) - 1))
+    b.chk.check("toggle spacing (clkdiv 2 = every 3 clocks)", sorted(gaps), [3])
+    await b.step(restart=1)
+    b.chk.check("pc after restart", b.model.pc, 0)
+    await b.run(10)
+    b.finish()
+
+
+@cocotb.test()
+async def test_osre_loop(dut):
+    """Shift bits out until the OSR is empty using 'jmp !osre': exactly PULL_THRESH bits per word."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    word:
+    pull block
+    ldi y, 0
+    bit:
+    out pins, 1
+    jmp y-- next            ; y counts bits (decrements from 0 to 0xffff, 0xfffe, ...)
+    next:
+    jmp !osre bit
+    mov isr, ~y             ; y = -bits, so ~y = bits - 1
+    push
+    jmp word
+    """
+    await b.load(assemble(src), pull_thresh=8, out_right=1)
+    await b.run(5, tx=None)
+    for word in (0x00A5, 0x0013):
+        await b.step(tx=word)
+        await b.run(40)
+    await b.pop_all()
+    b.chk.check("bits per word minus one", b.rx_words, [7, 7])
+    b.finish()
+
+
+# ----------------------------------------------------------------------
+# random test
+# ----------------------------------------------------------------------
+def random_word():
+    op = random.choices(range(16), weights=[10, 6, 8, 8, 6, 8, 4, 8, 6, 2, 1, 1, 1, 1, 1, 1])[0]
+    ds = random.getrandbits(3)
+    if op == 0:
+        arg = (random.getrandbits(3) << 6) | random.getrandbits(6)
+    elif op == 1:
+        arg = (random.getrandbits(1) << 8) | (random.getrandbits(2) << 6) | random.getrandbits(4)
+    elif op == 6:
+        arg = (random.choice([0, 1, 2, 3]) << 6) | random.getrandbits(3)
+    else:
+        arg = random.getrandbits(9)
+    return (op << 12) | (ds << 9) | arg
+
+
+@cocotb.test()
+async def test_random(dut):
+    """Random programs, configurations, pins, host FIFO traffic and IRQ flags, compared every clock."""
+    b = Bench(dut)
+    await b.start()
+    for segment in range(16):
+        cfg = dict(
+            clkdiv=random.choice([0, 0, 0, 1, 2, 5]),
+            out_base=random.getrandbits(4), out_count=random.randint(0, 16),
+            set_base=random.getrandbits(4), set_count=random.randint(0, 5),
+            side_base=random.getrandbits(4), in_base=random.getrandbits(4), jmp_pin=random.getrandbits(4),
+            out_right=random.getrandbits(1), in_right=random.getrandbits(1),
+            autopull=random.getrandbits(1), autopush=random.getrandbits(1),
+            pull_thresh=random.getrandbits(4), push_thresh=random.getrandbits(4),
+            crc_on_out=random.getrandbits(1), crc_on_in=random.getrandbits(1),
+            poly=random.choice([0xA001, 0x14, 0xEDB88320, random.getrandbits(32)]),
+        )
+        for k, v in cfg.items():
+            setattr(b.cfg, k, v)
+        b.cfg.side_count = random.choice([0, 0, 1, 2, 3])
+        b.cfg.side_dir = random.getrandbits(1)
+        b.cfg.wrap_bot = random.randint(0, 20)
+        b.cfg.wrap_top = random.randint(b.cfg.wrap_bot, 63)
+        b.cfg.start = random.randint(0, 63)
+        b.apply_cfg()
+        for a in range(64):
+            await b.step(enable=0, imem=(a, random_word()))
+        await b.step(enable=0, restart=1, fifo_clear=1)
+        p_tx, p_rx, p_pin = random.choice([0.05, 0.3, 0.8]), random.choice([0.05, 0.3, 0.8]), random.choice([0.02, 0.2, 0.6])
+        for cyc in range(400):
+            await b.step(
+                enable=int(random.random() < 0.97),
+                restart=int(random.random() < 0.003),
+                fifo_clear=int(random.random() < 0.003),
+                pins=random.getrandbits(16) if random.random() < p_pin else None,
+                tx=random.getrandbits(16) if random.random() < p_tx else None,
+                rx_pop=int(random.random() < p_rx),
+                irq_set=random.getrandbits(8) if random.random() < 0.05 else 0,
+                irq_clr=random.getrandbits(8) if random.random() < 0.05 else 0,
+            )
+    b.finish()
