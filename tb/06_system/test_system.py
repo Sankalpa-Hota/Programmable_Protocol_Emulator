@@ -229,8 +229,9 @@ async def test_spi_target(dut):
                       ("mosi", lambda: bus.line(T_MOSI)), ("miso", lambda: bus.line(T_MISO))])
     wave.start()
     prog = load_example("spi_target_mode0")
-    await chip.load(0, prog, Config(in_base=T_MOSI, jmp_pin=T_CS, out_base=T_MISO, out_right=0,
-                                    pull_thresh=8, in_right=0), own=1 << T_MISO)
+    await chip.load(0, prog, Config(in_base=T_MOSI, out_base=T_MISO, out_right=0, pull_thresh=8, in_right=0,
+                                    ev_en=1, ev_pol=1, ev_pin=T_CS, ev_pc=prog.labels["start"]),
+                    own=1 << T_MISO)
     await chip.start(0b0001)
     await chip.push_flow(0, [0xC3, 0x5A, 0x01])
     got = await ctl.frame([0x9F, 0x10, 0x20, 0x30])

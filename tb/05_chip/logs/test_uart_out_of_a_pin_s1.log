@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_chip.test_uart_out_of_a_pin (1/1)
                                                             The competition's first milestone: a UART transmitter out of a real output pin (uo[1]).
- 41400.00ns INFO     test                               coverage this run: 2 of 19 bins
- 41400.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=4 errors=0
- 41400.00ns INFO     cocotb.regression                  test_chip.test_uart_out_of_a_pin passed
- 41400.00ns INFO     cocotb.regression                  ******************************************************************************************
+ 46860.00ns INFO     test                               coverage this run: 2 of 19 bins
+ 46860.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=4 errors=0
+ 46860.00ns INFO     cocotb.regression                  test_chip.test_uart_out_of_a_pin passed
+ 46860.00ns INFO     cocotb.regression                  ******************************************************************************************
                                                         ** TEST                              STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         ******************************************************************************************
-                                                        ** test_chip.test_uart_out_of_a_pin   PASS       41400.00           0.19     215995.24  **
+                                                        ** test_chip.test_uart_out_of_a_pin   PASS       46860.00           0.21     224662.24  **
                                                         ******************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                  41400.00           0.19     212633.78  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                  46860.00           0.21     221562.36  **
                                                         ******************************************************************************************

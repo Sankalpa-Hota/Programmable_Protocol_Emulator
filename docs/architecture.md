@@ -98,7 +98,7 @@ Every instruction is 16 bits:
 | 1 | `WAIT pol, src, idx` | [8] pol, [7:6] src, [3:0] idx | stall until the condition holds |
 | 2 | `IN src, n` | [8:6] src, [3:0] n-1 | shift n bits (1-16) into ISR |
 | 3 | `OUT dst, n` | [8:6] dst, [3:0] n-1 | shift n bits out of OSR |
-| 4 | `PUSH` / `PULL` | [8] 1 = PULL, [7] if-full / if-empty, [6] block | move ISR to the RX FIFO, or the TX FIFO to OSR |
+| 4 | `PUSH` / `PULL` | [8] 1 = PULL, [7] if-full / if-empty, [6] block | move ISR to the RX FIFO, or the TX FIFO to OSR. A non-blocking PULL from an empty FIFO loads X as filler and leaves OSR marked empty (underrun is visible to `jmp !osre` and `pull ifempty`); a non-blocking PUSH to a full FIFO drops the data and clears ISR |
 | 5 | `MOV dst, op src` | [8:6] dst, [5:4] op, [2:0] src | copy with optional invert or bit reverse |
 | 6 | `IRQ mode, flag` | [7:6] mode, [2:0] flag | set, clear, or set-and-wait on one of 8 shared flags |
 | 7 | `SET dst, data` | [8:6] dst, [5:0] data | write a small constant |

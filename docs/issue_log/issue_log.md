@@ -53,6 +53,19 @@ Every real design or specification problem found during verification, with the c
 | **How to think about it** | Whenever a counter gates the first action after a start event, check the latency of that first action at the slowest setting, not just the steady-state period. |
 | **Other ways to catch it** | A directed test that measures start latency for several CLKDIV values; an assertion "restart at t, then the first instruction executes at t+1". |
 
+## I5. SPI target: a filler byte prefetched at the end of a frame was sent in the next frame
+
+| | |
+|---|---|
+| **Block** | engine PULL semantics, and the `spi_target_mode0` program |
+| **Symptom** | After a frame that ended with an underrun (device answered 0xFF), the host queued 0x77 for the next frame, but the next frame still answered 0xFF. |
+| **Caught by** | `tb/06_system` `test_spi_target`, second frame. |
+| **Cause** | In SPI mode 0 the first MISO bit must be valid before the first clock edge, so the device fetches its next reply as soon as a byte ends, before it can know whether the frame goes on. A non-blocking PULL from an empty FIFO loaded the filler and marked the OSR full, so at the next frame start the program could not tell the filler from real data. |
+| **Fix** | A non-blocking PULL from an empty FIFO still loads the filler from X but leaves the OSR marked **empty**. The program does `pull ifempty noblock` at every CS fall: a stale filler is replaced by queued data, a real prefetched byte is kept. Programs can also detect underruns with `jmp !osre`. RTL, model, spec and program changed together; the engine lock-step regression re-run. |
+| **Why this is best** | Alternatives: (a) discard the prefetched byte at every frame start (loses real data that was queued in time); (b) a "peek without pop" pull (more hardware: a second FIFO read path and a commit instruction); (c) require the host to always pre-fill (pushes the problem to every user). The chosen change is one constant in the RTL and gives programs a new capability (underrun detection). |
+| **How to think about it** | Same family as I3: anything prefetched speculatively must be distinguishable from committed data, or be undoable. |
+| **Other ways to catch it** | Multi-frame tests where the host is late on purpose (this test); a coverage bin for "underrun at a frame boundary". |
+
 ## Testbench and method lessons
 
 | # | What went wrong | Effect | Fix and lesson |
@@ -67,4 +80,5 @@ Every real design or specification problem found during verification, with the c
 | T8 | I2C tests waited a guessed time before popping results. | The last byte arrived after the pop. | `pop_wait` polls STATUS for data. Lesson: synchronise on events, not on estimated delays. |
 | T9 | The I2C target model waited for SCL low before each bit. After stretching the clock it released SCL straight into the first data bit's high phase and missed that bit. | I2C 400 kHz with clock stretching failed: every byte after the address shifted by one bit. | Model samples on each SCL high; it waits for SCL low only after a START. Lesson: a protocol model's own optional features (stretching) need their own directed checks before the DUT is blamed; here the reference-model run of the program and the passing 100 kHz case pointed at the model. |
 | T10 | After the move to per-engine SRAM program memory, `test_uart_rx` reloaded engine 1's program while it was still running. | The chip correctly refused the write and set HOST_ERR (the new rule: one-port memory, host access only while stopped); the test's HOST_ERR check failed. | The host driver stops an engine before loading it. Lesson: a new hardware rule must be reflected in the host driver; the end-of-test HOST_ERR check turned a silent hazard into a visible failure. |
+| T11 | Line-coder directed tests: the USB TX program ended after one word (`jmp !osre` is false right after a 16-bit OUT empties the OSR); the Manchester decoder looked for the first edge, but a bit whose first half equals the idle level has none; the USB RX stimulus timed bits from the absolute cycle count, which included program loading, so the first symbol got zero clocks. | Three false failures; the lock-step comparison (RTL = model every clock) stayed clean, which pointed at the tests. | Counted loop; decode from the coder's own start; time the stream from the start of the test. The model was used as a fast debugger (Python, no simulator) to see the coder decode SYNC correctly. Lesson: when RTL and model agree every clock, debug the test's assumptions first, and use the model to do it quickly. |
 

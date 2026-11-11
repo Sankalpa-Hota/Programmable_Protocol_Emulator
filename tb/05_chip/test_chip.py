@@ -71,8 +71,11 @@ async def test_registers(dut):
         await chip.wr(eng_base(e), *vals)
         got = await chip.rd(eng_base(e), 11)
         chk.check("engine %d rw" % e, got, [v & m for v, m in zip(vals, ENG_MASKS)])
-        await chip.wr(eng_base(e) + 0xB, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF)   # read-only: ignored
-        chk.check("engine %d crc/x/y read-only" % e, await chip.rd(eng_base(e) + 0xB, 4), [0, 0, 0, 0])
+        await chip.wr(eng_base(e) + 0xB, 0xFFFF, 0xFFFF, 0xFFFF)                 # CRC, X: read-only
+        chk.check("engine %d crc/x read-only" % e, await chip.rd(eng_base(e) + 0xB, 3), [0, 0, 0])
+        v = random.getrandbits(16)
+        await chip.wr(eng_base(e) + 0xE, v)                                       # EVCFG
+        chk.check("engine %d EVCFG rw" % e, await chip.rd(eng_base(e) + 0xE), v & 0xCF3F)
     cov.hit("reg_rw_all")
     await chip.wr(REG_ID, 0)
     chk.check("ID read-only", await chip.rd(REG_ID), 0x5045)
@@ -240,6 +243,8 @@ class ChipObserver:
             c.crc_on_out, c.crc_on_in = (sh >> 12) & 1, (sh >> 13) & 1
             c.poly = to_int(d.r_poly[e])
             c.own = to_int(d.r_own[e])
+            ev = to_int(d.r_ev[e])
+            c.ev_en, c.ev_pol, c.ev_pin, c.ev_pc = (ev >> 15) & 1, (ev >> 14) & 1, (ev >> 8) & 15, ev & 63
 
     async def run(self):
         d = self.dut
@@ -330,7 +335,9 @@ async def test_four_engines_random(dut):
                          in_right=random.getrandbits(1), autopull=random.getrandbits(1),
                          autopush=random.getrandbits(1), pull_thresh=random.getrandbits(4),
                          push_thresh=random.getrandbits(4), crc_on_out=random.getrandbits(1),
-                         poly=random.choice([0xA001, 0xEDB88320, 0x14]))
+                         poly=random.choice([0xA001, 0xEDB88320, 0x14]),
+                         ev_en=random.getrandbits(1), ev_pol=random.getrandbits(1),
+                         ev_pin=random.getrandbits(4), ev_pc=random.getrandbits(6))
             cfg.clkdiv = random.choice([0, 1, 3])
             cfg.side_count = random.choice([0, 1, 2])
             cfg.wrap_bot = random.randint(0, 20)

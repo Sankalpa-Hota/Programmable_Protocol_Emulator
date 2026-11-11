@@ -25,7 +25,7 @@ Mnemonics (see docs/architecture.md):
     pull [ifempty] [block|noblock]
     mov dst, [~|::]src       dst: pins x y crc pindirs pc isr osr
     irq set|clear|wait n
-    set dst, value           dst: pins x y pindirs, value 0..63
+    set dst, value           dst: pins x y event pindirs, value 0..63 (set event, 1 re-arms the pin-event vector)
     ldi x|y, value           value 0..255
     mark
     nop
@@ -43,7 +43,7 @@ IN_SRC = {"pins": 0, "x": 1, "y": 2, "null": 3, "timer": 4, "crc": 5, "isr": 6, 
 OUT_DST = {"pins": 0, "x": 1, "y": 2, "null": 3, "pindirs": 4, "pc": 5, "isr": 6, "crc": 7}
 MOV_DST = {"pins": 0, "x": 1, "y": 2, "crc": 3, "pindirs": 4, "pc": 5, "isr": 6, "osr": 7}
 MOV_SRC = IN_SRC
-SET_DST = {"pins": 0, "x": 1, "y": 2, "pindirs": 4}
+SET_DST = {"pins": 0, "x": 1, "y": 2, "event": 3, "pindirs": 4}
 IRQ_MODE = {"set": 0, "clear": 1, "wait": 2}
 
 

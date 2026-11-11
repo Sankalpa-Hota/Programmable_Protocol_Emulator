@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_chip.test_control (1/1)
                                                             IRQ register from host and engine, STATUS, CMD restart and FIFO clear, HOST_ERR.
- 64425.00ns INFO     test                               coverage this run: 8 of 19 bins
- 64425.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=7 errors=0
- 64425.00ns INFO     cocotb.regression                  test_chip.test_control passed
- 64425.00ns INFO     cocotb.regression                  **************************************************************************************
+ 69885.00ns INFO     test                               coverage this run: 8 of 19 bins
+ 69885.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=7 errors=0
+ 69885.00ns INFO     cocotb.regression                  test_chip.test_control passed
+ 69885.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_chip.test_control         PASS       64425.00           0.27     234426.30  **
+                                                        ** test_chip.test_control         PASS       69885.00           0.30     230666.27  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0              64425.00           0.28     232031.66  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0              69885.00           0.31     228446.43  **
                                                         **************************************************************************************

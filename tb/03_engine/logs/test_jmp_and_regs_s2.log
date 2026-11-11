@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_engine.test_jmp_and_regs (1/1)
                                                             Every jump condition, X/Y decrement semantics and the pin condition, checked by values pushed out.
-   915.00ns INFO     test                               coverage this run: 21 of 93 bins
-   915.00ns INFO     cocotb.tb_engine                   checks=1885 errors=0
+   915.00ns INFO     test                               coverage this run: 21 of 106 bins
+   915.00ns INFO     cocotb.tb_engine                   checks=3364 errors=0
    915.00ns INFO     cocotb.regression                  test_engine.test_jmp_and_regs passed
    915.00ns INFO     cocotb.regression                  ***************************************************************************************
                                                         ** TEST                           STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         ***************************************************************************************
-                                                        ** test_engine.test_jmp_and_regs   PASS         915.00           0.01      84051.43  **
+                                                        ** test_engine.test_jmp_and_regs   PASS         915.00           0.01      74482.56  **
                                                         ***************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                 915.00           0.01      65053.87  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                 915.00           0.02      55277.24  **
                                                         ***************************************************************************************

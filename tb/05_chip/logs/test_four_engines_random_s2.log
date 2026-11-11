@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_chip.test_four_engines_random (1/1)
                                                             Four engines run random programs at once while the host pushes, pops and toggles pins.
-1326565.00ns INFO     test                               coverage this run: 2 of 19 bins
-1326565.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=5836468 errors=0
-1326565.00ns INFO     cocotb.regression                  test_chip.test_four_engines_random passed
-1326565.00ns INFO     cocotb.regression                  ********************************************************************************************
+1352935.00ns INFO     test                               coverage this run: 2 of 19 bins
+1352935.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=5952496 errors=0
+1352935.00ns INFO     cocotb.regression                  test_chip.test_four_engines_random passed
+1352935.00ns INFO     cocotb.regression                  ********************************************************************************************
                                                          ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                          ********************************************************************************************
-                                                         ** test_chip.test_four_engines_random   PASS     1326565.00          22.59      58734.53  **
+                                                         ** test_chip.test_four_engines_random   PASS     1352935.00          23.38      57857.91  **
                                                          ********************************************************************************************
-                                                         ** TESTS=1 PASS=1 FAIL=0 SKIP=0                  1326565.00          22.59      58726.55  **
+                                                         ** TESTS=1 PASS=1 FAIL=0 SKIP=0                  1352935.00          23.39      57850.08  **
                                                          ********************************************************************************************

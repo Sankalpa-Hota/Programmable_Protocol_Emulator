@@ -70,6 +70,16 @@ class Config:
         self.crc_on_in = 0
         self.poly = 0
         self.own = 0
+        self.ev_en = 0
+        self.ev_pol = 0
+        self.ev_pin = 0
+        self.ev_pc = 0
+        self.tx_mode = 0       # line coder: 0 off, 1 serial, 2 NRZI, 3 Manchester
+        self.tx_diff = 0
+        self.stuff_n = 0
+        self.stuff_any = 0
+        self.rx_sync = 0
+        self.rx_code = 0
         for k, v in kw.items():
             if not hasattr(self, k):
                 raise KeyError(k)
@@ -142,17 +152,49 @@ class Engine:
         self.last_pins = 0
         self.irq_waiting = 0
         self.stalled = 0
-        self.pins_out = 0
+        self.ev_last = 0
+        self.ev_arm = 0
+        self.pins_out_r = 0
         self.pins_dir = 0
+        self.cbuf = 0
+        self.ccnt = 0
+        self.cur = 0
+        self.mact = 0
+        self.line = 0
+        self.trun = 0
+        self.tlast = 0
+        self.coder_lvl = 0
+        self.rbuf = 0
+        self.rcnt = 0
+        self.rprev = 0
+        self.rrun = 0
+        self.rlast = 0
+        self.rx_lvl = 0
+
+    @property
+    def pins_out(self):
+        """Pin values as driven: the line coder owns OUT_BASE (and OUT_BASE+1 if differential)."""
+        c = self.cfg
+        if not c.tx_mode:
+            return self.pins_out_r
+        m0 = 1 << c.out_base
+        m1 = (1 << ((c.out_base + 1) & 15)) if c.tx_diff else 0
+        v = self.pins_out_r & ~(m0 | m1) & M16
+        return v | (m0 if self.coder_lvl else m1)
 
     def restart(self, pins):
-        keep = (self.pins_out, self.crc)
+        keep = (self.pins_out_r, self.crc)
         self.reset()
-        self.pins_out, self.crc = keep
-        self.pins_dir = self.cfg.own & 0xFFFF
-        self.pc = self.cfg.start
-        self.div = self.cfg.clkdiv          # first tick on the next clock
+        self.pins_out_r, self.crc = keep
+        c = self.cfg
+        self.pins_dir = c.own & 0xFFFF
+        self.pc = c.start
+        self.div = c.clkdiv                 # first tick on the next clock
         self.last_pins = pins
+        self.ev_last = (pins >> c.ev_pin) & 1
+        self.ev_arm = 1
+        self.line = self.coder_lvl = (self.pins_out_r >> c.out_base) & 1
+        self.rprev = self.rx_lvl = (pins >> c.in_base) & 1
 
     # ------------------------------------------------------------------
     def clock(self, enable=1, restart=0, fifo_clear=0, pins=0, irq=0,
@@ -171,13 +213,59 @@ class Engine:
             self.restart(pins)
             return 0, 0
 
+        ev_level = (pins >> c.ev_pin) & 1
+        rx_s = (pins >> c.in_base) & 1
+        rx_resync = c.rx_sync and rx_s != self.rx_lvl
+        if enable and c.ev_en and self.ev_arm and ev_level == c.ev_pol and self.ev_last != c.ev_pol:
+            # pin-event vector: jump, keep data, drop partial input bits; one-shot
+            self.ev = ["event"]
+            self.pc = c.ev_pc
+            self.isr, self.isr_cnt, self.dly = 0, 0, 0
+            self.div = (c.clkdiv >> 1) if rx_resync else c.clkdiv
+            self.ev_arm = 0
+            self.cbuf = self.ccnt = self.mact = self.trun = self.tlast = 0
+            self.coder_lvl = self.line
+            self.rbuf = self.rcnt = self.rrun = self.rlast = 0
+            self.rprev = self.rx_lvl
+            self.rx_lvl = rx_s
+            self.irq_waiting, self.stalled = 0, 0
+            self.last_pins = pins
+            self.ev_last = ev_level
+            if self.timer != M16:
+                self.timer += 1
+            if self.crc_n:
+                b = (self.crc ^ self.crc_buf) & 1
+                self.crc = ((self.crc >> 1) ^ (c.poly if b else 0)) & crc_mask(c.poly)
+                self.crc_buf >>= 1
+                self.crc_n -= 1
+            self.tx.clock(tx_push, tx_data, 0, fifo_clear)
+            self.rx.clock(0, 0, rx_pop, fifo_clear)
+            return 0, 0
+        self.ev_last = ev_level
+
         tick = enable and self.div == c.clkdiv
         execute = tick and self.dly == 0
+
+        # line coder, combinational part (values before this clock edge)
+        tx_on = c.tx_mode != 0
+        stuff_due = c.stuff_n != 0 and self.trun == c.stuff_n and (c.stuff_any or self.tlast)
+        tx_emit = tick and tx_on and (self.ccnt != 0 or stuff_due)
+        c_pop = tx_emit and not stuff_due
+        tx_bit = (1 - self.tlast) if stuff_due else (self.cbuf & 1)
+        c_base = self.ccnt - (1 if c_pop else 0)
+        b_base = (self.cbuf >> 1) if c_pop else self.cbuf
+        rx_d = (1 if rx_s == self.rprev else 0) if c.tx_mode == 2 else rx_s
+        r_stuff = c.stuff_n != 0 and self.rrun == c.stuff_n and (c.stuff_any or self.rlast)
+        rx_sample = tick and c.rx_code
+        tx_app = None        # (bits, n) appended by OUT PINS
+        tx_raw = False       # SET / MOV PINS wrote the coder pin
+        rx_take = 0          # bits taken by IN PINS
+        ev_arm_wr = None
 
         new = None           # dict of architectural updates when the instruction completes
         crc_load = None      # (bits, n) handed to the CRC unit
         mark = False
-        pins_out = self.pins_out
+        pins_out = self.pins_out_r
         done = False
 
         self.ev = []
@@ -201,6 +289,8 @@ class Engine:
             pins_rot = ((pins | (pins << 16)) >> c.in_base) & M16
 
             def src(sel):
+                if sel == 0 and c.rx_code and op == 2:
+                    return self.rbuf                      # IN PINS reads the deserializer
                 return [pins_rot, self.x, self.y, 0, self.timer, self.crc & M16, self.isr, self.osr][sel]
 
             ev = self.ev
@@ -271,11 +361,17 @@ class Engine:
                 if need_crc and self.crc_n:
                     done = False
                     ev.append('crc_busy_stall')
+                elif c.rx_code and s == 0 and self.rcnt < n:
+                    done = False
+                    ev.append('rx_code_wait')
                 elif will_push and self.rx.full():
                     done = False
                     ev.append('autopush_stall')
                 else:
                     done = True
+                    if c.rx_code and s == 0:
+                        rx_take = n
+                        ev.append('rx_code_take')
                     if c.crc_on_in:
                         crc_load = (v, n)
                     if will_push:
@@ -309,6 +405,9 @@ class Engine:
                 elif need_crc and self.crc_n:
                     done = False
                     ev.append('crc_busy_stall')
+                elif tx_on and d == 0 and c_base + n > 16:
+                    done = False
+                    ev.append('tx_code_full')
                 else:
                     done = True
                     if refill:
@@ -321,7 +420,12 @@ class Engine:
                         else:
                             crc_load = (rev16(v) >> (16 - n), n)
                     if d == 0:
-                        pins_out = put_bits(pins_out, v, c.out_base, n)
+                        if tx_on:
+                            wire = v if c.out_right else (rev16(v) >> (16 - n))
+                            tx_app = (wire & mask(n), n)
+                            ev.append('tx_code_append')
+                        else:
+                            pins_out = put_bits(pins_out, v, c.out_base, n)
                     elif d == 1:
                         new["x"] = v
                     elif d == 2:
@@ -359,7 +463,7 @@ class Engine:
                     elif self.tx.empty():
                         done = not block
                         if done:
-                            new["osr"], new["osr_cnt"] = self.x, 0
+                            new["osr"], new["osr_cnt"] = self.x, 16      # filler, OSR stays marked empty
                     else:
                         done = True
                         tx_pop = 1
@@ -381,9 +485,13 @@ class Engine:
                 if (s == 5 or d == 3) and self.crc_n:
                     done = False
                     ev.append('crc_busy_stall')
+                elif tx_on and d == 0 and (self.ccnt or stuff_due):
+                    done = False
+                    ev.append('tx_code_drain')
                 else:
                     done = True
                     if d == 0:
+                        tx_raw = tx_on
                         pins_out = put_bits(pins_out, v, c.out_base, c.out_count)
                     elif d == 1:
                         new["x"] = v
@@ -424,12 +532,17 @@ class Engine:
                     done = True
 
             elif op == 7:                                 # SET
-                done = True
                 d = (arg >> 6) & 7
                 v = arg & 63
+                done = not (tx_on and d == 0 and (self.ccnt or stuff_due))
                 ev.append('set_dst%d' % d)
-                if d == 0:
+                if not done:
+                    ev.append('tx_code_drain')
+                if d == 0 and done:
+                    tx_raw = tx_on
                     pins_out = put_bits(pins_out, v, c.set_base, c.set_count)
+                elif d == 3:
+                    ev_arm_wr = v & 1
                 elif d == 1:
                     new["x"] = v
                 elif d == 2:
@@ -450,12 +563,62 @@ class Engine:
 
         # ---------------- clock edge ----------------
         old_crc_busy = self.crc_n != 0
+        do_ins = execute and done
         if enable:
             if mark:
                 self.timer = 1
             elif self.timer != M16:
                 self.timer += 1
-            self.div = 0 if self.div == c.clkdiv else (self.div + 1) & M16
+            if rx_resync:
+                self.div = c.clkdiv >> 1                 # clock recovery: next tick at mid-bit
+            else:
+                self.div = 0 if self.div == c.clkdiv else (self.div + 1) & M16
+
+        # line coder: serializer
+        raw = do_ins and tx_raw
+        cbuf, ccnt = b_base, c_base
+        if do_ins and tx_app is not None:
+            cbuf |= tx_app[0] << ccnt
+            ccnt += tx_app[1]
+        mact = 0 if raw else (1 if tx_emit else (0 if (tick and tx_on) else self.mact))
+        cur = tx_bit if tx_emit else self.cur
+        if raw:
+            line = (pins_out >> c.out_base) & 1
+        elif tx_emit:
+            line = ((self.line if tx_bit else 1 - self.line) if c.tx_mode == 2 else tx_bit)
+        else:
+            line = self.line
+        half = self.div >= ((c.clkdiv + 1) >> 1)
+        if c.tx_mode == 3 and mact:
+            self.coder_lvl = cur if half else 1 - cur
+        else:
+            self.coder_lvl = line
+        if raw:
+            self.trun, self.tlast = 0, 0
+        elif tx_emit:
+            self.trun = min(self.trun + 1, 7) if (tx_bit == self.tlast and self.trun) else 1
+            self.tlast = tx_bit
+            self.ev.append('tx_code_stuff' if stuff_due else 'tx_code_bit')
+        self.cbuf, self.ccnt, self.mact, self.cur, self.line = cbuf & M16, ccnt, mact, cur, line
+
+        # line coder: deserializer
+        rbuf, rcnt = self.rbuf, self.rcnt
+        if do_ins and rx_take:
+            rbuf >>= rx_take
+            rcnt -= rx_take
+        if rx_sample:
+            if not r_stuff and rcnt < 16:
+                rbuf |= rx_d << rcnt
+                rcnt += 1
+            elif r_stuff:
+                self.ev.append('rx_code_destuff')
+            self.rprev = rx_s
+            self.rrun = min(self.rrun + 1, 7) if (rx_d == self.rlast and self.rrun) else 1
+            self.rlast = rx_d
+        self.rbuf, self.rcnt = rbuf & M16, rcnt
+        self.rx_lvl = rx_s
+        if do_ins and ev_arm_wr is not None:
+            self.ev_arm = ev_arm_wr
 
         if crc_load is not None:
             self.crc_buf, self.crc_n = crc_load[0] & M16, crc_load[1]
@@ -470,7 +633,7 @@ class Engine:
             if self.dly:
                 self.dly -= 1
             else:
-                self.pins_out = pins_out
+                self.pins_out_r = pins_out
                 if op == 6 and ((arg >> 6) & 3) == 2:
                     self.irq_waiting = self._new_wait
                 self.stalled = 0 if done else 1

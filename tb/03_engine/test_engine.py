@@ -24,16 +24,21 @@ BINS = (["op_%d" % k for k in range(11)]
         + ["push_c%d_b%d" % (c, b) for c in range(2) for b in range(2)]
         + ["pull_c%d_b%d" % (c, b) for c in range(2) for b in range(2)]
         + ["irq_mode%d" % m for m in range(3)]
-        + ["set_dst%d" % d for d in (0, 1, 2, 4)]
+        + ["set_dst%d" % d for d in (0, 1, 2, 3, 4)]
+        + ["tx_code_bit", "tx_code_stuff", "tx_code_full", "tx_code_drain", "tx_code_append",
+           "rx_code_take", "rx_code_wait", "rx_code_destuff", "tx_mode_1", "tx_mode_2", "tx_mode_3"]
         + ["side_count_%d" % k for k in (1, 2, 3)]
         + ["delay", "wrap", "autopull", "autopull_stall", "autopush", "autopush_stall", "crc_busy_stall",
-           "side_dir", "clkdiv_gt0", "jmp7_boundary", "restart", "fifo_clear", "host_push_full", "host_pop_empty"])
+           "side_dir", "event", "clkdiv_gt0", "jmp7_boundary", "restart", "fifo_clear", "host_push_full", "host_pop_empty"])
 
 # RTL path, model attribute
 STATE = [("pc", "pc"), ("x", "x"), ("y", "y"), ("osr", "osr"), ("osr_cnt", "osr_cnt"),
          ("isr", "isr"), ("isr_cnt", "isr_cnt"), ("dly", "dly"), ("timer", "timer"), ("crc", "crc"),
          ("crc_n", "crc_n"), ("crc_buf", "crc_buf"), ("div_cnt", "div"), ("last_pins", "last_pins"),
-         ("irq_waiting", "irq_waiting"), ("stall_q", "stalled"), ("pins_out", "pins_out"),
+         ("irq_waiting", "irq_waiting"), ("stall_q", "stalled"), ("ev_last", "ev_last"), ("ev_arm", "ev_arm"),
+         ("pins_out_r", "pins_out_r"), ("cbuf", "cbuf"), ("ccnt", "ccnt"), ("cur", "cur"), ("mact", "mact"),
+         ("line", "line"), ("trun", "trun"), ("tlast", "tlast"), ("coder_lvl", "coder_lvl"), ("rbuf", "rbuf"),
+         ("rcnt", "rcnt"), ("rprev", "rprev"), ("rrun", "rrun"), ("rlast", "rlast"), ("rx_lvl", "rx_lvl"), ("pins_out", "pins_out"),
          ("pins_dir", "pins_dir")]
 
 
@@ -51,7 +56,8 @@ class Bench:
         self.rx_words = []
         for name in ("enable", "restart", "fifo_clear", "clkdiv", "wrap_top", "wrap_bot", "start_pc",
                      "out_base", "out_count", "set_base", "set_count", "side_base", "side_count", "side_dir",
-                     "in_base", "jmp_pin", "shiftcfg", "poly", "own", "pins_in", "imem_we", "imem_addr",
+                     "in_base", "jmp_pin", "shiftcfg", "poly", "own", "ev_en", "ev_pol", "ev_pin", "ev_pc",
+                     "tx_mode", "tx_diff", "stuff_n", "stuff_any", "rx_sync", "rx_code", "pins_in", "imem_we", "imem_addr",
                      "imem_wdata", "host_irq_set", "host_irq_clr", "tx_push", "tx_wdata", "rx_pop"):
             getattr(dut, name).value = 0
         self.apply_cfg()
@@ -83,6 +89,12 @@ class Bench:
         d.shiftcfg.value = c.shiftcfg()
         d.poly.value = c.poly
         d.own.value = c.own
+        d.ev_en.value = c.ev_en
+        d.ev_pol.value = c.ev_pol
+        d.ev_pin.value = c.ev_pin
+        d.ev_pc.value = c.ev_pc
+        for k in ("tx_mode", "tx_diff", "stuff_n", "stuff_any", "rx_sync", "rx_code"):
+            getattr(d, k).value = getattr(c, k)
 
     async def start(self):
         self.wave.start()
@@ -117,11 +129,15 @@ class Bench:
         cov.hit("host_push_full", tx_push and m.tx.full())
         cov.hit("host_pop_empty", rx_pop and m.rx.empty())
         cov.hit("clkdiv_gt0", enable and self.cfg.clkdiv > 0)
+        if enable and self.cfg.tx_mode:
+            cov.hit("tx_mode_%d" % self.cfg.tx_mode)
         if rx_pop and not m.rx.empty():
             self.rx_words.append(m.rx.head())
         e_set, e_clr = m.clock(enable=enable, restart=restart, fifo_clear=fifo_clear, pins=self.pins,
                                irq=self.flags, tx_push=tx_push, tx_data=tx or 0, rx_pop=rx_pop)
         for ev in getattr(m, "ev", []) if not restart else []:
+            if ev == "event":
+                cov.hit("event")
             if ev in cov.hits:
                 cov.hit(ev)
         self.flags = ((self.flags & ~(e_clr | irq_clr)) | e_set | irq_set) & 0xFF
@@ -453,6 +469,38 @@ async def test_fifo_backpressure(dut):
 
 
 @cocotb.test()
+async def test_event_vector(dut):
+    """A pin event aborts a blocked WAIT and a long delay: the engine jumps to the vector at once,
+    drops partial input bits and keeps X and the FIFOs."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    ldi x, 42
+    in pins, 3              ; 3 partial input bits
+    wait 1 pin 0            ; blocked: pin 0 never goes high in this test
+    vec:
+    set event, 1            ; events are one-shot: re-arm
+    mov isr, x              ; vector: report X (kept) and the ISR count (dropped)
+    push
+    nop [7]
+    nop [7]
+    end: jmp end
+    """
+    prog = assemble(src)
+    await b.load(prog, ev_en=1, ev_pol=1, ev_pin=5, ev_pc=prog.labels["vec"])
+    await b.run(10, pins=0)
+    b.chk.check("partial ISR before the event", b.model.isr_cnt, 3)
+    await b.run(5, pins=1 << 5)          # rising edge on pin 5: event
+    await b.run(4, pins=1 << 5)          # held high: no second event (edge, not level)
+    await b.run(8, pins=0)
+    await b.run(3, pins=1 << 5)          # second event during the delays
+    await b.run(5, pins=1 << 5)
+    await b.pop_all()
+    b.chk.check("vector ran twice, X kept", b.rx_words, [42, 42])
+    b.finish()
+
+
+@cocotb.test()
 async def test_osre_loop(dut):
     """Shift bits out until the OSR is empty using 'jmp !osre': exactly PULL_THRESH bits per word."""
     b = Bench(dut)
@@ -477,6 +525,126 @@ async def test_osre_loop(dut):
         await b.run(40)
     await b.pop_all()
     b.chk.check("bits per word minus one", b.rx_words, [7, 7])
+    b.finish()
+
+
+def usb_nrzi_stuff_reference(bits, idle=1):
+    """Line levels for a bit stream after USB bit stuffing (a 0 after six 1s) and NRZI (0 = change),
+    written from the USB 2.0 specification rules, independent of the engine model."""
+    out, ones, lvl = [], 0, idle
+    for b in bits:
+        if b == 0:
+            lvl ^= 1
+            ones = 0
+        else:
+            ones += 1
+        out.append(lvl)
+        if ones == 6:
+            lvl ^= 1                    # stuffed 0
+            out.append(lvl)
+            ones = 0
+    return out
+
+
+@cocotb.test()
+async def test_coder_usb_tx(dut):
+    """Serializer with NRZI and USB bit stuffing: the line levels, one per tick, match the reference
+    built from the USB rules; the stream contains runs of 6, 7 and 13 ones; a raw SET waits for the
+    coder to drain (end of packet)."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    ldi x, 3
+    loop:
+    out pins, 16            ; 16 bits into the serializer (stalls while it is full)
+    jmp x-- loop            ; 4 words
+    set pins, 0             ; end of packet: raw write, waits until every bit has left
+    end: jmp end
+    """
+    data = [0x3F00, 0xFF7F, 0x00FF, 0x5A0F]          # LSB first on the wire
+    await b.load(assemble(src), autopull=1, pull_thresh=0, out_right=1, out_base=4, set_base=4, set_count=1,
+                 tx_mode=2, stuff_n=6, stuff_any=0, clkdiv=3)
+    bits = [(w >> k) & 1 for w in data for k in range(16)]
+    expect = usb_nrzi_stuff_reference(bits, idle=0)
+    levels = []
+    k = 0
+    for cyc in range(4 * (len(expect) + 40)):
+        tx = None
+        if k < len(data) and not b.model.tx.full():
+            tx = data[k]
+            k += 1
+        await b.step(tx=tx)
+        if b.model.div == 0 and b.model.mact:           # first clock of each bit period
+            levels.append((b.model.pins_out >> 4) & 1)
+    b.chk.check("NRZI + stuffed line levels", levels[:len(expect)], expect)
+    b.chk.check("line after end of packet", (b.model.pins_out >> 4) & 1, 0)
+    b.finish()
+
+
+@cocotb.test()
+async def test_coder_manchester(dut):
+    """Manchester (IEEE 802.3: 1 = low then high) at 6 clocks per bit with a differential pair."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    loop:
+    out pins, 8
+    jmp loop
+    """
+    await b.load(assemble(src), autopull=1, pull_thresh=8, out_right=1, out_base=6, tx_mode=3, tx_diff=1, clkdiv=5)
+    trace = []
+    first = None
+    for cyc in range(150):
+        await b.step(tx=0x00A6 if cyc == 0 else None)
+        trace.append(((b.model.pins_out >> 6) & 1, (b.model.pins_out >> 7) & 1))
+        if first is None and b.model.mact:
+            first = cyc                                 # first clock of the first coded bit
+    b.chk.check("differential pair complementary", all(p != n for p, n in trace), True)
+    # decode: per bit (6 clocks) the second half is the bit value, the first half its complement
+    got = []
+    for bit in range(8):
+        h1 = [trace[first + 6 * bit + j][0] for j in range(3)]
+        h2 = [trace[first + 6 * bit + 3 + j][0] for j in range(3)]
+        b.chk.check("bit %d halves" % bit, (len(set(h1)), len(set(h2)), h1[0] != h2[0]), (1, 1, True))
+        got.append(h2[0])
+    b.chk.check("Manchester bits of 0xA6 (LSB first)", got, [(0xA6 >> k) & 1 for k in range(8)])
+    b.finish()
+
+
+@cocotb.test()
+async def test_coder_usb_rx(dut):
+    """Deserializer: NRZI decode, destuffing and clock recovery on a stream sent 1% slow;
+    the program reads 16 decoded bits at a time."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    idle: jmp idle          ; waiting for a packet; the first edge (J to K) fires the event
+    sop:
+    in pins, 8              ; SYNC field
+    push
+    loop:
+    in pins, 16
+    push
+    jmp loop
+    """
+    prog = assemble(src)
+    await b.load(prog, in_base=2, in_right=1, tx_mode=2, stuff_n=6, rx_sync=1, rx_code=1, clkdiv=7,
+                 ev_en=1, ev_pol=0, ev_pin=2, ev_pc=prog.labels["sop"])
+    data = [0xFFFF, 0x0F3F, 0x8001]
+    sync = [0, 0, 0, 0, 0, 0, 0, 1]                   # USB SYNC, first bit first
+    bits = sync + [(w >> k) & 1 for w in data for k in range(16)]
+    levels = usb_nrzi_stuff_reference(bits, idle=1)
+    period = 8.08                                     # 1% slower than the 8-clock bit time
+    await b.run(20, pins=1 << 2)                      # idle level
+    t0 = b.cycle                                      # time the stream from here
+    t = 0.0
+    for lvl in levels:
+        t += period
+        while b.cycle < t0 + t:
+            await b.step(pins=lvl << 2)
+    await b.run(40)
+    await b.pop_all()
+    b.chk.check("decoded, destuffed SYNC and words", b.rx_words[:4], [0x80] + data)
     b.finish()
 
 
@@ -514,6 +682,11 @@ async def test_random(dut):
             crc_on_out=random.getrandbits(1), crc_on_in=random.getrandbits(1),
             poly=random.choice([0xA001, 0x14, 0xEDB88320, random.getrandbits(32)]),
             own=random.getrandbits(16),
+            ev_en=int(random.random() < 0.4), ev_pol=random.getrandbits(1),
+            ev_pin=random.getrandbits(4), ev_pc=random.getrandbits(6),
+            tx_mode=random.choice([0, 0, 1, 2, 3]), tx_diff=random.getrandbits(1),
+            stuff_n=random.choice([0, 0, 1, 2, 5, 6]), stuff_any=random.getrandbits(1),
+            rx_sync=random.getrandbits(1), rx_code=random.getrandbits(1),
         )
         for k, v in cfg.items():
             setattr(b.cfg, k, v)

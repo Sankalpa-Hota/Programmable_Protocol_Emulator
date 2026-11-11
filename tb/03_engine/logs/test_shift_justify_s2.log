@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_engine.test_shift_justify (1/1)
                                                             Autopull with threshold 8 shifting left (MSB first) and autopush shifting right (LSB first).
-  1305.00ns INFO     test                               coverage this run: 12 of 93 bins
-  1305.00ns INFO     cocotb.tb_engine                   checks=2747 errors=0
+  1305.00ns INFO     test                               coverage this run: 12 of 106 bins
+  1305.00ns INFO     cocotb.tb_engine                   checks=4889 errors=0
   1305.00ns INFO     cocotb.regression                  test_engine.test_shift_justify passed
   1305.00ns INFO     cocotb.regression                  ****************************************************************************************
                                                         ** TEST                            STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         ****************************************************************************************
-                                                        ** test_engine.test_shift_justify   PASS        1305.00           0.02      84812.85  **
+                                                        ** test_engine.test_shift_justify   PASS        1305.00           0.02      76467.82  **
                                                         ****************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                 1305.00           0.02      70149.65  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                 1305.00           0.02      61150.34  **
                                                         ****************************************************************************************

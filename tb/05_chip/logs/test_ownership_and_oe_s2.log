@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_chip.test_ownership_and_oe (1/1)
                                                             Highest-numbered owner drives a shared pin; uio_oe follows the owner's direction; unowned pins are inputs.
- 89010.00ns INFO     test                               coverage this run: 3 of 19 bins
- 89010.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=3 errors=0
- 89010.00ns INFO     cocotb.regression                  test_chip.test_ownership_and_oe passed
- 89010.00ns INFO     cocotb.regression                  *****************************************************************************************
+110850.00ns INFO     test                               coverage this run: 3 of 19 bins
+110850.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=3 errors=0
+110850.00ns INFO     cocotb.regression                  test_chip.test_ownership_and_oe passed
+110850.00ns INFO     cocotb.regression                  *****************************************************************************************
                                                         ** TEST                             STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         *****************************************************************************************
-                                                        ** test_chip.test_ownership_and_oe   PASS       89010.00           0.56     159110.11  **
+                                                        ** test_chip.test_ownership_and_oe   PASS      110850.00           0.46     242871.99  **
                                                         *****************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                 89010.00           0.56     158250.73  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                110850.00           0.46     241193.63  **
                                                         *****************************************************************************************

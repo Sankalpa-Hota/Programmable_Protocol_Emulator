@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_chip.test_registers (1/1)
                                                             Reset values, ID, read/write masks of every engine register, read-only registers.
-257765.00ns INFO     test                               coverage this run: 2 of 19 bins
-257765.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=16 errors=0
-257765.00ns INFO     cocotb.regression                  test_chip.test_registers passed
-257765.00ns INFO     cocotb.regression                  **************************************************************************************
+264245.00ns INFO     test                               coverage this run: 2 of 19 bins
+264245.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=20 errors=0
+264245.00ns INFO     cocotb.regression                  test_chip.test_registers passed
+264245.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_chip.test_registers       PASS      257765.00           0.98     261694.56  **
+                                                        ** test_chip.test_registers       PASS      264245.00           1.03     256977.37  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             257765.00           0.99     260926.44  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             264245.00           1.03     256228.10  **
                                                         **************************************************************************************

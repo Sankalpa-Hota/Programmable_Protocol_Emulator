@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_engine.test_crc16_usb (1/1)
                                                             CRC unit against the published CRC-16/USB check value of "123456789" (0xB4C8).
-  2135.00ns INFO     test                               coverage this run: 18 of 93 bins
-  2135.00ns INFO     cocotb.tb_engine                   checks=4580 errors=0
+  2135.00ns INFO     test                               coverage this run: 18 of 106 bins
+  2135.00ns INFO     cocotb.tb_engine                   checks=8133 errors=0
   2135.00ns INFO     cocotb.regression                  test_engine.test_crc16_usb passed
   2135.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_engine.test_crc16_usb     PASS        2135.00           0.02      90924.07  **
+                                                        ** test_engine.test_crc16_usb     PASS        2135.00           0.03      79235.85  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0               2135.00           0.03      79966.06  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0               2135.00           0.03      68274.16  **
                                                         **************************************************************************************

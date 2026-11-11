@@ -70,6 +70,7 @@ class Chip:
                       (cfg.out_count << 4) | cfg.out_base, (cfg.set_count << 4) | cfg.set_base,
                       (cfg.side_dir << 6) | (cfg.side_count << 4) | cfg.side_base, (cfg.jmp_pin << 4) | cfg.in_base,
                       cfg.shiftcfg(), own, cfg.poly & 0xFFFF, (cfg.poly >> 16) & 0xFFFF)
+        await self.wr(b + 0xE, (cfg.ev_en << 15) | (cfg.ev_pol << 14) | (cfg.ev_pin << 8) | cfg.ev_pc)
 
     async def start(self, mask):
         """Restart and clear FIFOs of the engines in mask, then enable them (keeps others running)."""

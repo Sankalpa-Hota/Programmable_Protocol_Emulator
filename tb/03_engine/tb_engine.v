@@ -26,6 +26,16 @@ module tb_engine (
     input  wire [13:0] shiftcfg,
     input  wire [31:0] poly,
     input  wire [15:0] own,
+    input  wire        ev_en,
+    input  wire        ev_pol,
+    input  wire [3:0]  ev_pin,
+    input  wire [5:0]  ev_pc,
+    input  wire [1:0]  tx_mode,
+    input  wire        tx_diff,
+    input  wire [2:0]  stuff_n,
+    input  wire        stuff_any,
+    input  wire        rx_sync,
+    input  wire        rx_code,
     input  wire [15:0] pins_in,
     input  wire        imem_we,
     input  wire [5:0]  imem_addr,
@@ -46,7 +56,7 @@ module tb_engine (
   wire [15:0] instr;
   wire [5:0]  fetch_pc, pc;
   wire [7:0]  e_set, e_clr;
-  wire [15:0] dbg_x, dbg_y;
+  wire [15:0] dbg_x;
   wire [31:0] dbg_crc;
   wire        stalled, dly_pending;
 
@@ -65,12 +75,14 @@ module tb_engine (
       .out_base(out_base), .out_count(out_count), .set_base(set_base), .set_count(set_count),
       .side_base(side_base), .side_count(side_count), .side_dir(side_dir), .in_base(in_base), .jmp_pin(jmp_pin),
       .shiftcfg(shiftcfg), .poly(poly), .own(own),
+      .ev_en(ev_en), .ev_pol(ev_pol), .ev_pin(ev_pin), .ev_pc(ev_pc),
+      .tx_mode(tx_mode), .tx_diff(tx_diff), .stuff_n(stuff_n), .stuff_any(stuff_any), .rx_sync(rx_sync), .rx_code(rx_code),
       .fetch_pc(fetch_pc), .instr(instr), .dbg_pc(pc),
       .pins_in(pins_in), .pins_out(pins_out), .pins_dir(pins_dir),
       .irq_in(irq), .irq_set(e_set), .irq_clr(e_clr),
       .tx_push(tx_push), .tx_wdata(tx_wdata), .tx_full(tx_full),
       .rx_pop(rx_pop), .rx_rdata(rx_rdata), .rx_empty(rx_empty),
-      .dbg_x(dbg_x), .dbg_y(dbg_y), .dbg_crc(dbg_crc),
+      .dbg_x(dbg_x), .dbg_crc(dbg_crc),
       .stalled(stalled), .dly_pending(dly_pending)
   );
 

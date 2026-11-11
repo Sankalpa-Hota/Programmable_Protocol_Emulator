@@ -33,6 +33,17 @@ module pemu_engine (
     input  wire [13:0] shiftcfg,
     input  wire [31:0] poly,
     input  wire [15:0] own,          // owned pins: they become outputs on restart
+    input  wire        ev_en,        // pin-event vector: when pin ev_pin changes to level ev_pol,
+    input  wire        ev_pol,       //   the engine jumps to ev_pc from any state (waits, delays,
+    input  wire [3:0]  ev_pin,       //   stalls), dropping partial ISR bits; registers, OSR and
+    input  wire [5:0]  ev_pc,        //   FIFOs are kept; one-shot, re-armed by SET EVENT, 1
+    // line coder (SETCFG[15:7])
+    input  wire [1:0]  tx_mode,      // 0 off (OUT PINS writes pins), 1 serial, 2 NRZI, 3 Manchester
+    input  wire        tx_diff,      // also drive pin OUT_BASE+1 with the complement
+    input  wire [2:0]  stuff_n,      // 0 off, else bit stuffing after N bits (TX) / destuffing (RX)
+    input  wire        stuff_any,    // 1: N equal bits (CAN rule), 0: N ones (USB rule)
+    input  wire        rx_sync,      // re-align the divider to mid-bit on transitions of IN_BASE
+    input  wire        rx_code,      // IN PINS reads the RX deserializer (NRZI decode if tx_mode = 2)
 
     // program memory (synchronous read: instr is the word at the fetch_pc of the previous clock)
     output wire [5:0]  fetch_pc,
@@ -41,7 +52,7 @@ module pemu_engine (
 
     // pins
     input  wire [15:0] pins_in,
-    output reg  [15:0] pins_out,
+    output wire [15:0] pins_out,
     output reg  [15:0] pins_dir,
 
     // shared IRQ flags
@@ -59,7 +70,6 @@ module pemu_engine (
 
     // debug / status
     output wire [15:0] dbg_x,
-    output wire [15:0] dbg_y,
     output wire [31:0] dbg_crc,
     output wire        stalled,
     output wire        dly_pending
@@ -112,10 +122,28 @@ module pemu_engine (
   reg [15:0] last_pins;
   reg        irq_waiting;
   reg        stall_q;
+  reg        ev_last;              // event pin level at the previous clock
+  reg        ev_arm;               // event vector armed (one-shot)
+  reg [15:0] pins_out_r;           // pin values written by instructions and side-set
+  // TX line coder: serializer
+  reg [15:0] cbuf;                 // bits waiting, next bit in bit 0
+  reg [4:0]  ccnt;
+  reg        cur;                  // bit being sent (Manchester)
+  reg        mact;                 // a coded bit period is in progress
+  reg        line;                 // line level (NRZI state / idle level)
+  reg [2:0]  trun;                 // run length of equal transmitted bits
+  reg        tlast;
+  reg        coder_lvl;            // registered coder output
+  // RX line coder: deserializer
+  reg [15:0] rbuf;                 // received bits, first in bit 0
+  reg [4:0]  rcnt;
+  reg        rprev;                // previous sample (NRZI decode)
+  reg [2:0]  rrun;
+  reg        rlast;
+  reg        rx_lvl;               // IN_BASE level at the previous clock (clock recovery)
 
   assign dbg_pc      = pc;
   assign dbg_x       = x;
-  assign dbg_y       = y;
   assign dbg_crc     = crc;
   assign stalled     = stall_q;
   assign dly_pending = (dly != 3'd0);
@@ -199,8 +227,32 @@ module pemu_engine (
   // ------------------------------------------------------------------
   // tick generation
   // ------------------------------------------------------------------
-  wire tick = enable && (div_cnt == clkdiv);
-  wire exec = tick && (dly == 3'd0) && !restart;
+  wire tick  = enable && (div_cnt == clkdiv);
+`ifdef BUG_EVENT_LEVEL
+  wire ev_fire = enable && ev_en && ev_arm && (pins_in[ev_pin] == ev_pol);         // planted bug: level, not edge
+`else
+  wire ev_fire = enable && ev_en && ev_arm && (pins_in[ev_pin] == ev_pol) && (ev_last != ev_pol);
+`endif
+  wire exec  = tick && (dly == 3'd0) && !restart && !ev_fire;
+
+  // ---------------- line coder (combinational part) ----------------
+  wire        tx_on     = (tx_mode != 2'd0);
+`ifdef BUG_STUFF_LATE
+  wire        stuff_due = (stuff_n != 3'd0) && (trun == stuff_n + 3'd1) && (stuff_any || tlast);   // planted bug
+`else
+  wire        stuff_due = (stuff_n != 3'd0) && (trun == stuff_n) && (stuff_any || tlast);
+`endif
+  wire        tx_emit   = tick && tx_on && !restart && !ev_fire && ((ccnt != 5'd0) || stuff_due);
+  wire        tx_pop    = tx_emit && !stuff_due;
+  wire        tx_bit    = stuff_due ? ~tlast : cbuf[0];
+  wire [4:0]  c_base    = ccnt - {4'd0, tx_pop};
+  wire [15:0] b_base    = tx_pop ? (cbuf >> 1) : cbuf;
+
+  wire        rx_s      = pins_in[in_base];
+  wire        rx_d      = (tx_mode == 2'd2) ? (rx_s == rprev) : rx_s;      // NRZI: no change = 1
+  wire        r_stuff   = (stuff_n != 3'd0) && (rrun == stuff_n) && (stuff_any || rlast);
+  wire        rx_sample = tick && rx_code && !restart && !ev_fire;
+  wire        rx_resync = rx_sync && (rx_s != rx_lvl);
 
   // side-set and delay split of the DS field
   wire [2:0] side_val  = ds >> (3 - side_count);
@@ -248,6 +300,15 @@ module pemu_engine (
   reg [2:0]  mov_dst;
   // one shared pin-write unit for OUT / MOV / SET to pins or pin directions
   reg [15:0] side_res;
+  // line coder requests from the instruction being executed
+  reg        tx_app;               // OUT PINS appends bits to the serializer
+  reg [15:0] tx_app_bits;
+  reg [4:0]  tx_app_n;
+  reg        tx_raw;               // SET / MOV PINS wrote the coder pin directly
+  reg        rx_take;              // IN PINS takes bits from the deserializer
+  reg [4:0]  rx_take_n;
+  reg        ev_arm_wr;            // SET EVENT
+  reg        ev_arm_val;
   reg        pw_en;
   reg        pw_dir;
   reg [15:0] pw_val;
@@ -267,7 +328,7 @@ module pemu_engine (
     nx_osr_cnt     = osr_cnt;
     nx_isr         = isr;
     nx_isr_cnt     = isr_cnt;
-    nx_pout        = pins_out;
+    nx_pout        = pins_out_r;
     nx_pdir        = pins_dir;
     side_pdir      = pins_dir;
     nx_crc         = crc;
@@ -277,6 +338,14 @@ module pemu_engine (
     mark           = 1'b0;
     nx_irq_waiting = irq_waiting;
     side_res       = 16'd0;
+    tx_app         = 1'b0;
+    tx_app_bits    = 16'd0;
+    tx_app_n       = 5'd0;
+    tx_raw         = 1'b0;
+    rx_take        = 1'b0;
+    rx_take_n      = 5'd0;
+    ev_arm_wr      = 1'b0;
+    ev_arm_val     = 1'b0;
     pw_en          = 1'b0;
     pw_dir         = 1'b0;
     pw_val         = 16'd0;
@@ -312,7 +381,7 @@ module pemu_engine (
 
     if (exec) begin
       // side-set is applied every time the instruction is tried
-      side_res = put_bits(side_dir ? pins_dir : pins_out, {13'd0, side_val}, side_base, {3'd0, side_count});
+      side_res = put_bits(side_dir ? pins_dir : pins_out_r, {13'd0, side_val}, side_base, {3'd0, side_count});
       if (side_dir) side_pdir = side_res;
       else          nx_pout   = side_res;
       nx_pdir = side_pdir;
@@ -372,19 +441,26 @@ module pemu_engine (
 
         // ------------------------------------------------------------
         OP_IN: begin
-          val = src_v & lowmask(nbit);
+          if (rx_code && (arg[8:6] == 3'd0)) val = rbuf & lowmask(nbit);   // decoded line bits
+          else                               val = src_v & lowmask(nbit);
           if (in_right) isr_s = (isr >> nbit) | (val << (5'd16 - nbit));
           else          isr_s = (isr << nbit) | val;
           cnt_sum = (({1'b0, isr_cnt} + {1'b0, nbit}) > 6'd16) ? 5'd16 : isr_cnt + nbit;
           need_crc = crc_on_in || (arg[8:6] == 3'd5);
           if (need_crc && crc_busy) begin
             done = 1'b0;
+          end else if (rx_code && (arg[8:6] == 3'd0) && (rcnt < nbit)) begin
+            done = 1'b0;                              // wait for enough decoded bits
 `ifndef BUG_AUTOPUSH_NO_STALL
           end else if (autopush && (cnt_sum >= push_th) && rx_full) begin
             done = 1'b0;
 `endif
           end else begin
             done = 1'b1;
+            if (rx_code && (arg[8:6] == 3'd0)) begin
+              rx_take   = 1'b1;
+              rx_take_n = nbit;
+            end
             if (crc_on_in) begin
               crc_load      = 1'b1;
               crc_load_bits = val;
@@ -421,6 +497,8 @@ module pemu_engine (
             done = 1'b0;
           end else if (need_crc && crc_busy) begin
             done = 1'b0;
+          end else if (tx_on && (arg[8:6] == 3'd0) && (({1'b0, c_base} + {1'b0, nbit}) > 6'd16)) begin
+            done = 1'b0;                              // serializer full
           end else begin
             done = 1'b1;
             if (autopull && (osr_cnt >= pull_th)) tx_pop_eng = 1'b1;
@@ -436,7 +514,15 @@ module pemu_engine (
               crc_load_n    = nbit;
             end
             case (arg[8:6])
-              3'd0: begin pw_en = 1'b1; pw_val = val; pw_base = out_base; pw_n = nbit; end
+              3'd0: begin
+                if (tx_on) begin                      // bits go to the line coder, in wire order
+                  tx_app      = 1'b1;
+                  tx_app_bits = out_right ? val : (rev16(val) >> (5'd16 - nbit));
+                  tx_app_n    = nbit;
+                end else begin
+                  pw_en = 1'b1; pw_val = val; pw_base = out_base; pw_n = nbit;
+                end
+              end
               3'd1: nx_x = val;
               3'd2: nx_y = val;
               3'd4: begin pw_en = 1'b1; pw_dir = 1'b1; pw_val = val; pw_base = out_base; pw_n = nbit; end
@@ -473,8 +559,8 @@ module pemu_engine (
             end else if (tx_empty) begin
               done = !arg[6];
               if (done) begin
-                nx_osr     = x;
-                nx_osr_cnt = 5'd0;
+                nx_osr     = x;           // filler from X; the OSR stays marked empty, so a program
+                nx_osr_cnt = 5'd16;       // can tell an underrun (jmp !osre, pull ifempty)
               end
             end else begin
               done       = 1'b1;
@@ -496,7 +582,10 @@ module pemu_engine (
           need_crc = (arg[2:0] == 3'd5) || (mov_dst == 3'd3);
           if (need_crc && crc_busy) begin
             done = 1'b0;
+          end else if (tx_on && (mov_dst == 3'd0) && ((ccnt != 5'd0) || stuff_due)) begin
+            done = 1'b0;                              // raw pin write waits for the coder to drain
           end else begin
+            if (tx_on && (mov_dst == 3'd0)) tx_raw = 1'b1;
             done = 1'b1;
             case (mov_dst)
               3'd0: begin pw_en = 1'b1; pw_val = val; pw_base = out_base; pw_n = out_count; end
@@ -531,11 +620,15 @@ module pemu_engine (
 
         // ------------------------------------------------------------
         OP_SET: begin
-          done = 1'b1;
+          done = !(tx_on && (arg[8:6] == 3'd0) && ((ccnt != 5'd0) || stuff_due));   // raw write waits for the coder
           case (arg[8:6])
-            3'd0: begin pw_en = 1'b1; pw_val = {10'd0, arg[5:0]}; pw_base = set_base; pw_n = {2'd0, set_count}; end
+            3'd0: if (done) begin
+              pw_en = 1'b1; pw_val = {10'd0, arg[5:0]}; pw_base = set_base; pw_n = {2'd0, set_count};
+              tx_raw = tx_on;
+            end
             3'd1: nx_x = {10'd0, arg[5:0]};
             3'd2: nx_y = {10'd0, arg[5:0]};
+            3'd3: begin ev_arm_wr = 1'b1; ev_arm_val = arg[0]; end
             3'd4: begin pw_en = 1'b1; pw_dir = 1'b1; pw_val = {10'd0, arg[5:0]}; pw_base = set_base; pw_n = {2'd0, set_count}; end
             default: ;
           endcase
@@ -566,7 +659,55 @@ module pemu_engine (
 
   // Address for the synchronous program memory: the PC this engine will have after the
   // coming clock edge, so the memory output always holds the instruction at PC.
-  assign fetch_pc = restart ? start_pc : ((exec && done) ? nx_pc : pc);
+  assign fetch_pc = restart ? start_pc : (ev_fire ? ev_pc : ((exec && done) ? nx_pc : pc));
+
+  // ------------------------------------------------------------------
+  // next-state helpers for the divider and the line coder
+  // ------------------------------------------------------------------
+  wire        do_ins = exec && done;                       // an instruction completes this clock
+
+  wire [15:0] div_n = restart ? clkdiv :
+                      (!enable ? div_cnt :
+                      (rx_resync ? (clkdiv >> 1) :         // clock recovery: next tick at mid-bit
+                      (ev_fire ? clkdiv :
+                      ((div_cnt == clkdiv) ? 16'd0 : div_cnt + 16'd1))));
+
+  // serializer
+  wire        tx_append = do_ins && tx_app;
+  wire [15:0] cbuf_n    = tx_append ? (b_base | (tx_app_bits << c_base)) : b_base;
+  wire [4:0]  ccnt_n    = tx_append ? (c_base + tx_app_n) : c_base;
+  wire        mact_n    = (do_ins && tx_raw) ? 1'b0 : (tx_emit ? 1'b1 : ((tick && tx_on) ? 1'b0 : mact));
+  wire        cur_n     = tx_emit ? tx_bit : cur;
+  wire        line_n    = (do_ins && tx_raw) ? nx_pout[out_base] :
+`ifdef BUG_NRZI_INVERT
+                          (tx_emit ? ((tx_mode == 2'd2) ? (tx_bit ? ~line : line) : tx_bit) : line);   // planted bug: toggles on 1
+`else
+                          (tx_emit ? ((tx_mode == 2'd2) ? (tx_bit ? line : ~line) : tx_bit) : line);
+`endif
+  wire [16:0] half_at   = ({1'b0, clkdiv} + 17'd1) >> 1;
+  wire        half_n    = ({1'b0, div_n} >= half_at);
+`ifdef BUG_MANCH_PHASE
+  wire        lvl_n     = ((tx_mode == 2'd3) && mact_n) ? (half_n ? ~cur_n : cur_n) : line_n;   // planted bug: halves swapped
+`else
+  wire        lvl_n     = ((tx_mode == 2'd3) && mact_n) ? (half_n ? cur_n : ~cur_n) : line_n;
+`endif
+  wire [2:0]  trun_inc  = (trun == 3'd7) ? 3'd7 : trun + 3'd1;
+
+  // deserializer
+  wire        rx_takes  = do_ins && rx_take;
+  wire [15:0] r_base    = rx_takes ? (rbuf >> rx_take_n) : rbuf;
+  wire [4:0]  rc_base   = rx_takes ? (rcnt - rx_take_n) : rcnt;
+`ifdef BUG_DESTUFF_KEEP
+  wire        r_app     = rx_sample && (rc_base < 5'd16);                    // planted bug: stuff bit kept
+`else
+  wire        r_app     = rx_sample && !r_stuff && (rc_base < 5'd16);
+`endif
+  wire [2:0]  rrun_inc  = (rrun == 3'd7) ? 3'd7 : rrun + 3'd1;
+
+  // effective pin outputs: the coder owns OUT_BASE (and OUT_BASE+1 for a differential pair)
+  wire [15:0] cm0 = 16'd1 << out_base;
+  wire [15:0] cm1 = tx_diff ? (16'd1 << (out_base + 4'd1)) : 16'd0;
+  assign pins_out = tx_on ? ((pins_out_r & ~(cm0 | cm1)) | (coder_lvl ? cm0 : cm1)) : pins_out_r;
 
   // ------------------------------------------------------------------
   // registers
@@ -589,8 +730,24 @@ module pemu_engine (
       last_pins   <= 16'd0;
       irq_waiting <= 1'b0;
       stall_q     <= 1'b0;
-      pins_out    <= 16'd0;
+      ev_last     <= 1'b0;
+      ev_arm      <= 1'b0;
+      pins_out_r  <= 16'd0;
       pins_dir    <= 16'd0;
+      cbuf        <= 16'd0;
+      ccnt        <= 5'd0;
+      cur         <= 1'b0;
+      mact        <= 1'b0;
+      line        <= 1'b0;
+      trun        <= 3'd0;
+      tlast       <= 1'b0;
+      coder_lvl   <= 1'b0;
+      rbuf        <= 16'd0;
+      rcnt        <= 5'd0;
+      rprev       <= 1'b0;
+      rrun        <= 3'd0;
+      rlast       <= 1'b0;
+      rx_lvl      <= 1'b0;
     end else if (restart) begin
       pc          <= start_pc;
       x           <= 16'd0;
@@ -600,25 +757,70 @@ module pemu_engine (
       isr         <= 16'd0;
       isr_cnt     <= 5'd0;
       dly         <= 3'd0;
-      div_cnt     <= clkdiv;        // first instruction runs on the next clock after a restart
+      div_cnt     <= div_n;         // = CLKDIV: first instruction runs on the next clock
       timer       <= 16'd0;
       crc_buf     <= 16'd0;
       crc_n       <= 5'd0;
       last_pins   <= pins_in;
       irq_waiting <= 1'b0;
       stall_q     <= 1'b0;
+      ev_last     <= pins_in[ev_pin];
+      ev_arm      <= 1'b1;
       pins_dir    <= own;
+      cbuf        <= 16'd0;
+      ccnt        <= 5'd0;
+      mact        <= 1'b0;
+      line        <= pins_out_r[out_base];
+      coder_lvl   <= pins_out_r[out_base];
+      trun        <= 3'd0;
+      tlast       <= 1'b0;
+      rbuf        <= 16'd0;
+      rcnt        <= 5'd0;
+      rprev       <= rx_s;
+      rrun        <= 3'd0;
+      rlast       <= 1'b0;
+      rx_lvl      <= rx_s;
+    end else if (ev_fire) begin
+      // pin-event vector: resynchronise to the vector, like a restart that keeps the data
+      pc          <= ev_pc;
+      isr         <= 16'd0;
+      isr_cnt     <= 5'd0;
+      dly         <= 3'd0;
+      div_cnt     <= div_n;         // CLKDIV (next clock), or mid-bit with clock recovery
+      irq_waiting <= 1'b0;
+      stall_q     <= 1'b0;
+      last_pins   <= pins_in;
+      ev_last     <= pins_in[ev_pin];
+`ifndef BUG_EVENT_NO_ONESHOT
+      ev_arm      <= 1'b0;          // one-shot: the vector code re-arms with SET EVENT, 1
+`endif
+      if (timer != 16'hFFFF) timer <= timer + 16'd1;
+      if (crc_busy) begin
+        crc     <= crc_step;
+        crc_buf <= crc_buf >> 1;
+        crc_n   <= crc_n - 5'd1;
+      end
+      cbuf        <= 16'd0;         // both line coders restart
+      ccnt        <= 5'd0;
+      mact        <= 1'b0;
+      coder_lvl   <= line;
+      trun        <= 3'd0;
+      tlast       <= 1'b0;
+      rbuf        <= 16'd0;
+      rcnt        <= 5'd0;
+      rprev       <= rx_lvl;        // level before the edge, for NRZI decoding of the first bit
+      rrun        <= 3'd0;
+      rlast       <= 1'b0;
+      rx_lvl      <= rx_s;
     end else begin
+      ev_last <= pins_in[ev_pin];
+      rx_lvl  <= rx_s;
+      div_cnt <= div_n;
+
       // timer counts system clocks while enabled
       if (enable) begin
         if (mark)                timer <= 16'd1;     // timer = clocks elapsed since MARK
         else if (timer != 16'hFFFF) timer <= timer + 16'd1;
-      end
-
-      // clock divider
-      if (enable) begin
-        if (div_cnt == clkdiv) div_cnt <= 16'd0;
-        else                   div_cnt <= div_cnt + 16'd1;
       end
 
       // CRC unit
@@ -631,15 +833,38 @@ module pemu_engine (
         crc_n   <= crc_n - 5'd1;
       end
 
+      // line coder
+      cbuf      <= cbuf_n;
+      ccnt      <= ccnt_n;
+      mact      <= mact_n;
+      cur       <= cur_n;
+      line      <= line_n;
+      coder_lvl <= lvl_n;
+      if (do_ins && tx_raw) begin
+        trun  <= 3'd0;
+        tlast <= 1'b0;
+      end else if (tx_emit) begin
+        trun  <= ((tx_bit == tlast) && (trun != 3'd0)) ? trun_inc : 3'd1;
+        tlast <= tx_bit;
+      end
+      rbuf <= r_app ? (r_base | ({15'd0, rx_d} << rc_base)) : r_base;
+      rcnt <= r_app ? (rc_base + 5'd1) : rc_base;
+      if (rx_sample) begin
+        rprev <= rx_s;
+        rlast <= rx_d;
+        rrun  <= ((rx_d == rlast) && (rrun != 3'd0)) ? rrun_inc : 3'd1;
+      end
+      if (do_ins && ev_arm_wr) ev_arm <= ev_arm_val;
+
       if (tick) begin
         last_pins <= pins_in;
         if (dly != 3'd0) begin
           dly <= dly - 3'd1;
         end else begin
 `ifdef BUG_SIDE_ONLY_ON_DONE
-          if (done) pins_out <= nx_pout;                                 // planted bug: side-set lost while stalled
+          if (done) pins_out_r <= nx_pout;                               // planted bug: side-set lost while stalled
 `else
-          pins_out    <= nx_pout;
+          pins_out_r  <= nx_pout;
 `endif
           irq_waiting <= nx_irq_waiting;
           stall_q     <= !done;
