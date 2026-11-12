@@ -108,6 +108,7 @@ Each document teaches one part of the chip in the same order: what it is, where 
 | 15 | Competition checklist | each competition rule and where PEMU meets it |
 | 16 | Tools, commands and reports | every tool, version, command and report |
 | 17 | Place and route journey | every floorplan and flow setting we tried, with drawings: what we expected, what we measured, what we kept |
+| 18 | PPA improvement program | the plan and results of the power, performance and area work after the first passing build: measurements, experiments, decisions |
 
 A reader new to the chip should read 00, 01 and 02 in order, then 10 to see real protocols, then any block document. A judge in a hurry can read 00, 12, 15 and 17.
 
