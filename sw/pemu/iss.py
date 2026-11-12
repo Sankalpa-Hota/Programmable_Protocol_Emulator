@@ -130,11 +130,14 @@ class Fifo:
 
 
 class Engine:
-    def __init__(self, cfg, imem):
+    def __init__(self, cfg, imem, buf=None):
         self.cfg = cfg
         self.imem = imem            # list of 64 words, shared with other engines
+        self.buf = buf if buf is not None else [0] * 64   # the partner engine's memory (packet buffer)
         self.tx = Fifo()
         self.rx = Fifo()
+        self.lend_q = 0             # top level: the partner's memory served this engine at the last clock
+        self.buf_q = 0              # the partner's memory output
         self.reset()
 
     def reset(self):
@@ -175,6 +178,19 @@ class Engine:
         self.rrun = 0
         self.rlast = 0
         self.rx_lvl = 0
+        self.bptr = 0               # packet buffer pointer
+        self.bmoved = 1             # the pointer changed at the last clock edge
+        self.bact = 0               # a MEM instruction ran since restart: the partner's memory is asked for
+
+    def _buf_edge(self, buf_ok, write=None):
+        """Partner memory at a clock edge: a write (write-through to its output) or a read of the pointer."""
+        if buf_ok:
+            if write is not None:
+                self.buf[self.bptr] = write
+                self.buf_q = write
+            else:
+                self.buf_q = self.buf[self.bptr]
+        self.lend_q = buf_ok
 
     @property
     def pins_out(self):
@@ -203,9 +219,12 @@ class Engine:
 
     # ------------------------------------------------------------------
     def clock(self, enable=1, restart=0, fifo_clear=0, pins=0, irq=0,
-              tx_push=0, tx_data=0, rx_pop=0):
-        """Advance one system clock. Returns (irq_set, irq_clr) driven during this clock."""
+              tx_push=0, tx_data=0, rx_pop=0, lend=1):
+        """Advance one system clock. Returns (irq_set, irq_clr) driven during this clock.
+        lend: the partner engine is stopped and the host is not using its memory (packet buffer)."""
         c = self.cfg
+        buf_ok = int(bool(self.bact and lend))
+        buf_rvalid = self.lend_q
         irq_set = 0
         irq_clr = 0
         tx_pop = 0
@@ -215,6 +234,7 @@ class Engine:
         if restart:
             self.tx.clock(tx_push, tx_data, 0, fifo_clear)
             self.rx.clock(0, 0, rx_pop, fifo_clear)
+            self._buf_edge(buf_ok)
             self.restart(pins)
             return 0, 0
 
@@ -246,6 +266,8 @@ class Engine:
                 self.crc_n -= 1
             self.tx.clock(tx_push, tx_data, 0, fifo_clear)
             self.rx.clock(0, 0, rx_pop, fifo_clear)
+            self._buf_edge(buf_ok)
+            self.bmoved = 0
             return 0, 0
         self.ev_last = ev_level
 
@@ -567,12 +589,41 @@ class Engine:
                 done = True
                 mark = True
 
+            elif op == 11:                                # MEM: packet buffer
+                mode = (arg >> 6) & 3
+                if mode == 0:                             # READ
+                    done = bool(buf_rvalid and not self.bmoved)
+                    if done:
+                        new["osr"], new["osr_cnt"] = self.buf_q, 0
+                    self.ev.append('mem_read_%s' % ('done' if done else 'stall'))
+                elif mode == 1:                           # WRITE
+                    done = bool(buf_ok)
+                    if done:
+                        new["isr"], new["isr_cnt"] = 0, 0
+                    self.ev.append('mem_write_%s' % ('done' if done else 'stall'))
+                elif mode == 2:                           # SEEK
+                    done = True
+                    self.ev.append('mem_seek')
+                else:                                     # TELL
+                    done = True
+                    new["x"] = self.bptr
+                    self.ev.append('mem_tell')
+
             else:                                         # reserved: NOP
                 done = True
 
         # ---------------- clock edge ----------------
         old_crc_busy = self.crc_n != 0
         do_ins = execute and done
+        mem_mode = ((arg >> 6) & 3) if (execute and op == 11) else None
+        self._buf_edge(buf_ok, self.isr if (do_ins and mem_mode == 1) else None)
+        if do_ins and mem_mode == 2:
+            self.bptr = arg & 63
+        elif do_ins and mem_mode in (0, 1):
+            self.bptr = (self.bptr + 1) & 63
+        self.bmoved = 1 if (do_ins and mem_mode != 3 and mem_mode is not None) else 0
+        if mem_mode is not None:
+            self.bact = 1
         if enable:
             if mark:
                 self.timer = 1

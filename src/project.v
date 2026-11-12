@@ -113,16 +113,36 @@ module tt_um_pemu_protocol_emulator (
   wire [7:0]  e_iclr  [0:NE-1];
   wire [15:0] e_rdata [0:NE-1];
   wire [NE-1:0] e_stall;
+  // packet buffer: engine g may borrow the program memory of its partner g^1 (0 with 1, 2 with 3)
+  wire [5:0]  e_baddr  [0:NE-1];
+  wire [15:0] e_bwdata [0:NE-1];
+  wire [NE-1:0] e_bwe, e_bact;
+  wire [3:0]  host_here;
+  wire [NE-1:0] lend;                   // memory g serves engine g^1 this clock
+  reg  [NE-1:0] lend_q;                 // ... and did at the previous clock (its output is a buffer word)
+  assign lend[0] = !en[0] && !host_here[0] && e_bact[1];
+  assign lend[1] = !en[1] && !host_here[1] && e_bact[0];
+  assign lend[2] = !en[2] && !host_here[2] && e_bact[3];
+  assign lend[3] = !en[3] && !host_here[3] && e_bact[2];
+  always @(posedge clk) begin
+    if (!rst_n) lend_q <= {NE{1'b0}};
+    else        lend_q <= lend;
+  end
+  // An engine whose memory was lent at the previous clock waits one clock after being enabled,
+  // so that its memory output is its own instruction again.
+  wire [NE-1:0] en_run = en & ~lend_q;
 
   genvar g;
   generate
     for (g = 0; g < NE; g = g + 1) begin : eng
       pemu_slice u_slice (
           .clk(clk), .rst_n(rst_n),
-          .enable(en[g]), .restart(restart[g]), .fifo_clear(fclear[g]),
+          .enable(en_run[g]), .restart(restart[g]), .fifo_clear(fclear[g]),
           .cfg_we(reg_we && reg_eng && (rsel == g)), .cfg_addr(reg_addr[3:0]), .cfg_wdata(reg_wdata),
           .cfg_rdata(e_rdata[g]),
           .fetch_pc(e_fetch[g]), .instr(imem_q[g]),
+          .buf_addr(e_baddr[g]), .buf_we(e_bwe[g]), .buf_wdata(e_bwdata[g]), .buf_act(e_bact[g]),
+          .buf_ok(lend[g ^ 1]), .buf_rvalid(lend_q[g ^ 1]), .buf_q(imem_q[g ^ 1]),
           .pins_in(pins), .pins_out(e_pout[g]), .pins_dir(e_pdir[g]), .own(e_own[g]),
           .irq_in(irq), .irq_set(e_iset[g]), .irq_clr(e_iclr[g]),
           .tx_push(tx_push[g]), .tx_wdata(tx_wdata), .tx_full(tx_full[g]),
@@ -137,20 +157,23 @@ module tt_um_pemu_protocol_emulator (
   // macro names in src/config.json are simple: imem0.u_sram ... imem3.u_sram).
   // The host uses an engine's memory port only while that engine is stopped.
   // ------------------------------------------------------------------
-  wire [3:0] host_here;
   assign host_here[0] = imem_access && (imem_sel == 2'd0) && !en[0];
   assign host_here[1] = imem_access && (imem_sel == 2'd1) && !en[1];
   assign host_here[2] = imem_access && (imem_sel == 2'd2) && !en[2];
   assign host_here[3] = imem_access && (imem_sel == 2'd3) && !en[3];
 
-  pemu_imem imem0 (.clk(clk), .addr(host_here[0] ? imem_addr[5:0] : e_fetch[0]),
-                   .wen(host_here[0] && imem_we), .wdata(imem_wdata), .rdata(imem_q[0]));
-  pemu_imem imem1 (.clk(clk), .addr(host_here[1] ? imem_addr[5:0] : e_fetch[1]),
-                   .wen(host_here[1] && imem_we), .wdata(imem_wdata), .rdata(imem_q[1]));
-  pemu_imem imem2 (.clk(clk), .addr(host_here[2] ? imem_addr[5:0] : e_fetch[2]),
-                   .wen(host_here[2] && imem_we), .wdata(imem_wdata), .rdata(imem_q[2]));
-  pemu_imem imem3 (.clk(clk), .addr(host_here[3] ? imem_addr[5:0] : e_fetch[3]),
-                   .wen(host_here[3] && imem_we), .wdata(imem_wdata), .rdata(imem_q[3]));
+  pemu_imem imem0 (.clk(clk), .addr(host_here[0] ? imem_addr[5:0] : (lend[0] ? e_baddr[1] : e_fetch[0])),
+                   .wen((host_here[0] && imem_we) || (lend[0] && e_bwe[1])),
+                   .wdata(host_here[0] ? imem_wdata : e_bwdata[1]), .rdata(imem_q[0]));
+  pemu_imem imem1 (.clk(clk), .addr(host_here[1] ? imem_addr[5:0] : (lend[1] ? e_baddr[0] : e_fetch[1])),
+                   .wen((host_here[1] && imem_we) || (lend[1] && e_bwe[0])),
+                   .wdata(host_here[1] ? imem_wdata : e_bwdata[0]), .rdata(imem_q[1]));
+  pemu_imem imem2 (.clk(clk), .addr(host_here[2] ? imem_addr[5:0] : (lend[2] ? e_baddr[3] : e_fetch[2])),
+                   .wen((host_here[2] && imem_we) || (lend[2] && e_bwe[3])),
+                   .wdata(host_here[2] ? imem_wdata : e_bwdata[3]), .rdata(imem_q[2]));
+  pemu_imem imem3 (.clk(clk), .addr(host_here[3] ? imem_addr[5:0] : (lend[3] ? e_baddr[2] : e_fetch[3])),
+                   .wen((host_here[3] && imem_we) || (lend[3] && e_bwe[2])),
+                   .wdata(host_here[3] ? imem_wdata : e_bwdata[2]), .rdata(imem_q[3]));
 
   // ------------------------------------------------------------------
   // IRQ flags: set wins over clear in the same cycle

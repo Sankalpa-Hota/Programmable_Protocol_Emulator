@@ -47,6 +47,7 @@ module tb_engine (
     input  wire        tx_push,
     input  wire [15:0] tx_wdata,
     input  wire        rx_pop,
+    input  wire        buf_lend,     // the partner engine is stopped: its memory may serve as packet buffer
     output wire [15:0] pins_out,
     output wire [15:0] pins_dir,
     output reg  [7:0]  irq,
@@ -63,6 +64,31 @@ module tb_engine (
   wire        stalled, dly_pending;
 
   // the engine's program memory (IHP SRAM model); the bench writes it only while the engine is stopped
+  // packet buffer: a second memory standing for the partner engine's program memory
+  wire [5:0]  buf_addr;
+  wire        buf_we, buf_act;
+  wire [15:0] buf_wdata, buf_q;
+  wire        buf_ok = buf_act && buf_lend;
+  reg         buf_rvalid;
+  always @(posedge clk) buf_rvalid <= rst_n && buf_ok;
+  // (behavioural, zero at start like the model; same timing as pemu_imem: read the clock after, write-through)
+  reg [15:0] bmem [0:63];
+  reg [15:0] bq;
+  integer    bi;
+  initial begin
+    for (bi = 0; bi < 64; bi = bi + 1) bmem[bi] = 16'd0;
+    bq = 16'd0;
+  end
+  always @(posedge clk) begin
+    if (buf_ok && buf_we) begin
+      bmem[buf_addr] <= buf_wdata;
+      bq             <= buf_wdata;
+    end else if (buf_ok) begin
+      bq <= bmem[buf_addr];
+    end
+  end
+  assign buf_q = bq;
+
   pemu_imem u_imem (.clk(clk), .addr(imem_we ? imem_addr : fetch_pc), .wen(imem_we), .wdata(imem_wdata), .rdata(instr));
 
   always @(posedge clk) begin
@@ -80,6 +106,8 @@ module tb_engine (
       .ev_en(ev_en), .ev_pol(ev_pol), .ev_pin(ev_pin), .ev_pc(ev_pc),
       .tx_mode(tx_mode), .tx_diff(tx_diff), .stuff_n(stuff_n), .stuff_any(stuff_any), .rx_sync(rx_sync), .rx_code(rx_code), .rx_nrzi(rx_nrzi),
       .fetch_pc(fetch_pc), .instr(instr), .dbg_pc(pc),
+      .buf_addr(buf_addr), .buf_we(buf_we), .buf_wdata(buf_wdata), .buf_act(buf_act),
+      .buf_ok(buf_ok), .buf_rvalid(buf_rvalid), .buf_q(buf_q),
       .pins_in(pins_in), .pins_out(pins_out), .pins_dir(pins_dir),
       .irq_in(irq), .irq_set(e_set), .irq_clr(e_clr),
       .tx_push(tx_push), .tx_wdata(tx_wdata), .tx_full(tx_full),

@@ -15,7 +15,8 @@ from pemu_tb import setup, TextWave, Coverage, Checker, to_int
 from pemu.asm import assemble
 from pemu.iss import Engine, Config
 
-BINS = (["op_%d" % k for k in range(11)]
+BINS = (["op_%d" % k for k in range(12)]
+        + ["mem_read_done", "mem_read_stall", "mem_write_done", "mem_write_stall", "mem_seek", "mem_tell"]
         + ["jmp%d_%s" % (c, t) for c in range(8) for t in ("taken", "not") if (c, t) != (0, "not")]
         + ["wait%d_%s" % (s, r) for s in range(4) for r in ("done", "stall")]
         + ["in_src%d" % s for s in range(8)]
@@ -41,7 +42,7 @@ STATE = [("pc", "pc"), ("x", "x"), ("y", "y"), ("osr", "osr"), ("osr_cnt", "osr_
          ("line_e", "line"), ("trun", "trun"), ("tlast", "tlast"), ("lvl_e", "coder_lvl"), ("rbuf", "rbuf"),
          ("rcnt", "rcnt"), ("rprev", "rprev"), ("rrun", "rrun"), ("rlast", "rlast"), ("rx_lvl", "rx_lvl"),
          ("fracc", "fracc"), ("stretch", "stretch"), ("coder_own", "coder_own"), ("pins_out", "pins_out"),
-         ("pins_dir", "pins_dir")]
+         ("pins_dir", "pins_dir"), ("bptr", "bptr"), ("bmoved", "bmoved"), ("buf_act", "bact")]
 
 
 class Bench:
@@ -60,7 +61,7 @@ class Bench:
                      "out_base", "out_count", "set_base", "set_count", "side_base", "side_count", "side_dir",
                      "in_base", "jmp_pin", "shiftcfg", "poly", "own", "ev_en", "ev_pol", "ev_pin", "ev_pc",
                      "tx_mode", "tx_diff", "stuff_n", "stuff_any", "rx_sync", "rx_code", "clkfrac", "rx_nrzi", "pins_in", "imem_we", "imem_addr",
-                     "imem_wdata", "host_irq_set", "host_irq_clr", "tx_push", "tx_wdata", "rx_pop"):
+                     "imem_wdata", "host_irq_set", "host_irq_clr", "tx_push", "tx_wdata", "rx_pop", "buf_lend"):
             getattr(dut, name).value = 0
         self.apply_cfg()
         e = dut.u_eng
@@ -103,7 +104,7 @@ class Bench:
         await setup(self.dut)
 
     async def step(self, enable=1, restart=0, fifo_clear=0, pins=None, tx=None, rx_pop=0,
-                   irq_set=0, irq_clr=0, imem=None):
+                   irq_set=0, irq_clr=0, imem=None, lend=1):
         """One clock in lock step. We are in the low half of the clock when called."""
         d = self.dut
         if pins is not None:
@@ -118,6 +119,7 @@ class Bench:
         d.rx_pop.value = rx_pop
         d.host_irq_set.value = irq_set
         d.host_irq_clr.value = irq_clr
+        d.buf_lend.value = lend
         if imem is not None:
             d.imem_we.value = 1
             d.imem_addr.value = imem[0]
@@ -138,7 +140,7 @@ class Bench:
             self.rx_words.append(m.rx.head())
         own_before = m.coder_own
         e_set, e_clr = m.clock(enable=enable, restart=restart, fifo_clear=fifo_clear, pins=self.pins,
-                               irq=self.flags, tx_push=tx_push, tx_data=tx or 0, rx_pop=rx_pop)
+                               irq=self.flags, tx_push=tx_push, tx_data=tx or 0, rx_pop=rx_pop, lend=lend)
         for ev in getattr(m, "ev", []) if not restart else []:
             if ev == "event":
                 cov.hit("event")
@@ -657,6 +659,38 @@ async def test_coder_usb_rx(dut):
 
 
 @cocotb.test()
+async def test_mem_buffer(dut):
+    """Packet buffer (MEM): write two ISR words, seek back, read them, report the pointer. The memory is
+    first not lent (writes stall), and with CLKDIV = 0 each read right after a pointer move waits one
+    clock for the memory (read latency)."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    ldi x, 0xA5
+    mov isr, x
+    mem seek 60
+    mem write               ; word 60 = 0x00A5
+    mov isr, ~x
+    mem write               ; word 61 = 0xFF5A
+    mem seek 60
+    mem read                ; OSR = 0x00A5
+    mov y, osr
+    mem read                ; OSR = 0xFF5A
+    mem tell                ; X = 62
+    end:
+    jmp end
+    """
+    await b.load(assemble(src), clkdiv=0)
+    await b.run(12, lend=0)                           # partner running: the first write waits
+    b.chk.check("write waits while the memory is not lent", b.model.bptr, 60)
+    await b.run(40)
+    m = b.model
+    b.chk.check("words in the buffer", m.buf[60:62], [0x00A5, 0xFF5A])
+    b.chk.check("read back", (m.y, m.osr, m.x), (0x00A5, 0xFF5A, 62))
+    b.finish()
+
+
+@cocotb.test()
 async def test_fractional_divider(dut):
     """CLKDIV 5 + CLKFRAC 4/16: the average tick period is exactly 6.25 clocks (1 Mbaud x 8 ticks
     per bit at 50 MHz). 64 toggles of a one-instruction loop must take exactly 400 clocks."""
@@ -798,6 +832,7 @@ async def test_random(dut):
                 pins=random.getrandbits(16) if random.random() < p_pin else None,
                 tx=random.getrandbits(16) if random.random() < p_tx else None,
                 rx_pop=int(random.random() < p_rx),
+                lend=int(random.random() < 0.9),
                 irq_set=random.getrandbits(8) if random.random() < 0.05 else 0,
                 irq_clr=random.getrandbits(8) if random.random() < 0.05 else 0,
             )

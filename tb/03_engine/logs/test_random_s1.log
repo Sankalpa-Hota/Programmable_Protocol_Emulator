@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_engine.test_random (1/1)
                                                             Random programs, configurations, pins, host FIFO traffic and IRQ flags, compared every clock.
- 74445.00ns INFO     test                               coverage this run: 103 of 110 bins
- 74445.00ns INFO     cocotb.tb_engine                   checks=312895 errors=0
+ 74445.00ns INFO     test                               coverage this run: 108 of 117 bins
+ 74445.00ns INFO     cocotb.tb_engine                   checks=335313 errors=0
  74445.00ns INFO     cocotb.regression                  test_engine.test_random passed
  74445.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_engine.test_random        PASS       74445.00           1.94      38316.73  **
+                                                        ** test_engine.test_random        PASS       74445.00           1.88      39498.58  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0              74445.00           1.95      38103.50  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0              74445.00           1.89      39292.28  **
                                                         **************************************************************************************

@@ -70,6 +70,15 @@ module pemu_engine (
     output wire [15:0] rx_rdata,
     output wire        rx_empty,
 
+    // packet buffer: the program memory of the partner engine, lent while that engine is stopped
+    output wire [5:0]  buf_addr,     // word address (the pointer)
+    output wire        buf_we,       // MEM WRITE completes this clock
+    output wire [15:0] buf_wdata,
+    output reg         buf_act,      // a MEM instruction ran since restart: ask for the partner's memory
+    input  wire        buf_ok,       // the partner's memory takes buf_addr / buf_we this clock
+    input  wire        buf_rvalid,   // ... and took buf_addr at the previous clock: buf_q is its word
+    input  wire [15:0] buf_q,
+
     // debug / status
     output wire [15:0] dbg_x,
     output wire [31:0] dbg_crc,
@@ -90,6 +99,7 @@ module pemu_engine (
   localparam OP_SET  = 4'd7;
   localparam OP_LDI  = 4'd8;
   localparam OP_MARK = 4'd9;
+  localparam OP_MEM  = 4'd11;
 
   wire       out_right  = shiftcfg[0];
   wire       in_right   = shiftcfg[1];
@@ -134,6 +144,8 @@ module pemu_engine (
   reg        ev_last;              // event pin level at the previous clock
   reg        ev_arm;               // event vector armed (one-shot)
   reg [15:0] pins_out_r;           // pin values written by instructions and side-set
+  reg [5:0]  bptr;                 // packet buffer pointer
+  reg        bmoved;               // the pointer changed at the last clock edge: buf_q is not yet its word
   // TX line coder: serializer
   reg [15:0] cbuf;                 // bits waiting, next bit in bit 0
   reg [4:0]  ccnt;
@@ -688,6 +700,26 @@ module pemu_engine (
           mark = 1'b1;
         end
 
+        // ------------------------------------------------------------
+        OP_MEM: begin
+          case (arg[7:6])
+            2'd0: begin                                       // MEM READ: OSR = word at the pointer
+`ifdef BUG_MEM_READ_EARLY
+              done = buf_rvalid;                              // planted bug: ignores the memory's latency
+`else
+              done = buf_rvalid && !bmoved;
+`endif
+              if (done) begin nx_osr = buf_q; nx_osr_cnt = 5'd0; end
+            end
+            2'd1: begin                                       // MEM WRITE: word at the pointer = ISR
+              done = buf_ok;
+              if (done) begin nx_isr = 16'd0; nx_isr_cnt = 5'd0; end
+            end
+            2'd2: done = 1'b1;                                // MEM SEEK n
+            default: begin done = 1'b1; nx_x = {10'd0, bptr}; end   // MEM TELL: X = pointer
+          endcase
+        end
+
         default: done = 1'b1;   // reserved opcodes act as NOP
       endcase
 
@@ -712,6 +744,24 @@ module pemu_engine (
   // next-state helpers for the divider and the line coder
   // ------------------------------------------------------------------
   wire        do_ins = exec && done;                       // an instruction completes this clock
+
+  // packet buffer
+  wire        mem_ins = do_ins && (op == OP_MEM);
+  assign buf_addr  = bptr;
+  assign buf_we    = mem_ins && (arg[7:6] == 2'd1);
+  assign buf_wdata = isr;
+  always @(posedge clk) begin
+    if (!rst_n || restart) begin
+      bptr    <= 6'd0;
+      bmoved  <= 1'b1;
+      buf_act <= 1'b0;
+    end else begin
+      if (mem_ins && (arg[7:6] == 2'd2))     bptr <= arg[5:0];
+      else if (mem_ins && !arg[7])           bptr <= bptr + 6'd1;   // read and write step the pointer
+      bmoved  <= mem_ins && (arg[7:6] != 2'd3);
+      if (exec && (op == OP_MEM)) buf_act <= 1'b1;                 // asked for on the first try
+    end
+  end
 
   wire [16:0] div_n = restart ? {1'b0, clkdiv} :
                       (!enable ? div_cnt :

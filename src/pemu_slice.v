@@ -30,6 +30,15 @@ module pemu_slice (
     output wire [5:0]  fetch_pc,
     input  wire [15:0] instr,
 
+    // packet buffer in the partner engine's program memory
+    output wire [5:0]  buf_addr,
+    output wire        buf_we,
+    output wire [15:0] buf_wdata,
+    output wire        buf_act,
+    input  wire        buf_ok,
+    input  wire        buf_rvalid,
+    input  wire [15:0] buf_q,
+
     // pins
     input  wire [15:0] pins_in,
     output wire [15:0] pins_out,
@@ -115,6 +124,8 @@ module pemu_slice (
       .tx_mode(r_setcfg[8:7]), .tx_diff(r_setcfg[9]), .stuff_n(r_setcfg[12:10]),
       .stuff_any(r_setcfg[13]), .rx_sync(r_setcfg[14]), .rx_code(r_setcfg[15]), .rx_nrzi(r_side[7]),
       .fetch_pc(fetch_pc), .instr(instr), .dbg_pc(e_pc),
+      .buf_addr(buf_addr), .buf_we(buf_we), .buf_wdata(buf_wdata), .buf_act(buf_act),
+      .buf_ok(buf_ok), .buf_rvalid(buf_rvalid), .buf_q(buf_q),
       .pins_in(pins_in), .pins_out(pins_out), .pins_dir(pins_dir),
       .irq_in(irq_in), .irq_set(irq_set), .irq_clr(irq_clr),
       .tx_push(tx_push), .tx_wdata(tx_wdata), .tx_full(tx_full),

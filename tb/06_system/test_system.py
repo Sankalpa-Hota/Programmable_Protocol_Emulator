@@ -19,7 +19,8 @@ PERIOD_NS = 20
 
 BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "usb_ls_rx_even", "usb_ls_rx_odd_stuffing",
         "usb_ls_rx_handshake", "usb_ls_rx_bad_crc", "usb_ls_rx_rate_fast", "usb_ls_rx_rate_slow",
-        "eth10_frame", "eth10_tp_idl", "eth10_link_pulse", "eth10_link_interval", "uart_tx_115200", "uart_tx_1M", "uart_rx_115200", "uart_rx_1M", "uart_rx_framing_error",
+        "eth10_frame", "eth10_tp_idl", "eth10_link_pulse", "eth10_link_interval", "eth10_buf_min_frame",
+        "eth10_buf_max_frame", "uart_tx_115200", "uart_tx_1M", "uart_rx_115200", "uart_rx_1M", "uart_rx_framing_error",
         "uart_concurrent", "spi_mode0", "spi_mode1", "spi_mode2", "spi_mode3",
         "i2c_100k", "i2c_400k", "i2c_stretch", "i2c_nack_addr", "i2c_repeated_start",
         "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
@@ -561,3 +562,51 @@ async def test_eth10_link_pulses(dut):
     mon.task.cancel()
     await chip.stop(0b0001)
     await end(chip, wave, chk, cov)
+
+
+def eth_frame(dst, src, ethertype, payload):
+    """Ethernet frame bytes with the frame check sequence (CRC32, sent least significant byte first)."""
+    import zlib
+    body = list(dst) + list(src) + [ethertype >> 8, ethertype & 0xFF] + list(payload)
+    fcs = zlib.crc32(bytes(body))
+    return body + [(fcs >> (8 * k)) & 0xFF for k in range(4)]
+
+
+@cocotb.test()
+async def test_eth10_tx_buf(dut):
+    """10BASE-T full frames at 40 MHz from the packet buffer: engine 0 sends, engine 1 is stopped and lends
+    its program memory. The host writes each frame into that memory, then starts it with one word.
+    A minimum frame (64 bytes) and the largest that fits (120 bytes: preamble and frame fill all 64 words).
+    The receiver model decodes them; the frame check sequence is checked with zlib's CRC32."""
+    import zlib
+    chip, bus, chk, cov = await start(dut, period_ns=ETH_PERIOD_NS)
+    wave = EventWave([("td+", lambda: bus.line(ETH_TDP)), ("td-", lambda: bus.line(ETH_TDN))])
+    wave.start()
+    prog = load_example("eth10_tx_buf")
+    await chip.load(0, prog, Config(out_right=1, out_base=ETH_TDP, set_base=ETH_TDP, set_count=2,
+                                    tx_mode=3, tx_diff=1, stuff_n=0),
+                    own=(1 << ETH_TDP) | (1 << ETH_TDN), clkdiv=3)
+    await chip.stop(0b0010)                             # engine 1 lends its memory
+    await chip.start(0b0001)
+    await chip.wait(20)
+    mon = Eth10Monitor(bus, ETH_TDP, ETH_TDN)
+    dst, src = [0xFF] * 6, [0x02, 0x00, 0x00, 0x00, 0x00, 0x01]
+    frames = [("eth10_buf_min_frame", eth_frame(dst, src, 0x0800, [(k * 7 + 3) & 0xFF for k in range(46)])),
+              ("eth10_buf_max_frame", eth_frame(dst, src, 0x88B5, [(k * 29 + 0x5A) & 0xFF for k in range(102)]))]
+    for bin_, frame in frames:
+        words = [0x5555, 0x5555, 0x5555, 0xD555] + [frame[i] | (frame[i + 1] << 8) for i in range(0, len(frame), 2)]
+        await chip.spi.write_imem(1 << 6, words)          # into engine 1's memory, from word 0
+        n0 = len(mon.frames)
+        await chip.push(0, [len(words) - 1])
+        await Timer(len(words) * 16 * 100 + 5000, unit="ns")
+        got = mon.frames[n0:]
+        fcs_ok = len(got) == 1 and len(got[0]) >= 4 and \
+            zlib.crc32(bytes(got[0][:-4])) == int.from_bytes(bytes(got[0][-4:]), "little")
+        chk.check("%s: %d words, frame decoded" % (bin_, len(words)), got, [frame])
+        chk.check("%s: frame check sequence" % bin_, fcs_ok, True)
+        cov.hit(bin_, got == [frame] and fcs_ok)
+    chk.check("10BASE-T receiver errors", mon.errors, [])
+    mon.task.cancel()
+    await chip.stop(0b0001)
+    await end(chip, wave, chk, cov)
+
