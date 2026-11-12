@@ -125,7 +125,7 @@ Link pulse timing: the UNH-IOL 10BASE-T MAU test suite (test 14.1.1, from IEEE 8
 | `test_random` (engine) | random programs now include MEM instructions, with the memory randomly not lent 10% of the time. 335,313 checks, all MEM coverage bins hit. |
 | planted bug `BUG_MEM_READ_EARLY` (a read that ignores the latency) | found: the model sees the stale word at cycle 29 |
 
-The full regression for this branch passed on its first commit (GitHub test run). Area and timing: from its flow run (to be added).
+Correction: the GitHub `test` workflow runs only the two smoke tests in `test/test.py`, not the full regression. For this branch the selected engine and chip tests above were run locally. The full regression of the combined design runs on GitHub on branch `ppa-v2-regress` (see 18). Area and timing: from the flow runs (18, section 5.4).
 
 **Step 5, 10BASE-T receive (branch `eth-pbuf`):** Manchester decoding in the line coder (TX_MODE = 3 with RX_CODE).
 
