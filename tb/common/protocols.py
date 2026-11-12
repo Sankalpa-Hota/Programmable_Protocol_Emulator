@@ -541,6 +541,44 @@ def usb_crc16(data):
     return crc ^ 0xFFFF
 
 
+def usb_ls_levels(pid, data, crc_error=False):
+    """Bits of a low-speed USB packet on D+ (1 = K, D+ high), first bit first: SYNC, PID, data and, for
+    data PIDs, the CRC16 (bit 0 flipped with crc_error), all LSB first, a 0 stuffed after six 1s,
+    NRZI coded from idle J (D+ low)."""
+    raw = [0, 0, 0, 0, 0, 0, 0, 1] + [(pid >> k) & 1 for k in range(8)]
+    body = list(data)
+    if (pid & 0x3) == 0x3:
+        crc = usb_crc16(body) ^ (1 if crc_error else 0)
+        body += [crc & 0xFF, crc >> 8]
+    raw += [(b >> k) & 1 for b in body for k in range(8)]
+    stuffed, ones = [], 0
+    for b in raw:
+        stuffed.append(b)
+        ones = ones + 1 if b else 0
+        if ones == 6:
+            stuffed.append(0)
+            ones = 0
+    levels, lvl = [], 0
+    for b in stuffed:
+        if b == 0:
+            lvl ^= 1
+        levels.append(lvl)
+    return levels
+
+
+async def usb_ls_send(bus, dp, dm, pid, data, bitrate=1.5e6, crc_error=False):
+    """Drive one low-speed USB packet on D+ and D-: the bits of usb_ls_levels, then end of packet
+    (SE0 for two bit times) and J. Times are kept on an absolute schedule (ps) so they do not drift."""
+    from cocotb.utils import get_sim_time
+    t_bit = 1e12 / bitrate
+    t0 = get_sim_time("ps")
+    states = [(l, 1 - l) for l in usb_ls_levels(pid, data, crc_error)] + [(0, 0), (0, 0), (0, 1)]
+    for k, (p, m) in enumerate(states):
+        bus.drive(dp, p)
+        bus.drive(dm, m)
+        await Timer(max(1, round(t0 + (k + 1) * t_bit - get_sim_time("ps"))), unit="ps")
+
+
 class UsbLsMonitor:
     """Low-speed USB receiver model (USB 2.0 chapter 7): watches D+ and D-, recovers the bits from the
     times between transitions (NRZI: a transition is a 0, a bit cell without one is a 1), removes the

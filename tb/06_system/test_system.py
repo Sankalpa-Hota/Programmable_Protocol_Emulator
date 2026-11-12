@@ -7,8 +7,8 @@ import cocotb
 from cocotb.triggers import Timer, ClockCycles
 
 from pemu_tb import setup, EventWave, Coverage, Checker, to_int
-from chip import Chip, REG_IRQ
-from protocols import (UsbLsMonitor, usb_crc16, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
+from chip import Chip, REG_IRQ, REG_STATUS
+from protocols import (UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
                        ps2_device_send, Ws2812Monitor, JtagTap)
 from pemu.iss import Config
 from pemu.library import (load_example, clkdiv_for, clkdiv_frac_for, i2c_start, i2c_rstart, i2c_stop, i2c_write, i2c_read,
@@ -17,7 +17,8 @@ from pemu.library import (load_example, clkdiv_for, clkdiv_frac_for, i2c_start, 
 F_CLK = 50_000_000
 PERIOD_NS = 20
 
-BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "uart_tx_115200", "uart_tx_1M", "uart_rx_115200", "uart_rx_1M", "uart_rx_framing_error",
+BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "usb_ls_rx_even", "usb_ls_rx_odd_stuffing",
+        "usb_ls_rx_handshake", "usb_ls_rx_bad_crc", "usb_ls_rx_rate_fast", "usb_ls_rx_rate_slow", "uart_tx_115200", "uart_tx_1M", "uart_rx_115200", "uart_rx_1M", "uart_rx_framing_error",
         "uart_concurrent", "spi_mode0", "spi_mode1", "spi_mode2", "spi_mode3",
         "i2c_100k", "i2c_400k", "i2c_stretch", "i2c_nack_addr", "i2c_repeated_start",
         "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
@@ -417,3 +418,77 @@ async def test_usb_ls_tx(dut):
     await chip.stop(0b0001)
     await end(chip, wave, chk, cov)
 
+
+async def usb_rx_collect(chip, eng, timeout_polls=2000):
+    """Host side of usb_ls_rx: pop words while they arrive, until IRQ flag 0 (packet complete) is set
+    and the RX FIFO is empty; then clear the flag."""
+    words = []
+    done = False
+    for _ in range(timeout_polls):
+        if (await chip.rd(REG_STATUS) >> (4 + eng)) & 1:
+            words += await chip.pop(eng, 1)
+        elif done:
+            break
+        else:
+            done = bool(await chip.rd(REG_IRQ) & 1)     # the flag is set after the last push
+    await chip.wr(REG_IRQ, 0x0001)
+    return words
+
+
+def usb_rx_unpack(words):
+    """(PID, SYNC byte, bytes after the PID, CRC16 register) from the words of one packet."""
+    if len(words) < 3:
+        return None
+    head, body, odd, crc = words[0], words[1:-2], words[-2], words[-1]
+    data = [b for w in body for b in (w & 0xFF, w >> 8)]
+    if odd == 8:
+        data = data[:-1]                                # the last word's high byte is padding
+    return head >> 8, head & 0xFF, data, crc
+
+
+@cocotb.test()
+async def test_usb_ls_rx(dut):
+    """Low-speed USB (1.5 Mbit/s) packets into engine 0 from an independent USB sender model: clock
+    recovery, NRZI decode and de-stuffing in the line coder, end of packet found by the program, CRC16
+    residue computed on the chip. Includes a handshake (no data), a bad CRC and the +-1.5% rate limits."""
+    chip, bus, chk, cov = await start(dut)
+    bus.drive(USB_DP, 0)                                # idle J before the engine starts
+    bus.drive(USB_DM, 1)
+    e = dut.eng[0].u_slice.u_eng
+    wave = EventWave([("d+", lambda: bus.line(USB_DP)), ("d-", lambda: bus.line(USB_DM)), ("pc", lambda: to_int(e.pc))])
+    wave.start()
+    prog = load_example("usb_ls_rx")
+    div, frac, _ = clkdiv_frac_for(F_CLK, 1.5e6)        # one bit per tick
+    await chip.load(0, prog, Config(in_base=USB_DP, in_right=1, out_right=1, out_base=12, autopush=1,
+                                    tx_mode=2, stuff_n=6, stuff_any=0, rx_sync=1, rx_code=1, crc_on_in=1,
+                                    poly=0xA001, ev_en=1, ev_pol=1, ev_pin=USB_DP, ev_pc=prog.labels["sop"]),
+                    own=0, clkdiv=div, clkfrac=frac)
+    await chip.start(0b0001)
+    await Timer(5000, unit="ns")
+    cases = [("usb_ls_rx_even", 0xC3, [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08], 1.5e6, False),
+             ("usb_ls_rx_odd_stuffing", 0x4B, [0xFF, 0xFF, 0x7E, 0x3F, 0x00], 1.5e6, False),
+             ("usb_ls_rx_handshake", 0xD2, [], 1.5e6, False),                   # ACK: PID only
+             ("usb_ls_rx_bad_crc", 0xC3, [0xA5, 0x5A], 1.5e6, True),
+             ("usb_ls_rx_rate_fast", 0x4B, [0x00, 0xFF, 0x80, 0x7F, 0x55], 1.5e6 * 1.015, False),
+             ("usb_ls_rx_rate_slow", 0xC3, [0xFE, 0x01, 0xAA, 0xFF, 0xFF, 0x3C], 1.5e6 * 0.985, False)]
+    for bin_, pid, data, rate, bad in cases:
+        sender = cocotb.start_soon(usb_ls_send(bus, USB_DP, USB_DM, pid, data, bitrate=rate, crc_error=bad))
+        got = usb_rx_unpack(await usb_rx_collect(chip, 0))
+        await sender
+        if (pid & 0x3) == 0x3:
+            crc = usb_crc16(data) ^ (1 if bad else 0)
+            want_bytes, want_crc = data + [crc & 0xFF, crc >> 8], (0xB001 if not bad else None)
+        else:
+            want_bytes, want_crc = [], 0xFFFF                                   # no data: CRC stays at its start value
+        ok = got is not None and got[:3] == (pid, 0x80, want_bytes)
+        chk.check("%s: PID, SYNC and bytes" % bin_, got[:3] if got else None, (pid, 0x80, want_bytes))
+        if bad:
+            ok = ok and got[3] != 0xB001
+            chk.check("%s: CRC16 residue shows the error" % bin_, got[3] != 0xB001 if got else None, True)
+        else:
+            ok = ok and got[3] == want_crc
+            chk.check("%s: CRC16 register" % bin_, got[3] if got else None, want_crc)
+        cov.hit(bin_, ok)
+        await Timer(10_000, unit="ns")                                          # idle J between packets
+    await chip.stop(0b0001)
+    await end(chip, wave, chk, cov)
