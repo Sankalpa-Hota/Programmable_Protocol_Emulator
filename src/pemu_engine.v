@@ -49,6 +49,7 @@ module pemu_engine (
 
     // program memory (synchronous read: instr is the word at the fetch_pc of the previous clock)
     output wire [5:0]  fetch_pc,
+    output wire        fetch_en,     // the PC can change at the next edge: read the program memory
     input  wire [15:0] instr,
     output wire [5:0]  dbg_pc,
 
@@ -707,6 +708,10 @@ module pemu_engine (
   // Address for the synchronous program memory: the PC this engine will have after the
   // coming clock edge, so the memory output always holds the instruction at PC.
   assign fetch_pc = restart ? start_pc : (ev_fire ? ev_pc : ((exec && done) ? nx_pc : pc));
+  // The PC changes only on reset, restart, an event or a tick, so the memory only needs a read
+  // then; in other cycles its output still holds the instruction at PC. These signals are early
+  // in the cycle (no instruction decode), so the read enable adds no delay to the critical paths.
+  assign fetch_en = !rst_n || restart || ev_fire || tick;
 
   // ------------------------------------------------------------------
   // next-state helpers for the divider and the line coder

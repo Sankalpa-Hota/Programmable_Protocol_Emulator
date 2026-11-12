@@ -106,6 +106,7 @@ module tt_um_pemu_protocol_emulator (
   // engines
   // ------------------------------------------------------------------
   wire [5:0]  e_fetch [0:NE-1];
+  wire [NE-1:0] e_fen;
   wire [15:0] e_pout  [0:NE-1];
   wire [15:0] e_pdir  [0:NE-1];
   wire [15:0] e_own   [0:NE-1];
@@ -122,7 +123,7 @@ module tt_um_pemu_protocol_emulator (
           .enable(en[g]), .restart(restart[g]), .fifo_clear(fclear[g]),
           .cfg_we(reg_we && reg_eng && (rsel == g)), .cfg_addr(reg_addr[3:0]), .cfg_wdata(reg_wdata),
           .cfg_rdata(e_rdata[g]),
-          .fetch_pc(e_fetch[g]), .instr(imem_q[g]),
+          .fetch_pc(e_fetch[g]), .fetch_en(e_fen[g]), .instr(imem_q[g]),
           .pins_in(pins), .pins_out(e_pout[g]), .pins_dir(e_pdir[g]), .own(e_own[g]),
           .irq_in(irq), .irq_set(e_iset[g]), .irq_clr(e_iclr[g]),
           .tx_push(tx_push[g]), .tx_wdata(tx_wdata), .tx_full(tx_full[g]),
@@ -142,14 +143,28 @@ module tt_um_pemu_protocol_emulator (
   assign host_here[1] = imem_access && (imem_sel == 2'd1) && !en[1];
   assign host_here[2] = imem_access && (imem_sel == 2'd2) && !en[2];
   assign host_here[3] = imem_access && (imem_sel == 2'd3) && !en[3];
-
-  pemu_imem imem0 (.clk(clk), .addr(host_here[0] ? imem_addr[5:0] : e_fetch[0]),
+  // Read enable: each SRAM read costs about 11 pJ, so a memory reads only when its engine's PC
+  // can change (e_fen) or the host uses it, plus one restore read after a host access (the host
+  // may have overwritten the output register). Otherwise the output still holds the
+  // instruction at PC. A stopped engine's memory does not read at all.
+  reg  [3:0] imem_dirty;
+  wire [3:0] imem_ren;
+  generate
+    for (g = 0; g < NE; g = g + 1) begin : g_ren
+      assign imem_ren[g] = host_here[g] || e_fen[g] || imem_dirty[g];
+      always @(posedge clk) begin
+        if (!rst_n || host_here[g]) imem_dirty[g] <= 1'b1;
+        else if (imem_ren[g])       imem_dirty[g] <= 1'b0;
+      end
+    end
+  endgenerate
+  pemu_imem imem0 (.clk(clk), .addr(host_here[0] ? imem_addr[5:0] : e_fetch[0]), .ren(imem_ren[0]),
                    .wen(host_here[0] && imem_we), .wdata(imem_wdata), .rdata(imem_q[0]));
-  pemu_imem imem1 (.clk(clk), .addr(host_here[1] ? imem_addr[5:0] : e_fetch[1]),
+  pemu_imem imem1 (.clk(clk), .addr(host_here[1] ? imem_addr[5:0] : e_fetch[1]), .ren(imem_ren[1]),
                    .wen(host_here[1] && imem_we), .wdata(imem_wdata), .rdata(imem_q[1]));
-  pemu_imem imem2 (.clk(clk), .addr(host_here[2] ? imem_addr[5:0] : e_fetch[2]),
+  pemu_imem imem2 (.clk(clk), .addr(host_here[2] ? imem_addr[5:0] : e_fetch[2]), .ren(imem_ren[2]),
                    .wen(host_here[2] && imem_we), .wdata(imem_wdata), .rdata(imem_q[2]));
-  pemu_imem imem3 (.clk(clk), .addr(host_here[3] ? imem_addr[5:0] : e_fetch[3]),
+  pemu_imem imem3 (.clk(clk), .addr(host_here[3] ? imem_addr[5:0] : e_fetch[3]), .ren(imem_ren[3]),
                    .wen(host_here[3] && imem_we), .wdata(imem_wdata), .rdata(imem_q[3]));
 
   // ------------------------------------------------------------------

@@ -63,7 +63,16 @@ module tb_engine (
   wire        stalled, dly_pending;
 
   // the engine's program memory (IHP SRAM model); the bench writes it only while the engine is stopped
-  pemu_imem u_imem (.clk(clk), .addr(imem_we ? imem_addr : fetch_pc), .wen(imem_we), .wdata(imem_wdata), .rdata(instr));
+  // memory read enable, as in project.v: read when the PC can change or the bench writes the
+  // memory, plus one restore read after a write
+  wire fetch_en;
+  reg  imem_dirty;
+  wire imem_ren = imem_we || fetch_en || imem_dirty;
+  always @(posedge clk) begin
+    if (!rst_n || imem_we) imem_dirty <= 1'b1;
+    else if (imem_ren)     imem_dirty <= 1'b0;
+  end
+  pemu_imem u_imem (.clk(clk), .addr(imem_we ? imem_addr : fetch_pc), .ren(imem_ren), .wen(imem_we), .wdata(imem_wdata), .rdata(instr));
 
   always @(posedge clk) begin
     if (!rst_n) irq <= 8'd0;
@@ -79,7 +88,7 @@ module tb_engine (
       .shiftcfg(shiftcfg), .poly(poly), .own(own),
       .ev_en(ev_en), .ev_pol(ev_pol), .ev_pin(ev_pin), .ev_pc(ev_pc),
       .tx_mode(tx_mode), .tx_diff(tx_diff), .stuff_n(stuff_n), .stuff_any(stuff_any), .rx_sync(rx_sync), .rx_code(rx_code), .rx_nrzi(rx_nrzi),
-      .fetch_pc(fetch_pc), .instr(instr), .dbg_pc(pc),
+      .fetch_pc(fetch_pc), .fetch_en(fetch_en), .instr(instr), .dbg_pc(pc),
       .pins_in(pins_in), .pins_out(pins_out), .pins_dir(pins_dir),
       .irq_in(irq), .irq_set(e_set), .irq_clr(e_clr),
       .tx_push(tx_push), .tx_wdata(tx_wdata), .tx_full(tx_full),
