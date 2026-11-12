@@ -451,3 +451,31 @@ What-if estimates on the run 12 placement (moving whole clusters; pessimistic, b
 
 **Next step if more timing margin is needed:** timing-driven global placement (`PL_TIMING_DRIVEN`). It is the textbook way to keep the logic that receives an SRAM's outputs close to the SRAM, but done softly by the placer, which weighs the critical nets more, instead of fencing whole engines. Run 8's 23% cut-line margin is the room it needs.
 
+### Run 8 in depth: where the placer puts the engines, and why the last paths fail
+
+With fences rejected, the question became how to make run 8's own floorplan better. Its placed design gives two clear findings.
+
+**The failing paths are long wires, not only deep logic.** Run 8's worst slow-corner path has 44 cells, starts at `imem1` (x 273 um, bottom edge) and ends about 700 um away at (983, 200) um; following its cells gives about 5.3 mm of wire, three times the width of the die. This matches the 1.0 to 1.6 ns transitions on its buffers (section 7).
+
+**The placer arranges the engines in a 2 x 2 pattern on its own, and ignores where their SRAMs are:**
+
+| Engine | Its SRAM (centre x, edge) | Where its cells went (median x, y; um) |
+|---|---|---|
+| 0 | 122, bottom | 325, 518 (top left) |
+| 1 | 392, bottom | 541, 212 (bottom) |
+| 2 | 661, bottom | 1357, 249 (bottom right, 700 um from its SRAM) |
+| 3 | 931, bottom | 1053, 563 (top) |
+| crossbar and hub | | about 800, 370 (centre) |
+
+The placer follows the strongest connectivity, the star around the crossbar, and only about 25 nets tie each engine to its SRAM. This arrangement routes cleanly (worst cut line 0.77), so the cure is to stop fighting the placer: move the SRAMs to where the engines want to be, and make the placer weigh the critical nets more.
+
+**Three runs in parallel, each answering one question:**
+
+| Branch | Change against run 8's floorplan | Why |
+|---|---|---|
+| `safe-baseline` | none (RTL depth cut, 1 ns slew limit, 0.5 ns setup target, 28 ns) | the reference; expected to pass |
+| `exp-td` | timing-driven global placement (`PL_TIMING_DRIVEN`) | weights the long SRAM-to-register nets so the placer shortens them; run 8's 23% cut-line margin is its room |
+| `exp-2x2` | SRAMs moved to the engines' natural places: imem0 top edge x = 228.16 (right of the pins), imem1 bottom x = 408.00, imem2 bottom x = 1217.28, imem3 top edge x = 947.52; top macros in orientation N so their pins face down into the logic; all on the power-stripe grid (x = 3.36 + k x 44.96) | puts every SRAM next to its engine without fences, so the SRAM-to-register wires shrink while the routable arrangement stays |
+
+The results will be compared on the slow-corner slack, the worst cut line, total wire and the SRAM-to-engine distance, and the best combination becomes the final floorplan.
+
