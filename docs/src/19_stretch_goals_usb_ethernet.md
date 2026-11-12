@@ -115,3 +115,14 @@ Link pulse timing: the UNH-IOL 10BASE-T MAU test suite (test 14.1.1, from IEEE 8
   - 7 words (preamble, delimiter and 6 data bytes, 14 bytes on the wire) stream without a gap;
   - with 8 or more words the line stops in the same place, and the model reports it.
 - **Conclusion:** the minimum frame of 72 bytes on the wire (preamble, delimiter, 64 bytes) needs one of the section 3 options. This is step 4.
+
+**Step 4, full frames from the packet buffer (option C, branch `eth-pbuf`):**
+
+| Check | Result |
+|---|---|
+| `test_eth10_tx_buf` (chip, 40 MHz) | engine 0 sends, engine 1 is stopped and lends its memory. A minimum frame (64 bytes, 36 words with the preamble) and the largest that fits (120 bytes, all 64 words) both decode without a gap; the frame check sequence (CRC32) is correct. Per frame the host writes the memory, then pushes one word. |
+| `test_mem_buffer` (engine, lock step with the instruction-set model every clock) | writes wait while the memory is not lent; a read right after a pointer move waits one clock (memory latency); words read back; MEM TELL gives the pointer. 2,863 checks. |
+| `test_random` (engine) | random programs now include MEM instructions, with the memory randomly not lent 10% of the time. 335,313 checks, all MEM coverage bins hit. |
+| planted bug `BUG_MEM_READ_EARLY` (a read that ignores the latency) | found: the model sees the stale word at cycle 29 |
+
+Area, timing and the full regression for this branch: from its flow run (to be added).
