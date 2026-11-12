@@ -29,6 +29,7 @@ Two words used below: the **reference model** (`sw/pemu/iss.py`) is a Python mod
 | PD1 | LibreLane synthesis / placement | GitHub Actions `gds` job | Exclude all I/O cells from synthesis and PnR |
 | PD2 | `pemu_engine` line coder, flow timing settings | GitHub Actions `gds` job, slow-corner STA | Line level read from the pin register one clock later; 28 ns slow-corner sign-off; 1 ns slew limit and 0.5 ns setup margin in repair; slew/cap repair after global routing |
 | PD3 | floorplan, flow repair limits | GitHub Actions `gds` job run 8, slow-corner violator list | Slew limit 1 ns and setup margin 0.5 ns in repair; RTL depth cut (D15); one macro per quarter with engine placement regions (D14) |
+| PD4 | engine-region flow step | GitHub Actions `gds` job run 10, region-step log and placement overflow | Nets keyed by database id; labelling guard; offline test with new objects per call |
 | T1 | planted-bug runner | reading a bug log | Runner requires a real run and a real failure |
 | T2 | `tb/03_engine` stimulus | planted bug `BUG_OSRE_COND` MISSED | Boundary coverage bin and `test_osre_loop` |
 | T3 | `test_osre_loop` expectation | RTL and model agreed | Expectation corrected |
@@ -218,6 +219,18 @@ SRAM output | 5.37 ns -decode-> Pin-write unit -clock edge-> pins_out_r | regist
 | **Fix** | (1) `MAX_TRANSITION_CONSTRAINT` 1.0 ns and `PL_RESIZER_SETUP_SLACK_MARGIN` 0.5 ns, `CLOCK_PERIOD` 28. (2) RTL rewritten for depth, measured and formally proven equal (D15). (3) One macro per quarter and per-engine placement regions during global placement (D14). |
 | **How to think about it** | When every failing path starts at one block, look at where the logic it feeds was placed, not only at the logic itself. A library limit is a legality limit, not a quality target: set your own slew limit. |
 | **Other ways to catch it** | Look at the placement picture of the first routed run and colour cells by engine; check the worst path's slews before choosing a clock. |
+
+## PD4. Run 10: the engine-region step labelled only 39% of the cells
+
+| | |
+|---|---|
+| **Stage** | Tiny Tapeout LibreLane flow, run 10 (first run with `Project.EngineRegions`) |
+| **Symptom** | Global routing failed (`GRT-0229`, edge usage 2876 over the limit 2800). Global placement already showed 26 to 39% of its tiles overflowed (run 8: 6%). |
+| **Caught by** | The region step's own log on the diagnostics branch: "pass 1: 9888 cells labelled, 0 changed", 151,000 um^2 of cells left as top level, and 87,962 "nets" counted for a design with about 32,000. |
+| **Cause** | The OpenDB Python bindings return a new wrapper object for every `getNet()` call. The script used those objects as dictionary keys, so two cells on the same net held two different keys: labels could pass from a named net to its cells, but never from one cell to the next. Most cells stayed unlabelled; the fences kept them out of the engine columns, so they were packed into the band along the top edge, which congested the routing there. The offline test had used one Python object per net, which hid the bug. |
+| **Fix** | Nets are keyed by `getId()`. The offline test now returns a new object per call; with it, the old script reproduces run 10 exactly (pass 1, 0 changed) and the new one labels 98%. A guard creates no regions if less than 85% of the cell area is labelled, which falls back to the known-good placement of runs 5 and 8. |
+| **How to think about it** | A test double must reproduce the behaviour that matters of the real interface, including object identity. A new optimisation step should have a guard that turns it off when its own result looks wrong. |
+| **Other ways to catch it** | Compare the step's own counts with known numbers (nets in the design); fail the step if labelling stops early with most cells unlabelled. |
 
 ## Testbench and method lessons
 

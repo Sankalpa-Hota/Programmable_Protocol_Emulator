@@ -73,26 +73,33 @@ def cli():
 @click.option("--share", default=0.75, type=float, help="Share of labelled neighbours needed to take a label")
 @click.option("--max-fanout", default=40, type=int, help="Nets with more pins never vote")
 @click.option("--top-reserve-um", default=60.0, type=float, help="Minimum height of the top band left free of engine regions")
+@click.option("--min-labelled", default=0.85, type=float, help="Create no regions at all if a smaller share of the cell area gets an engine or top label")
 @click_odb
-def create(reader, engines, util, share, max_fanout, top_reserve_um):
+def create(reader, engines, util, share, max_fanout, top_reserve_um, min_labelled):
     block = reader.block
     dbu = block.getDefUnits()
     core = block.getCoreArea()
 
+    # Nets are keyed by their database id: the Python bindings return a new wrapper object for
+    # every getNet() call, so the wrapper itself cannot be a dictionary key (run 10: labels
+    # never spread from net to net because each cell saw its own copy of every net).
     cells = [i for i in block.getInsts() if movable(i)]
     cell_nets = {}
     net_label = {}
     net_ok = {}
+    net_seeded = {}
     for inst in cells:
         nets = []
         for it in inst.getITerms():
             net = it.getNet()
             if net is None or net.getSigType() in ("POWER", "GROUND"):
                 continue
-            nets.append(net)
-            if net not in net_ok:
-                net_ok[net] = net.getITermCount() <= max_fanout and net.getSigType() != "CLOCK"
-                net_label[net] = seed_label(net.getName())
+            nid = net.getId()
+            nets.append(nid)
+            if nid not in net_ok:
+                net_ok[nid] = net.getITermCount() <= max_fanout and net.getSigType() != "CLOCK"
+                net_label[nid] = seed_label(net.getName())
+                net_seeded[nid] = net_label[nid] is not None
         cell_nets[inst] = nets
     seeded = sum(1 for v in net_label.values() if v is not None)
     print(f"[INFO] {len(cells)} movable cells, {len(net_label)} nets, {seeded} nets labelled from their names")
@@ -111,7 +118,7 @@ def create(reader, engines, util, share, max_fanout, top_reserve_um):
             for n in cell_nets[inst]:
                 by_net[n][lab] += 1
         for n, votes in by_net.items():
-            if net_ok[n] and seed_label(n.getName()) is None:
+            if net_ok[n] and not net_seeded[n]:
                 net_label[n] = majority(votes, share)
         print(f"[INFO] pass {it}: {len(cell_label)} cells labelled, {changed} changed")
         if changed == 0:
@@ -125,6 +132,13 @@ def create(reader, engines, util, share, max_fanout, top_reserve_um):
     for e in range(engines):
         print(f"[INFO] engine {e}: {len(members[e])} cells, {area_um2(members[e]):.0f} um^2")
     print(f"[INFO] top level and unassigned: {len(rest)} cells, {area_um2(rest):.0f} um^2")
+    labelled = sum(area_um2(members[e]) for e in range(engines)) + area_um2([i for i in rest if cell_label.get(i) == TOP])
+    total = area_um2(cells)
+    if labelled < min_labelled * total:
+        # Safety net: with most cells unlabelled, fences would squeeze them into the top band
+        # (run 10). Placing without regions is the known-good behaviour of runs 5 and 8.
+        print(f"[WARNING] only {labelled / total:.0%} of the cell area labelled (< {min_labelled:.0%}): no regions created")
+        return
 
     srams = []
     for e in range(engines):
