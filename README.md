@@ -122,7 +122,8 @@ Turning the circuit into a physical layout was the hardest part, for one reason:
 | 14 | back to run 8's arrangement, with the faster logic and stricter repair settings | **First complete success**, at a slightly slower clock (about 36 MHz guaranteed). |
 | 15 | the same, and let the placement tool give priority to the slowest signals ("timing-driven placement") | **The biggest single improvement:** 6 billionths of a second gained, because the tool pulled the cells of the slow signals together. |
 | 16 | the same at 50 MHz | **Our final version:** 50 MHz guaranteed in all conditions. |
-| 17 | put the memories where the placement tool naturally puts each engine (two at the top, two at the bottom) | **Worked:** 2 billionths of a second better than run 14. Combined with run 15's method at 50 MHz, it is our last experiment. |
+| 17 | put the memories where the placement tool naturally puts each engine (two at the top, two at the bottom) | **Worked on its own:** 2 billionths of a second better than run 14. |
+| 18 | run 17's memory positions together with run 15's method, at 50 MHz | **Did not work:** one wiring error was left, and it was slower than run 16. Run 15's method already pulls the slow signals together, so moving the memories added nothing except more left-to-right wires. Run 16 stays our final version. |
 | from run 14 on | always run a known-good version next to every experiment | **Worked:** a failed experiment can no longer cost progress. |
 
 ## Competition requirements

@@ -150,9 +150,9 @@ Every x position is 3.36 + k x 44.96 um (k = 5, 9, 27, 21), so each macro's powe
 |---|---|---|
 | `exp-2x2` | SRAMs as drawn, 28 ns | global routing left 150 small overflows (run 3 had 11,151) and the fail-fast setting stopped it; yet total wire (2.57 m) and Metal3 use (58%) were both below run 8 |
 | 17 (`exp-2x2b`) | the same, overflow left to detailed routing | **passes**: detailed routing cleared it (64, 52, 6, 0 violations); slow-corner slack **+5.51 ns** at 28 ns (run 14: +3.52) |
-| 18 (`exp-2x2-td-20`) | 2 x 2 SRAMs + timing-driven placement at 20 ns | running; adopted only if it beats run 16 on every check |
+| 18 (`exp-2x2-td-20`) | 2 x 2 SRAMs + timing-driven placement at 20 ns | **failed**: one detailed-routing violation left (global route: Metal3 63% with 315 overflows); timing slack +0.67 ns, below run 16's +0.92 ns. Not adopted |
 
-**What runs 14, 15 and 17 separate.** At the same 28 ns: moving the SRAMs to the engines' natural places gains about 2 ns; timing-driven placement gains about 6 ns.
+**What runs 14, 15 and 17 separate.** At the same 28 ns: moving the SRAMs to the engines' natural places gains about 2 ns; timing-driven placement gains about 6 ns. **The two do not add up (run 18):** timing-driven placement already pulls the critical cells together, so the SRAM move brought no further gain and its extra Metal3 traffic left one wiring error. Run 16 stays the design of record.
 
 ## 6. The design of record (run 16)
 
@@ -190,7 +190,7 @@ The reports are in `reports/pnr`, `reports/sta`, `reports/precheck` and `reports
 | 18 | Hub region at the top centre | shorter buses to the host interface | predicted 129% on the worst cut line | no (stopped) |
 | 19 | Global-route derate 25% (from 30%) | more capacity per tile | only in run 13 (cancelled) | no |
 | 20 | Timing-driven global placement | shorten the critical wires softly | +6 ns in the slow corner | yes |
-| 21 | SRAMs at the engines' natural places (2 x 2) | shorter SRAM-to-engine wires without fences | +2 ns, routes with detailed-routing cleanup | being combined with 20 (run 18) |
+| 21 | SRAMs at the engines' natural places (2 x 2) | shorter SRAM-to-engine wires without fences | +2 ns on its own (run 17); combined with timing-driven placement (run 18) it left one wiring error and less slack | no |
 | 22 | GitHub Pages for the layout viewer | the `viewer` job publishes the layout | enabled; viewer passes | yes |
 
 ## 8. What we learned
