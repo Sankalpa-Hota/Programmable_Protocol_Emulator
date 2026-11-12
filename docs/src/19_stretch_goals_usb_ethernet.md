@@ -36,7 +36,52 @@ A minimum Ethernet frame is 64 bytes after the preamble (destination, source, ty
 | C. Packet buffer in a stopped engine's program memory | an engine reads and writes data words in another engine's 64 x 16 SRAM | 128 bytes | new instructions and a memory port path; enough for a full minimum frame each way |
 | D. Faster host link (clk / 4 for writes) | twice the host bandwidth | unchanged | the host must sample faster; with A, close to 10 Mbit/s but with no margin |
 
-The recommendation is made after the USB work, with area and timing measured for the chosen option on a branch, like every other change.
+### Decision: option C, packet buffer in a stopped engine's program memory
+
+Made after the step 3 measurement: with today's FIFOs and host link at most 7 words (14 bytes on the wire) leave without a gap, and a minimum frame is 72 bytes on the wire (preamble and delimiter 8, frame 64 including the 4-byte checksum).
+
+| Option | Bytes one engine can hold | Minimum frame (72 bytes on the wire) | New storage | Main cost |
+|---|---|---|---|---|
+| A. FIFO join | 16 | no | none | two FIFOs read as one: small, but far too little |
+| B. FIFO chaining | 64 with all eight FIFOs | no (and leaves no FIFO for the other direction or other engines) | none | 16-bit paths from every FIFO to every engine: the widest new wiring of all options |
+| **C. packet buffer** | **128 (64 x 16 SRAM)** | **yes, with 56 bytes to spare** | **none: the memory macro already exists** | an address and data path from each engine to its partner's memory, a 6-bit pointer and four instructions |
+| D. faster host link | unchanged (16) | no: even at exactly 10 Mbit/s there is no margin, and the host must sample faster | none | the host interface's timing changes |
+
+Why C:
+
+- **Enough room.** It is the only option that holds a whole minimum frame (128 > 72 bytes).
+- **No new storage.** The SRAM bits already exist, and a stopped engine's memory is idle. SRAM bits are much smaller than flip-flops (a FIFO word is 16 flip-flops).
+- **No new host path.** The host already writes and reads the memory of a stopped engine (07 Host interface). It fills the frame at its own speed before the start and reads a received frame after the end, so the slow host link no longer matters.
+- **Short new wiring.** Engines are paired (0 with 1, 2 with 3), so each memory gets only one extra user.
+
+The cost is that the partner engine must be stopped while its memory is borrowed. With four engines that still leaves two engines running other protocols.
+
+How it works (branch `eth-pbuf`, built on `demo-usb`; results in section 5):
+
+- **Ownership.** While engine e^1 is stopped and the host is not using its memory, engine e may use that memory through a 6-bit pointer.
+- **Four instructions** (opcode 11):
+
+| Instruction | Effect |
+|---|---|
+| `mem read` | OSR = word at the pointer, pointer + 1 |
+| `mem write` | word at the pointer = ISR, ISR cleared, pointer + 1 |
+| `mem seek n` | pointer = n |
+| `mem tell` | X = pointer, so a receive program can report the length |
+
+- **Stalls.** An instruction stalls while the memory is not free. A read also stalls for the one clock after the pointer moves, because the SRAM answers one clock after its address.
+
+### Alternatives kept for later optimisation
+
+| Idea | What it would give | When it is worth it |
+|---|---|---|
+| Ring buffer on C (the host refills one half while the engine sends the other) | frames longer than 128 bytes: up to about 2 x 128 bytes, because the line drains twice as fast as the host fills | frames of more than 128 bytes |
+| C over two or three stopped memories | 256 or 384 bytes | when more engines can be stopped |
+| D together with C | a faster host link raises the ring-buffer limit | if the host interface timing has margin |
+| A (FIFO join) | double FIFO depth for every one-direction protocol, at little cost | jitter-sensitive protocols at high rates |
+| Read enable only while a buffer instruction is near (as on branch `ppa-sram`) | no SRAM read power while nothing is borrowed | when merged with the PPA work |
+| Hardware preamble and checksum (CRC32) append in the line coder | frees 4 words of the buffer and the host's CRC32 work | full MAC behaviour |
+| Manchester receive in the line coder | 10BASE-T receive (today the coder decodes NRZ and NRZI only) | needed for Ethernet receive, see step 5 |
+
 
 ## 4. Plan
 
@@ -45,7 +90,8 @@ The recommendation is made after the USB work, with area and timing measured for
 | 1 | USB low-speed **send**: a program that sends SYNC, a token packet with CRC5 and a data packet with CRC16, then end of packet; an independent USB receiver model (NRZI decode, de-stuffing, SYNC, PID check, CRC5 and CRC16 check, end of packet) | none |
 | 2 | USB low-speed **receive**: the model sends data packets, including bytes that force bit stuffing; the chip decodes them with clock recovery and checks the CRC16 residue | none |
 | 3 | 10BASE-T **link pulses and a short burst**: Manchester at 40 MHz, preamble and start delimiter, checked by an independent Manchester decoder | none |
-| 4 | 10BASE-T **full frames** both ways, with the CRC32 checked by the model | the option chosen in section 3 |
+| 4 | 10BASE-T **full frames** sent from the packet buffer, with the CRC32 checked by the model; a receive program that stores words in the buffer (tested with USB) | option C (section 3) |
+| 5 | 10BASE-T **receive** | Manchester decoding in the line coder |
 
 ## 5. Results
 
