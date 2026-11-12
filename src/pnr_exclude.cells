@@ -1,5 +1,4 @@
 # The PDK's default list (libs.tech/librelane/sg13cmos5l_stdcell/pnr_exclude.cells) ...
-sg13cmos5l_lgcp_1
 sg13cmos5l_sighold
 sg13cmos5l_slgcp_1
 sg13cmos5l_sdfbbp_1
