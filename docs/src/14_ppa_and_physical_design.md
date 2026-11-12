@@ -112,32 +112,39 @@ What the tables teach:
 | # | Idea | Verdict | Reason / evidence |
 |---|---|---|---|
 | D1 | Macros along the bottom edge, flipped so their pins face the logic, on the power-column grid | ADOPT | Follows the Tiny Tapeout CMOS5L SRAM recipe; I/O pins are on the top edge, so the macro row is far from the pins and leaves the top area for the host interface. |
-| D2 | Placement density (PL_TARGET_DENSITY_PCT 60) | EVALUATE | With about 30% utilisation, lower density spreads cells and eases routing; higher density shortens wires. Tune after the first run. |
-| D3 | Each engine's logic near its own macro | EVALUATE | Global placement does this automatically through connectivity; check the placement image. Region constraints if not. |
-| D4 | Hold-fix buffers | EVALUATE | Check the hold repair count in the reports. |
+| D2 | Placement density | ADOPTED 45 | Run 3 at 60 could not route (Metal3 95%); 45 with area-oriented synthesis routes cleanly (Metal3 64% in run 8). |
+| D3 | Each engine's logic near its own macro | ADOPTED (run 10) | Not automatic: all 52 failing paths of run 8 started at `imem1`. Macros spread one per quarter of the die, plus per-engine placement regions during global placement (section 11). |
+| D4 | Hold-fix buffers | MEASURED | The flow inserts them (about 3,000 in runs 5 and 8); hold met in every corner. |
 | D5 | Antenna diodes | ADOPT (flow default) | Precheck must pass. |
-| D6 | IR drop | ADOPT check | The SRAM recipe says check the IR drop report shows all VPWR/VGND shapes connected. |
+| D6 | IR drop | MEASURED | Run 8: worst-case drop 0.11 mV (0.01% of the supply); all power shapes connected through the stripe step. |
 | D7 | Gate-level simulation on the routed netlist | ADOPT | Required by the competition FAQ ("strongly recommended"); the gl_test job runs `test/`. |
+| D8 | Inputs on one side of the die, outputs on the other | NOT ALLOWED | Tiny Tapeout fixes the pins: the flow applies the template's pin layout, all 24 user pins plus clock and reset on the top edge at about x = 50 to 190 um, in a fixed order. Moving them fails the precheck. What we control is where the logic that uses them sits: the host interface and pin crossbar are top-level logic, placed in the band along the top edge next to the pins. |
+| D9 | SRAM macros in the middle of the die | REJECTED | A macro blocks routing over itself. In the middle, the four macros (about 950 um wide together) would cut the logic in two, and every wire crossing them would detour on Metal3, the only horizontal signal layer, which was the bottleneck in run 3. Along the bottom edge the logic stays one block and the macro pins face it. |
+| D10 | Rotate the macros (90 degrees) | REJECTED | The macro's power pins are vertical Metal4 columns that must sit under the tile's vertical Metal4 stripes; a rotated macro has horizontal columns that no stripe can reach. Orientation FS (flipped) keeps the columns vertical and turns the signal pins toward the logic. Standard cells are placed one by one, so there is no "module" to rotate. |
+| D11 | Decoupling capacitors | ADOPTED (flow default) | The flow fills free space with `sg13cmos5l_decap_*` cells; with a 0.01% IR drop the supply is solid. |
 
 ### The floorplan
 
-The floorplan is where the big pieces sit on the die. The figure is drawn to scale (1 unit = 100 um). The die is 1724.16 x 710.64 um. The four SRAM macros (236.8 x 64.36 um each) sit side by side along the bottom edge at x = 3.36, 273.12, 542.88 and 812.64 um (y = 3.78 um), flipped (orientation `FS`) so their pins face up toward the logic. The Tiny Tapeout I/O pins are on the top edge, between about x = 50 and x = 190 um. The standard-cell logic (engines, FIFOs, registers, host interface) is placed by the tool in the space above and beside the macros. The light vertical lines are the tile's Metal4 power stripes, every 44.96 um (`FP_PDN_VPITCH`), matched to the SRAM power columns (positions drawn approximately).
+The floorplan is where the big pieces sit on the die. The figure is drawn to scale (1 unit = 100 um). The die is 1724.16 x 710.64 um. The four SRAM macros (236.8 x 64.36 um each) sit along the bottom edge at y = 3.78 um, one centred in each quarter of the die, at x = 93.28, 542.88, 947.52 and 1397.12 um (until run 8 they sat side by side at x = 3.36, 273.12, 542.88 and 812.64 um; see section 11). They are flipped (orientation `FS`) so their pins face up toward the logic. The shaded columns are the engine placement regions used during global placement: each engine's cells start in the column above its own SRAM (section 11). The band along the top edge holds the top-level logic (host SPI interface, global registers, pin crossbar) next to the Tiny Tapeout I/O pins, which are on the top edge between about x = 50 and x = 190 um. The light vertical lines are the tile's Metal4 power stripes, every 44.96 um (`FP_PDN_VPITCH`), matched to the SRAM power columns (positions drawn approximately).
 
 ```schemdraw
 for k in range(39):
     x = 0.0615 + 0.4496 * k
     d += elm.Line().at((x, 0)).to((x, 7.1064)).color('#d5dde8').linewidth(0.6)
 d += elm.Rect(corner1=(0, 0), corner2=(17.2416, 7.1064)).at((0, 0)).theta(0).color('#1d2b3a')
-for n, x in enumerate([3.36, 273.12, 542.88, 812.64]):
+for n, x in enumerate([93.28, 542.88, 947.52, 1397.12]):
     d += elm.Rect(corner1=(x / 100, 0.0378), corner2=(x / 100 + 2.368, 0.0378 + 0.6436), fill='#fff4e5').at((0, 0)).theta(0).color('#c98a1c')
     d += elm.Label().at((x / 100 + 1.184, 0.36)).label('imem%d SRAM' % n, fontsize=9)
 d += elm.Line().at((0.5, 7.1064)).to((1.9, 7.1064)).color('#1f4e8c').linewidth(5)
 d += elm.Label().at((1.2, 7.5)).label('I/O pins (x 50 to 190 um)', fontsize=9)
-d += elm.Label().at((8.6, 4.0)).label('standard-cell logic: 4 engines, FIFOs, registers, host SPI', fontsize=10)
+for n, (x0, x1) in enumerate([(0.0288, 4.3632), (4.3632, 8.6352), (8.6352, 12.9072), (12.9072, 17.2128)]):
+    d += elm.Rect(corner1=(x0 + 0.05, 0.75), corner2=(x1 - 0.05, 5.6), fill='#eef4fb').at((0, 0)).theta(0).color('#8fb4e3')
+    d += elm.Label().at(((x0 + x1) / 2, 3.2)).label('engine %d' % n, fontsize=10)
+d += elm.Label().at((8.6, 6.3)).label('top band: host SPI, registers, pin crossbar', fontsize=10)
 d += elm.Label().at((8.6, -0.45)).label('die 1724.16 x 710.64 um (8 x 4 tiles)', fontsize=9)
 ```
 
-Why this arrangement (verdict D1 above): the macros are far from the pins, so the top area stays free for the host interface and the pin crossbar; flipping the macros points their pins at the logic so their wires are short.
+Why this arrangement (verdicts D1, D3 and D8 to D10 above): the macros are far from the pins, so the top band stays free for the host interface and the pin crossbar; flipping the macros points their pins at the logic so their wires are short; one macro per quarter gives each engine its own column, so the paths that start at an SRAM output (all the critical ones) stay inside one column.
 
 ## 6. Capability per area (what extra area buys)
 
@@ -174,6 +181,7 @@ Global routing | plan wires per tile -then-> Detailed routing | exact wires and 
 | 6 | 341646f | cancelled by us | Queued for hours during a GitHub Actions outage; it had the old 20 ns settings and would have failed like run 5 | none |
 | 7 | f8a87b3 | failed after 15 min at step 45 (post-routing timing repair) | Steps 1-44 passed, including the new slew/cap repair after global routing (step 42). The post-routing timing repair then upsized and added cells and re-ran global routing, which ended with overflow (`GRT-0116`), so `GRT_ALLOW_CONGESTION` 0 stopped the run as designed | Run 8: `RUN_POST_GRT_RESIZER_TIMING` 0, keep step 42 and the 25 ns period |
 | 8 | c4a3adf | full flow finished in 2 h 11 min, then failed the setup check by a small margin | Routing clean (0 DRC after detailed routing, no global-route overflow, Metal3 63.7%), LVS clean, 0 antenna violations, hold met. Setup: typical +9.01 ns, fast +14.61 ns, slow **-0.77 ns** on 52 paths, all from `imem1` into engine 1's receive FIFO words (40), pin directions (10) and pin values (2). The worst path ran through `buf_1` fanout chains with 1.0 to 1.6 ns slews: the library's slew limit is 2.5 ns, so the repair step never touched them | Run 9: `CLOCK_PERIOD` 28, `MAX_TRANSITION_CONSTRAINT` 1.0, `PL_RESIZER_SETUP_SLACK_MARGIN` 0.5 |
+| 9 | 9b89ac3 | cancelled by us after a few minutes | Stopped to first optimise the RTL timing paths (section 10) and to keep each engine next to its own SRAM (section 11), so the next run tests all the improvements together | Run 10: RTL path optimisation, macros one per quarter, engine placement regions, plus the run 9 settings |
 
 Run 4 to run 5 used the engine slices, the area-oriented synthesis and placement density 45, and two "fail fast" settings in `src/config.json`: `GRT_ALLOW_CONGESTION` 0 (global routing stops the run if any overflow remains, so a congested floorplan costs about an hour instead of six and still leaves the full reports) and `DRT_OPT_ITERS` 40 (caps detailed routing). Together they turned a run that could not route in 6 hours into one that routes cleanly in 1.5 hours.
 
@@ -236,7 +244,7 @@ Run 8 proved the routing and the RTL fix: the slow-corner worst slack went from 
 
 The design-side lever, a fetch pipeline stage after the SRAM, stays in reserve (alternatives table above): it would remove the SRAM's 5.4 ns from every path but changes the cycle timing of every program.
 
-Run 9's results will be added here.
+Run 9 was cancelled before it finished; run 10 adds the RTL optimisation of section 10 and the engine regions of section 11 to these three settings. Its results will be added here.
 
 ### Diagnosis of run 3
 
@@ -296,3 +304,89 @@ These rules come from the run 3 diagnosis and from general place-and-route pract
 | R3 | Use area-oriented synthesis | A delay-oriented script upsizes cells and duplicates logic to shorten paths; every extra cell adds pins and wires. Its timing benefit is not needed if static timing of the area-oriented netlist still meets the 20 ns clock; that is checked in the same run. | `SYNTH_STRATEGY` `AREA 0` in `src/config.json` (was the default DELAY 4). |
 | R4 | Keep a halo around every macro | A halo is a ring around a macro where no standard cells are placed. It leaves room for the wires that reach the macro's pins and for wires that go around the macro; without it, cells crowd the macro edge and its pins become a hot spot. | Macros sit on the bottom edge with their pins facing the logic (section 5, D1); no explicit halo is set in `src/config.json` yet; it is a candidate if the next run shows hot spots at the macro edges. |
 | R5 | Derate global-routing capacity by 10-15% | Global routing only counts tracks; detailed routing also needs room for vias, pin access and spacing rules. If global routing is allowed to fill a layer to 100%, detailed routing has nothing left to work with. Telling the global router that each layer has 10-15% fewer tracks makes it spread wires early. | Run 3's global route filled Metal3 to 95% and detailed routing stalled for hours; the next run stops early on any overflow (`GRT_ALLOW_CONGESTION` 0). A capacity derate is not set in `src/config.json` yet; it is the next setting to add if global routing passes only with a nearly full layer. |
+
+## 10. RTL timing optimisation (before run 10)
+
+Run 8's 52 failing paths ended in the receive FIFO (40), the pin directions (10) and the pin values (2), all starting at the instruction coming out of the SRAM. Before changing anything more in the flow, the engine RTL was searched for logic that is deeper than it needs to be on those paths. Every change had to keep the behaviour bit for bit, and every change was measured.
+
+**How it was measured.** Each version of the engine was synthesized with the IHP liberty and the same area-oriented ABC script the flow uses. `scripts/path_depth.py` then counts, for every register, the number of cells on the longest path from the `instr` input to its flip-flops. No timing engine runs locally, but on a fixed cell library and mapping script, fewer cells on a path means a faster path. Results: `reports/synth/rtl_opt/depth.txt`.
+
+**How it was proven equal.** `scripts/equiv_engine.sh` runs a formal equivalence check in Yosys: registers of the old and new engine are matched by name, then every next-state and output function is proven equal by SAT (`equiv_simple`, `equiv_induct`). Result for the chosen version: 1446 of 1446 equivalence points proven, 0 unproven. The full simulation regression then ran on the new RTL as well (section 8 of 11 Verification).
+
+| Change | Before | After | Why it is faster or smaller |
+|---|---|---|---|
+| A. Mask of n ones | `(1 << n) - 1`: a shifter and a subtractor | thermometer code, bit k = `n > k` | 16 small comparators in parallel instead of two blocks in series |
+| B. Mask for IN and OUT | `lowmask(arg + 1)` | `nmask`, bit k = `arg >= k` | no adder in front of the mask |
+| C. Shift by n = arg + 1 | `x << n`, `x >> n` | `(x << 1) << arg`, `(x >> 1) >> arg` | the 1-bit shift is wiring; the shifter's select lines come straight from the instruction |
+| D. Rotate for the pin-write unit | `(v << s) or (v >> (16 - s))` | upper half of `{v, v} << s` | one shifter, no subtractor |
+| E. CRC width mask | OR of 32 shifted copies of POLY | suffix-OR chain, 31 OR2 gates | far fewer gates; POLY is configuration, so the chain's depth never matters |
+| F. Right-justify a pushed word with a register-controlled shifter | `push_raw >> (16 - push_cnt)` | `{in_val, isr} >> (16 - isr_cnt)` | rejected: see the table below |
+
+Longest path from the instruction (cells), per destination register:
+
+| Register | Original | A+B+D+E | C alone | F alone | All six | **Chosen: A to E** |
+|---|---|---|---|---|---|---|
+| receive FIFO words | 45 | 39 | 47 | 49 | 50 | **37** |
+| ISR | 30 | 29 | 31 | 47 | 49 | **31** |
+| OSR | 29 | 30 | 30 | 45 | 47 | **31** |
+| pin directions | 48 | 44 | 52 | 43 | 43 | **44** |
+| pin values | 47 | 45 | 50 | 42 | 42 | **42** |
+| CRC | 38 | 34 | 36 | 33 | 32 | **35** |
+| deepest of all | 48 | 45 | 52 | 49 | 50 | **44** |
+| engine area (um^2) | 67,873 | 67,977 | 67,794 | 69,416 | 69,481 | **67,928** |
+
+What the numbers say:
+
+- **A to E together are the winner**: the deepest path drops from 48 to 44 cells and the receive-FIFO path (most of run 8's failures) from 45 to 37, for 55 um^2 more per engine (0.08%).
+- **C alone looks worse** (52), but with A, B, D and E it gives the best result. Logic synthesis restructures the whole cone, so changes must be measured in combination, not one by one.
+- **F was rejected although it is correct**: it turns two shifters in series into two in parallel, but with it the synthesis tool restructured the shared shift logic: the paths into the ISR and OSR became 17 to 19 cells deeper, and the engine grew by 1,600 um^2. It is a good example of why every "obvious" optimisation is measured.
+
+**Ideas checked and not used:**
+
+| Idea | Why not |
+|---|---|
+| One-hot state encoding | The only state machine is the host SPI's 3-state byte sequencer, which is shallow and not timing-critical; one-hot would add a flop for nothing. The engine has no state machine; its "states" are the instruction being executed. |
+| One-hot decoded opcode register | Would need the instruction one clock earlier, which is a fetch pipeline stage (section 12). |
+| Remove the reset from the FIFO data flops (smaller, one gate less on the write path) | A host read of an empty FIFO would return an unknown value, and the competition rules require a known state after `rst_n`. |
+| Adder trees and multipliers | The engine has no multiplier and no multi-operand sums; its arithmetic is single counters and comparisons, already single adders. |
+
+## 11. Engine placement regions (run 10)
+
+**The problem.** Global placement puts cells where their wires are shortest overall, but nothing told it that engine e's logic belongs above SRAM e. With the four macros side by side on the left 1,050 um of the die, the engines' logic could spread anywhere. All of run 8's remaining failing paths started at `imem1`.
+
+**The method.** Two custom flow steps, `Project.EngineRegions` and `Project.ClearEngineRegions`, in `librelane_plugin_engine_regions.py` and `odb_engine_regions.py`:
+
+```hflow
+Netlist | flat, generated names -label-> Engine regions | cells to columns | you -fence-> Global placement | engines in columns -then-> Clear regions | fences removed -then-> Repair and CTS | whole core free
+```
+
+1. **Find each engine's cells.** Synthesis flattens the design, so most cells have generated names like `_24655_`, but many nets keep their RTL names (`eng[1].u_slice.u_eng.isr`, `imem1.addr`, `u_host.cmd`). Those nets seed the labels. A cell takes the label carried by at least 75% of its labelled nets, then an unnamed net takes the label of at least 75% of its labelled cells, and this repeats until nothing changes (8 passes). Nets with more than 40 pins (clock, reset, the configuration write bus) never vote, so they cannot pull cells from one engine into another. A cell that touches several engines (the pin crossbar, the register read multiplexer) gets no majority and stays top-level. Tried offline on run 8's netlist: 98% of the cells get an engine, and the four engines come out within 8% of each other.
+2. **One region per engine.** The column above SRAM e, split halfway between neighbouring macros (about 430 um wide), from the bottom of the core up to the height that gives the engine's cells 36% utilisation (below the 45% placement density, with room for the placer's routability inflation). The band along the top edge stays free for the top-level logic next to the pins.
+3. **Only during global placement.** OpenROAD treats regions as fences: cells of a region must stay inside, and cells outside may not enter (checked in the OpenROAD source: `gpl` places each region's group separately and blocks the region for all others; `dpl` refuses a non-member inside a region). The resizer does not put the buffers it adds into a region, so with fences left in place, an engine's repair and hold buffers (about 9,000 in run 8) would be pushed outside its own column. The regions are therefore removed right after global placement: the engines keep their clustered positions, and every later step works on the whole core.
+
+**Why the macros moved.** A column needs room: an engine is about 80,000 um^2 of cells, which at 36% needs about 220,000 um^2, a column about 430 um wide and 550 um tall. With the macros side by side the columns would be 270 um wide and would not fit under the top band. One macro per quarter, at x = 3.36 + k x 44.96 um (k = 2, 12, 21, 31), keeps every macro on the power-stripe grid and gives four equal columns.
+
+| Option | Verdict |
+|---|---|
+| Regions only during global placement (chosen) | Engines start next to their SRAM; buffers and legalisation are free |
+| Fences for the whole flow | Rejected: repair, CTS and hold buffers would be pushed out of the engine columns |
+| Timing-driven placement (`PL_TIMING_DRIVEN`) | Kept off: it pulls critical cells together and re-crowds Metal3, the run 3 problem |
+| Keep the hierarchy in synthesis and place by module | Rejected: blocks optimisation across module borders (more area) and is not needed, since the net names already identify the engines |
+
+## 12. Buffers, inverters, fan-out and pipelining
+
+**Buffers and inverters are inserted by the flow, under limits we set.** The resizer (OpenROAD `repair_design` and `repair_timing`) adds buffers and inverter pairs, splits high fan-out nets, clones gates that drive many loads, and upsizes or downsizes cells; the hold repair adds delay buffers on paths that are too fast. Hand-placed buffers in the RTL would be removed or resized by synthesis anyway. What we control are the limits:
+
+| Setting | Value | Effect |
+|---|---|---|
+| `MAX_FANOUT_CONSTRAINT` | 10 | no net drives more than 10 inputs; larger nets get a buffer tree |
+| `MAX_TRANSITION_CONSTRAINT` | 1.0 ns (from run 9) | slow nets get upsized drivers or buffers (the library alone allows 2.5 ns, which left slow `buf_1` chains on the critical paths of run 8) |
+| `PL_RESIZER_SETUP_SLACK_MARGIN` | 0.5 ns (from run 9) | timing repair after clock-tree synthesis aims for 0.5 ns of spare time, to absorb the real wires added by routing |
+| `PL_RESIZER_HOLD_SLACK_MARGIN` | 0.1 ns | hold buffers until every short path has 0.1 ns to spare; hold has been met in every corner since run 5 |
+| `RUN_POST_GRT_DESIGN_REPAIR` | on | slew and capacitance repair again with real global-route wires |
+| `RUN_POST_GRT_RESIZER_TIMING` | off | tried in run 7: its re-route overflowed Metal3 |
+
+**Fan-in.** Wide functions (the 8-way source multiplexer, the 16-bit compares, the pin-write merge) are already balanced trees after synthesis. The RTL changes in section 10 removed the adders and subtractors that sat in front of shifter and mask select lines, which is the fan-in problem that synthesis cannot fix by itself.
+
+**Pipelining: checked, not needed for this tape-out.** The only stage that would remove the SRAM's 5.4 ns (slow corner) from every path is a fetch register between the SRAM and decode. It would make every jump, wait and pin event one clock later, change the cycle timing of every program and of the reference model, and add about 64 flops. With the RTL optimisation, the engine regions and the 28 ns sign-off, run 8's numbers give at least about 2 ns of margin in the slow corner even before the RTL and placement improvements. A fetch stage stays the documented next step if a faster worst-case clock is ever needed. Other pipeline cuts (between decode and the pin-write unit, or before the FIFO write) would split a single instruction across two clocks, which breaks the one-instruction-per-tick timing that protocols depend on.
+

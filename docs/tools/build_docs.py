@@ -17,7 +17,7 @@ from pygments.formatters import HtmlFormatter
 TOOLS = pathlib.Path(__file__).resolve().parent
 DOCS = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
-import build_qb as B, figs
+import page_base as B, figs
 
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 CSS = figs.CSS + """

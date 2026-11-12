@@ -29,7 +29,7 @@ RTL and tests | done, verifying -then-> Flow integration | SRAM macros, routing 
 | Use `rst_n` to reach a known state (flops do not start at 0) | Every flop that matters is reset synchronously; program memory is loaded by the host after reset | done in RTL, checked in gate-level simulation (to do) |
 | Program reloaded after the design is reselected | Host loads the program after every reset; documented | done |
 | 24 digital pins: 8 in, 8 out, 8 bidirectional + clk + rst_n | Pin plan in 01 Architecture and instruction set, section 2 | done |
-| Clock that closes timing after place and route; 60 MHz confirmed OK | Run 5 routed cleanly and met 20 ns (50 MHz) in the typical and fast corners (+4.26 ns typical); the slow corner (1.08 V, 125 C) needed a fix: line-coder path cut in the RTL, sign-off at 28 ns (35.7 MHz worst case; typical about 62 MHz), slew limit and setup margin in repair (PD2 in 13 Issue log, section 7 of 14 PPA and physical design) | in progress (run 9) |
+| Clock that closes timing after place and route; 60 MHz confirmed OK | Run 8 routed cleanly; typical corner about 62 MHz; slow corner -0.77 ns at 25 ns. Fixes: slew limit and setup margin in repair, RTL depth cut (D15), one macro per quarter with engine placement regions (D14), sign-off at 28 ns (35.7 MHz worst case) | in progress (run 10) |
 | Deadline January 18, 2027 | | |
 
 ## Submission contents
@@ -39,7 +39,7 @@ RTL and tests | done, verifying -then-> Flow integration | SRAM macros, routing 
 | Public repo link | GitHub (private until submission, which is allowed) | to do |
 | RTL | `src/` | done, verifying |
 | Tests | `tb/` (IP, block, chip, system levels) and `test/` (template cocotb test, also used for gate level) | in progress |
-| Passing GDS / precheck from the Tiny Tapeout flow | GitHub Actions `gds` workflow; four runs so far (14 PPA and physical design, section 7) | in progress (flow integration) |
+| Passing GDS / precheck from the Tiny Tapeout flow | GitHub Actions `gds` workflow; runs 1 to 9 in 14 PPA and physical design, section 7; run 8 passed everything except slow-corner setup by 0.77 ns | in progress (run 10) |
 | Architecture and instruction set documentation | 01 Architecture and instruction set + per-block docs, built into PDFs | in progress (docs in PDFs) |
 | Assembler or toolchain with example programs | `sw/pemu/asm.py`, `sw/examples/*.pasm` | assembler done, examples in progress |
 | Write-up of the verification approach | 11 Verification | in 11 |
@@ -49,10 +49,10 @@ RTL and tests | done, verifying -then-> Flow integration | SRAM macros, routing 
 
 | Criterion | Our answer | Status |
 |---|---|---|
-| Flexibility: protocols the chip was not designed for | Generic ISA; demonstrations beyond the core set (JTAG, SWD, PS/2, CAN-style framing, WS2812 LEDs) | planned |
-| Core protocols: UART, SPI, I2C | Example programs + system tests with independent protocol models | in progress |
-| Standard settings: common UART baud rates, SPI modes 0-3, I2C 100 and 400 kHz | System tests sweep these | planned |
-| Concurrent protocols, controller and target roles | 4 engines run at once; SPI and I2C target programs | planned |
+| Flexibility: protocols the chip was not designed for | Generic ISA; system tests beyond the core set: JTAG, PS/2, WS2812 LEDs, UART auto-baud | done for these; SWD and CAN-style framing planned |
+| Core protocols: UART, SPI, I2C | Example programs + system tests with independent protocol models (`tb/06_system`) | done |
+| Standard settings: common UART baud rates, SPI modes 0-3, I2C 100 and 400 kHz | System tests: UART at 115200 and 1 Mbaud and auto-baud, SPI modes 0 to 3, I2C at 100 and 400 kHz with clock stretching, NACK and repeated start | done |
+| Concurrent protocols, controller and target roles | 4 engines run at once (UART TX and RX concurrently; four random programs together at chip level); SPI target role with re-arm and abort; I2C controller | done for these; a UART + SPI + I2C at-once system test is planned |
 | Stretch: low-speed USB and 10 Mbit Ethernet, with line coding, CRC and clock recovery on chip | CRC unit (CRC5 / CRC16 / CRC32, width from polynomial) done; line coder (NRZI, bit stuffing, Manchester, receive clock recovery) in the RTL with engine-level directed tests | in progress |
 | Unique capabilities | Cycle timer for pulse measurement and auto-baud; edge waits; data justification; pin ownership; CRC width from polynomial | in progress |
 | What we would do differently from RP2040 PIO and TI PRU | 12 Design decisions, D12 | done |

@@ -144,6 +144,8 @@ In reflected form, the top set bit of POLY is always bit (width - 1): the x^0 te
 crc_mask = poly | (poly >> 1) | (poly >> 2) | ... | (poly >> 31);
 ```
 
+In gates this is a **suffix OR**: bit i of the mask is the OR of POLY bits 31 down to i. The RTL builds it as a chain, `crc_mask[31] = poly[31]` and `crc_mask[i] = crc_mask[i + 1] | poly[i]`: 31 two-input OR gates. The literal formula above asks the synthesis tool for 32 shifted copies ORed together (up to 32 inputs per bit), which it may not fully share. The chain is long (31 gates) but POLY is configuration that changes only when the host writes it, so the depth never matters for timing.
+
 Every CRC step and every `MOV crc` write is ANDed with `crc_mask`, so bits above the width are always 0.
 
 | CRC | Textbook polynomial | POLY (reflected) | `crc_mask` | Width |

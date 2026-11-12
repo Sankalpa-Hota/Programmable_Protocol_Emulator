@@ -1,4 +1,4 @@
-PEMU regression  2026-11-11 13:03
+PEMU regression  2026-11-11 18:01
 bench            runs       pass         coverage                       bugs
 01_fifo          9          9            100.0%                         2/2 caught
 02_sync          6          6            100.0%                         1/1 caught

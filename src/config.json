@@ -65,20 +65,27 @@
   "//": "Recipe from the Tiny Tapeout CMOS5L SRAM example (ttcodebot/ttihp-cmos5l-sram-example),",
   "//": "adapted from Ken Pettit's CMOS5L SRAM design: the stripe step below powers each macro",
   "//": "through the tile's Metal4 stripes. Four RM_IHPSG13_1P_64x16_c2 macros (236.8 x 64.36 um)",
-  "//": "side by side at the bottom, flipped (FS) so their pins face the logic, at x = 3.36 + 24n x 11.24 um",
-  "//": "so the stripes land on their power columns.",
+  "//": "along the bottom, flipped (FS) so their pins face the logic, at x = 3.36 + k x 44.96 um (k = 2, 12, 21,",
+  "//": "31) so the stripes land on their power columns (44.96 um = FP_PDN_VPITCH = 4 SRAM columns).",
+  "//": "Run 9 (2026-11-12): one macro centred in each quarter of the die, so each engine gets a column of",
+  "//": "about 430 um right above its own SRAM (Project.EngineRegions); before, the four macros sat side by",
+  "//": "side on the left 1050 um and engine 1's paths from imem1 failed setup in run 8.",
   "meta": {
     "flow": "Classic",
-    "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes" }
+    "substituting_steps": {
+      "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes",
+      "-OpenROAD.GlobalPlacementSkipIO": "Project.EngineRegions",
+      "+OpenROAD.GlobalPlacement": "Project.ClearEngineRegions"
+    }
   },
 
   "MACROS": {
     "RM_IHPSG13_1P_64x16_c2": {
       "instances": {
-        "imem0.u_sram": { "location": [3.36, 3.78], "orientation": "FS" },
-        "imem1.u_sram": { "location": [273.12, 3.78], "orientation": "FS" },
-        "imem2.u_sram": { "location": [542.88, 3.78], "orientation": "FS" },
-        "imem3.u_sram": { "location": [812.64, 3.78], "orientation": "FS" }
+        "imem0.u_sram": { "location": [93.28, 3.78], "orientation": "FS" },
+        "imem1.u_sram": { "location": [542.88, 3.78], "orientation": "FS" },
+        "imem2.u_sram": { "location": [947.52, 3.78], "orientation": "FS" },
+        "imem3.u_sram": { "location": [1397.12, 3.78], "orientation": "FS" }
       },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_64x16_c2.gds"],
       "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_64x16_c2.lef"],

@@ -96,20 +96,21 @@ Results from the latest run of `scripts/regress_all.sh` (see [reports/sim/summar
 | Chip | `tb/05_chip` | all four engines in lock step with four models inside the real top level; register map; pin ownership; program memory guard |
 | System | `tb/06_system` | protocol programs against independent device models at standard speeds |
 
-Every bench has 100% functional coverage, and every planted bug (`BUG_*` defines in the RTL) is caught. Each problem found on the way is written up in the issue log, with its cause, its fix and how it was caught.
+112 of 112 test runs pass, every bench has 100% functional coverage (190 of 190 bins), and every planted bug (23 `BUG_*` defines in the RTL) is caught. RTL optimisations are also proven equal to the previous version by a formal equivalence check (`scripts/equiv_engine.sh`). Each problem found on the way is written up in the issue log, with its cause, its fix and how it was caught.
 
 ## Repository map
 
 | Path | Content |
 |---|---|
-| `src/` | RTL: `project.v` (top), `pemu_engine.v`, `pemu_host_spi.v`, `pemu_fifo.v`, `pemu_sync.v`, `pemu_imem.v` |
+| `src/` | RTL: `project.v` (top), `pemu_slice.v`, `pemu_engine.v`, `pemu_host_spi.v`, `pemu_fifo.v`, `pemu_sync.v`, `pemu_imem.v`, `sram_bb.v`; flow settings `config.json` |
 | `sw/pemu/` | assembler, reference model, host-side helpers |
 | `sw/examples/` | protocol programs |
 | `tb/` | testbenches by level, shared helpers in `tb/common/` |
 | `test/` | Tiny Tapeout cocotb test (RTL and gate level), IHP SRAM simulation models |
 | `docs/` | architecture, verification, checklist, tools, issue log |
 | `reports/` | lint, simulation summaries, synthesis and flow reports |
-| `scripts/` | regression, coverage merge, area study |
+| `scripts/` | regression, coverage merge, area study, logic-depth measurement, formal equivalence check |
+| `librelane_plugin_*.py`, `odb_*.py` | custom flow steps: power stripes over the SRAM macros, per-engine placement regions |
 
 ## License
 

@@ -255,3 +255,26 @@ The RP2040 PIO is a block of four small state machines with a 9-instruction set 
 | 60 MHz | Supported by the demo board; gives 6 clocks per 10 Mbit/s bit for Manchester. | Stretch |
 
 Final choice after static timing in the Tiny Tapeout flow (see 14 PPA and physical design).
+
+## D14. Floorplan: one SRAM per quarter of the die, each engine placed above its own SRAM
+
+**Decision:** the four program-memory macros sit along the bottom edge, one centred in each quarter of the die (x = 93.28, 542.88, 947.52, 1397.12 um), and during global placement each engine's cells are confined to the column above its own macro; the regions are removed after global placement (14 PPA and physical design, section 11).
+
+| Option | What it gives | Verdict |
+|---|---|---|
+| Macros side by side on the left, no regions (runs 1 to 8) | Short macro row; the placer decides where each engine goes | Replaced: all 52 remaining failing paths of run 8 started at one macro |
+| **One macro per quarter plus engine regions during global placement** | Every critical path (SRAM output to engine registers) stays inside one 430 um column; the top band stays free for the host interface next to the pins | **Chosen** |
+| Regions kept for the whole flow | Same clustering | Rejected: the resizer's buffers are not region members and would be pushed out of the columns |
+| Macros in the middle of the die | Shorter distance to the top-level logic | Rejected: the macros would split the logic and force wires around them on Metal3, the only horizontal layer |
+| Inputs on one side, outputs on the other | Shorter pin wires | Not possible: Tiny Tapeout fixes all pin positions on the top edge |
+
+## D15. RTL written for depth, every change measured and proven
+
+**Decision:** on the critical paths, shift amounts and masks come straight from the instruction field (no adder or subtractor in front of a shifter's select lines), masks are thermometer codes, rotation uses a doubled vector, and the configuration-only CRC mask is a chain. Each change is kept only if the mapped netlist shows a shorter path, and the result is proven equal to the previous engine by a formal equivalence check (14 PPA and physical design, section 10).
+
+| Option | Measured | Verdict |
+|---|---|---|
+| **Masks and rotation rewritten, shifts by the instruction field (A to E)** | deepest path 48 to 44 cells, receive FIFO 45 to 37, area +0.08% | **Chosen** |
+| Also a register-controlled shifter for the pushed word (F) | paths into ISR and OSR 17 to 19 cells deeper, area +2.4% | Rejected |
+| Fetch pipeline stage | removes the SRAM delay from every path, but every jump and event one clock later | Not needed now; documented as the next step for a faster worst-case clock |
+

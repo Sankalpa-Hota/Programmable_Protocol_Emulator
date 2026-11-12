@@ -21,5 +21,6 @@ for d in "$ROOT"/tb/[0-9]*/; do
   [ $r1 -ne 0 ] && status=1
   [ $r2 -ne 0 ] && status=1
 done
+"$ROOT/scripts/scrub_paths.sh"   # no machine-specific paths in the committed logs
 cat "$SUM"
 exit $status

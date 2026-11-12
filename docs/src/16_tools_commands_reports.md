@@ -65,6 +65,7 @@ To run every bench in turn (all tests and seeds, then the planted-bug check) and
 
 ```bash
 scripts/regress_all.sh          # writes reports/sim/<bench>_regress.txt, <bench>_bugs.txt and summary.txt
+scripts/scrub_paths.sh          # (run by regress_all.sh) replaces the local repository path in logs with '.'
 ```
 
 ## Area study (local Yosys synthesis with the IHP liberty)
@@ -105,6 +106,18 @@ Measured: 68,295 um^2 (`baseline`) and 66,561 um^2 (`shared_v1`).
 ~/.local/bin/uv run --no-project python reports/synth/ablation/ablate.py no_crc       # one experiment
 ```
 
+**RTL timing optimisation: logic depth and formal equivalence** (14 PPA and physical design, section 10). Each engine version is mapped with the area-oriented script and written out as a netlist; `scripts/path_depth.py` counts the cells on the longest path from the instruction input to each register; `scripts/equiv_engine.sh` proves two engine versions equal.
+
+```bash
+ENGINE_SRC=reports/synth/rtl_opt/pemu_engine_before.v scripts/synth_engine.sh rtlopt_before
+scripts/synth_engine.sh rtlopt_after                                    # src/pemu_engine.v
+python3 scripts/path_depth.py pdk/sg13cmos5l_stdcell_typ.lib \
+    before=reports/synth/engine_map_rtlopt_before.v after=reports/synth/engine_map_rtlopt_after.v
+scripts/equiv_engine.sh reports/synth/rtl_opt/pemu_engine_before.v     # gold; gate = src/pemu_engine.v
+```
+
+Measured: deepest instruction-to-register path 48 to 44 cells, receive-FIFO path 45 to 37, engine area 67,873 to 67,928 um^2; equivalence 1446 of 1446 points proven.
+
 ## Tiny Tapeout flow on GitHub Actions
 
 Every `git push` starts the workflows in `.github/workflows/`. They come from the Tiny Tapeout IHP Verilog template and use the actions of `TinyTapeout/tt-gds-action` at tag `ttihp27a`.
@@ -121,6 +134,20 @@ The flow's inputs are `info.yaml` (tiles `8x4`, top module, source files) and `s
 ```bash
 gh run list --workflow gds --limit 5
 gh run download <run-id> --name GDS_logs --dir <folder>
+```
+
+**Project flow steps.** Three custom steps are loaded from the repository root (LibreLane imports every `librelane_plugin_*.py` there) and inserted by the `meta` block of `src/config.json`:
+
+| Step | File | Where in the flow | What it does |
+|---|---|---|---|
+| `Project.ExtendPowerStripes` | `librelane_plugin_sram_pdn.py`, `odb_stripes.py` | after `OpenROAD.GeneratePDN` | draws the tile's Metal4 power stripes over the SRAM macros' power columns (Tiny Tapeout CMOS5L SRAM recipe, from Ken Pettit's design) |
+| `Project.EngineRegions` | `librelane_plugin_engine_regions.py`, `odb_engine_regions.py create` | before `OpenROAD.GlobalPlacementSkipIO` | labels every cell with its engine and gives each engine a placement region above its own SRAM |
+| `Project.ClearEngineRegions` | same, `odb_engine_regions.py clear` | after `OpenROAD.GlobalPlacement` | removes the regions so repair, CTS and detailed placement use the whole core |
+
+**Diagnostics branch.** The `gds` job's last step always writes `run-<id>.txt` (failed step, errors, congestion, detailed-routing violations, timing summaries, engine-region log, slow-corner violators, final metrics) and pushes it to the `diagnostics` branch, so a run can be diagnosed with `git fetch` even when GitHub's log and artifact downloads fail:
+
+```bash
+git fetch origin diagnostics && git show origin/diagnostics:run-<id>.txt
 ```
 
 A run that is still going after 6 hours is stopped by GitHub. The runs so far and what they showed are in 14 PPA and physical design, section 7.
@@ -168,6 +195,10 @@ The overlap check looks for text boxes on the same page that overlap (for exampl
 | `reports/synth/engine_area_baseline.txt` | its cell statistics: 68,295 um^2 |
 | `reports/synth/engine_shared_v1.ys`, `engine_shared_v1.log` | engine-only run after sharing the shifters |
 | `reports/synth/engine_area_shared_v1.txt` | its cell statistics: 66,561 um^2 |
+| `reports/synth/rtl_opt/depth.txt` | RTL timing optimisation: instruction-to-register depth per register and engine area for each variant, and the equivalence result |
+| `reports/synth/engine_map_rtlopt_before.v`, `engine_map_rtlopt_after.v`, `engine_area_rtlopt_*.txt` | mapped engine netlists and areas before and after the optimisation (inputs of `scripts/path_depth.py`) |
+| `reports/synth/rtl_opt/pemu_engine_before.v` | the engine before the optimisation (gold model for `scripts/equiv_engine.sh`) |
+| `reports/synth/equiv_engine.ys`, `equiv_engine.txt` | the equivalence-check script and its result (1446 of 1446 proven) |
 | `reports/synth/ablation/ablate.py` | feature-cost ablation script |
 | `reports/synth/ablation/results.txt` | one line per experiment: name and engine area in um^2 (or `FAILED`) |
 | `reports/synth/ablation/engine_<name>.v` | the engine copy for each experiment, with the tied ports |

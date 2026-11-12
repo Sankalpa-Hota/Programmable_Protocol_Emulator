@@ -1,0 +1,25 @@
+RTL timing optimisation of pemu_engine (2026-11-12): instr-to-flop logic depth (cells) per register
+Mapping: yosys synth -flatten; dfflibmap; abc -liberty sg13cmos5l typ, script +strash;dch;map,-a;topo;dnsize
+Variants (* = chosen): A thermometer lowmask, B nmask from arg, C shifts by arg after a fixed 1-bit shift, D rotate without subtractor, E CRC mask suffix-OR chain, F register-controlled push justification (rejected)
+
+register           old      ABDE         C         F     ABDEF  ABDEC(*)    ABCDEF
+u_rxf.mem           45        39        47        49        50        37        50
+isr                 30        29        31        47        49        31        49
+osr                 29        30        30        45        48        31        47
+pins_dir            48        44        52        43        44        44        43
+pins_out_r          47        45        50        42        44        42        42
+rcnt                42        41        41        42        40        41        38
+cbuf                40        40        44        40        41        39        39
+rbuf                40        41        40        40        38        39        36
+crc                 38        34        36        33        35        35        32
+pc                  29        29        31        28        31        31        29
+x                   28        29        30        29        31        31        29
+y                   28        30        31        28        31        31        29
+deepest             48        45        52        49        50        44        50
+
+Chip area (um^2): old 67872.92; A+B+D+E 67977.37; C 67793.51; F 69416.41; ABDEF 68246.92; chosen ABDEC 67928.45; all 69481.01
+
+Formal equivalence of the chosen version against the original:
+Found 1446 $equiv cells in equiv:
+  Of those cells 1446 are proven and 0 are unproven.
+  Equivalence successfully proven!

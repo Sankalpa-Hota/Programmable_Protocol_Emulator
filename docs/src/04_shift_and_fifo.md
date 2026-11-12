@@ -149,10 +149,10 @@ The current RTL computes a small "shared datapath" once per tick, in front of th
 
 ```
 osr_in    = (autopull && osr_cnt >= pull_th) ? pull_word : osr;   // OSR after a refill
-in_val    = (IN source bits) & lowmask(n);
-shl32     = {16'd0, (op == OUT) ? osr_in : isr} << n;
-shr32     = ((op == OUT) ? {16'd0, osr_in} : {in_val, isr}) >> n;
-wire_bits = out_right ? (osr_in & lowmask(n)) : (rev16(osr_in) & lowmask(n));
+in_val    = (IN source bits) & nmask;                 // nmask = n ones, n = arg + 1
+shl32     = {15'd0, (op == OUT) ? osr_in : isr, 1'b0} << arg;               // = ... << n
+shr32     = {1'b0, ((op == OUT) ? {16'd0, osr_in} : {in_val, isr}) >> 1} >> arg;   // = ... >> n
+wire_bits = out_right ? (osr_in & nmask) : (rev16(osr_in) & nmask);
 ```
 
 A 32-bit **funnel shifter** shifts two 16-bit halves as one 32-bit value, so one shift gives both the bits that leave and the bits that stay:
@@ -165,6 +165,10 @@ A 32-bit **funnel shifter** shifts two 16-bit halves as one 32-bit value, so one
 | IN, shift right | new ISR = `shr32[15:0]` | `{in_val, isr} >> n` = `(isr >> n) or (in_val << (16 - n))` |
 | OUT bits in wire order (CRC feed, serializer) | `wire_bits` | for MSB first, reversing all 16 wires (free, no gates) puts the top bit of `osr_in` in bit 0; masking keeps n bits. The old form `rev16(val) >> (16 - n)` needed a third shifter. |
 | autopush and `PUSH` | one shifter `push_raw >> (16 - push_cnt)` | the two cases now only fill `push_raw` and `push_cnt` |
+
+**Why the shift is by `arg` and not by n.** The bit count n = `arg + 1` (1 to 16) comes from the instruction, and the instruction arrives from the SRAM late in the clock cycle. Shifting by n directly puts a 5-bit adder in front of the shifter's select lines. Shifting by 1 first (free: it is only wiring) and then by `arg` gives the same result with the select lines driven straight from the instruction field. In the same way `nmask` (n ones) is decoded directly from `arg`: bit k is `arg >= k`. Measured on the mapped engine: the deepest path into the receive FIFO went from 45 to 37 cells, with the same area (14 PPA and physical design, section 10).
+
+A further idea was rejected after measurement: computing the right-justified push word as `{in_val, isr} >> (16 - isr_cnt)`, so that its shift amount comes from a register. It is mathematically equal, but the synthesis tool then built a second wide shifter, and the paths into the ISR and OSR became 17 to 19 cells deeper.
 
 ```schemdraw
 def box(cx, cy, w, h, text, fs=10):

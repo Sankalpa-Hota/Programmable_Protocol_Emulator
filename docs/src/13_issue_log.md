@@ -28,6 +28,7 @@ Two words used below: the **reference model** (`sw/pemu/iss.py`) is a Python mod
 | I5 | engine PULL, `spi_target_mode0` program | `tb/06_system` `test_spi_target` | Non-blocking PULL from an empty FIFO leaves the OSR marked empty |
 | PD1 | LibreLane synthesis / placement | GitHub Actions `gds` job | Exclude all I/O cells from synthesis and PnR |
 | PD2 | `pemu_engine` line coder, flow timing settings | GitHub Actions `gds` job, slow-corner STA | Line level read from the pin register one clock later; 28 ns slow-corner sign-off; 1 ns slew limit and 0.5 ns setup margin in repair; slew/cap repair after global routing |
+| PD3 | floorplan, flow repair limits | GitHub Actions `gds` job run 8, slow-corner violator list | Slew limit 1 ns and setup margin 0.5 ns in repair; RTL depth cut (D15); one macro per quarter with engine placement regions (D14) |
 | T1 | planted-bug runner | reading a bug log | Runner requires a real run and a real failure |
 | T2 | `tb/03_engine` stimulus | planted bug `BUG_OSRE_COND` MISSED | Boundary coverage bin and `test_osre_loop` |
 | T3 | `test_osre_loop` expectation | RTL and model agreed | Expectation corrected |
@@ -205,6 +206,18 @@ SRAM output | 5.37 ns -decode-> Pin-write unit | 16-bit rotate and mask -same cl
 ```hflow
 SRAM output | 5.37 ns -decode-> Pin-write unit -clock edge-> pins_out_r | register -next clock-> coder_lvl flop | short path | ok
 ```
+
+## PD3. Run 8: the last 0.77 ns, all from one SRAM
+
+| | |
+|---|---|
+| **Stage** | Tiny Tapeout LibreLane flow, run 8 (25 ns, after the PD2 fixes) |
+| **Symptom** | Routing, LVS, antenna and hold all clean; setup failed only in the slow corner: worst slack -0.77 ns, 52 paths. |
+| **Caught by** | The flow's setup checker; the violator list of `57-openroad-stapostpnr/nom_slow_1p08V_125C` grouped by endpoint register (receive FIFO words 40, pin directions 10, pin values 2), every start point `imem1.u_sram`. |
+| **Cause** | Three contributions. (1) The worst path ran through chains of the smallest buffer with 1.0 to 1.6 ns transitions; the library allows 2.5 ns, so the repair step considered them legal. (2) Adders and subtractors sat in front of shifter and mask select lines in the engine (`lowmask(arg + 1)`, shift by `arg + 1`, `16 - s` in the rotate). (3) Nothing kept an engine's logic next to its own SRAM, and with the macros side by side engine 1's paths were the longest. |
+| **Fix** | (1) `MAX_TRANSITION_CONSTRAINT` 1.0 ns and `PL_RESIZER_SETUP_SLACK_MARGIN` 0.5 ns, `CLOCK_PERIOD` 28. (2) RTL rewritten for depth, measured and formally proven equal (D15). (3) One macro per quarter and per-engine placement regions during global placement (D14). |
+| **How to think about it** | When every failing path starts at one block, look at where the logic it feeds was placed, not only at the logic itself. A library limit is a legality limit, not a quality target: set your own slew limit. |
+| **Other ways to catch it** | Look at the placement picture of the first routed run and colour cells by engine; check the worst path's slews before choosing a clock. |
 
 ## Testbench and method lessons
 

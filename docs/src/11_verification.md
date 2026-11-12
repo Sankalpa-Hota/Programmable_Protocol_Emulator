@@ -203,17 +203,19 @@ Only CAUGHT passes. The printed first mismatch makes it easy to open the log and
 
 ## 8. Results
 
-From `reports/sim/summary.txt` (the latest full run of `scripts/regress_all.sh`, after the engine resource-sharing change):
+From `reports/sim/summary.txt` (the latest full run of `scripts/regress_all.sh`, on the RTL after the timing optimisation of 14 PPA and physical design, section 10):
 
 | Bench | Runs | Pass | Merged coverage | Planted bugs caught |
 |---|---|---|---|---|
 | `01_fifo` | 9 | 9 | 100.0% (13/13) | 2/2 |
 | `02_sync` | 6 | 6 | 100.0% (6/6) | 1/1 |
-| `03_engine` | 42 | 42 | 100.0% (106/106) | 16/16 |
+| `03_engine` | 51 | 51 | 100.0% (110/110) | 16/16 |
 | `04_host_spi` | 18 | 18 | 100.0% (16/16) | 4/4 |
 | `05_chip` | 18 | 18 | 100.0% (19/19) | none planted |
-| `06_system` | 10 | 10 | 100.0% (23/23) | none planted |
-| **Total** | **103** | **103** | **183/183 bins** | **23/23** |
+| `06_system` | 10 | 10 | 100.0% (26/26) | none planted |
+| **Total** | **112** | **112** | **190/190 bins** | **23/23** |
+
+The optimised engine was also proven equal to the previous version by a formal equivalence check (1446 of 1446 points, `scripts/equiv_engine.sh`), so the simulation results and the proof cover the change from two independent directions.
 
 The per-bench pass lists are `reports/sim/NN_*_regress.txt` and the bug lists `reports/sim/NN_*_bugs.txt`.
 
@@ -254,10 +256,10 @@ It runs in two ways. `make` in `test/` simulates the RTL (with the IHP SRAM func
 | Gap | Status | Plan |
 |---|---|---|
 | Gate-level simulation of the final netlist | the `gl_test` job exists; a passing result on the final routed netlist is pending a clean hardening run (see 14 PPA and physical design) | record the job result and the netlist version here |
-| Formal verification | not done | properties named in 13 Issue log ("Other ways to catch it"), for example "MARK at t, IN TIMER at t+k reads k", "restart at t, first instruction at t+1", "bits above the CRC width are always 0", "rx_pop only while a POP word is shifted out" |
+| Formal verification | **equivalence done** for RTL optimisations: `scripts/equiv_engine.sh` proves the optimised engine equal to the previous one (1446 of 1446 points, 14 PPA and physical design, section 10); **property checking not done** | properties named in 13 Issue log ("Other ways to catch it"), for example "MARK at t, IN TIMER at t+k reads k", "restart at t, first instruction at t+1", "bits above the CRC width are always 0" |
 | Static timing at the target clock | from the flow reports; see 14 PPA and physical design | |
 | Several protocols at once against device models | only UART TX with RX is tested together at system level; four random programs run together at chip level | a system test with UART, SPI and I2C at once |
-| SPI target over many frames | two frames tested; the program does not re-arm its one-shot event vector (open item in 10 Protocol cookbook, section 5) | fix the program and test three frames, one cut short |
-| I2C STOP after a NACK | the test stops the engine before the STOP finishes (10 Protocol cookbook, section 6) | wait for the STOP on the bus before stopping the engine |
+| SPI target over many frames | done: three whole frames (the program re-arms its one-shot event vector after each) and one frame cut short (`test_spi_target`, bins `spi_target_rearm`, `spi_target_abort`) | |
+| I2C STOP after a NACK | done: the test waits for the STOP and checks the bus is released and the target saw it (bin `i2c_stop_after_nack`) | |
 | Behaviour on silicon | not possible before fabrication | bring-up plan with the demo board |
 | Metastability | the two-flop synchronizer is checked for latency, not for real metastability, which simulation cannot show | standard two-flop design; see 12 Design decisions |

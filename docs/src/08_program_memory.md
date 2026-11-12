@@ -124,7 +124,7 @@ The alternative, letting the host steal cycles from a running engine, would make
 
 ## Physical placement on the 8 x 4 die
 
-The design uses 8 x 4 Tiny Tapeout tiles: a die of 1724.16 x 710.64 um (about 1,225,000 um^2). The four macros sit in a row along the bottom edge, at x = 3.36, 273.12, 542.88 and 812.64 um (y = 3.78 um), set in `src/config.json`. They are placed in orientation **FS** (flipped vertically), which turns their signal pins to face up, towards the logic, while the chip's I/O pins are on the top edge. The macros therefore never sit between the pins and the logic.
+The design uses 8 x 4 Tiny Tapeout tiles: a die of 1724.16 x 710.64 um (about 1,225,000 um^2). The four macros sit along the bottom edge, one centred in each quarter of the die, at x = 93.28, 542.88, 947.52 and 1397.12 um (y = 3.78 um), set in `src/config.json`. Each engine's logic is placed in the column right above its own macro (14 PPA and physical design, section 11). They are placed in orientation **FS** (flipped vertically), which turns their signal pins to face up, towards the logic, while the chip's I/O pins are on the top edge. The macros therefore never sit between the pins and the logic.
 
 ```schemdraw
 k = 1 / 140
@@ -140,7 +140,7 @@ while x < 1724.16:
     d += elm.Line(color='#e8a33d', lw=0.6).at((x * k, 0)).to((x * k, H))
     x += 44.96
 box(0, 0, W, H, lw=1.6)
-for n, mx in enumerate((3.36, 273.12, 542.88, 812.64)):
+for n, mx in enumerate((93.28, 542.88, 947.52, 1397.12)):
     box(mx * k, 3.78 * k, (mx + 236.8) * k, (3.78 + 64.36) * k, color='#1f4e8c', lw=1.6)
     d += elm.Label().at(((mx + 118.4) * k, (3.78 + 64.36) * k + 0.3)).label('imem%d' % n, fontsize=10)
 for p in range(24):
@@ -151,7 +151,7 @@ d += elm.Label().at((0.5 * W, 0.55 * H)).label('standard cells: 4 engine slices,
 d += elm.Label().at((0.5 * W, -0.35)).label('1724.16 x 710.64 um; thin vertical lines: Metal4 power stripes', fontsize=10)
 ```
 
-The x positions are not arbitrary. The macro's power pins are vertical Metal4 columns on an 11.24 um grid, and the tile's power stripes are set to a pitch of 44.96 um (4 x 11.24, `FP_PDN_VPITCH`) with offset 6.15 um. Each macro starts 24 columns (269.76 um) after the previous one, so the same stripe pattern lands on the power columns of all four macros.
+The x positions are not arbitrary. The macro's power pins are vertical Metal4 columns on an 11.24 um grid, and the tile's power stripes are set to a pitch of 44.96 um (4 x 11.24, `FP_PDN_VPITCH`) with offset 6.15 um. Each macro starts a whole number of stripe pitches from the first column (x = 3.36 + k x 44.96 um with k = 2, 12, 21 and 31), so the same stripe pattern lands on the power columns of all four macros. (The first floorplan put them side by side, k = 0, 6, 12 and 18, and nothing kept each engine's logic near its own memory; all of run 8's remaining failing paths started at one macro, `imem1`.)
 
 ### Power: Metal4 columns and the stripe extension step
 

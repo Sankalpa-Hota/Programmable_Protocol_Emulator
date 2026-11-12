@@ -104,6 +104,10 @@ module pemu_engine (
   wire [2:0] ds   = instr[11:9];
   wire [8:0] arg  = instr[8:0];
   wire [4:0] nbit = {1'b0, arg[3:0]} + 5'd1;   // 1..16 for IN / OUT
+  // nbit ones (bit k set when arg[3:0] >= k): decoded from the field, no adder in front
+  reg  [15:0] nmask;
+  integer     nk;
+  always @* for (nk = 0; nk < 16; nk = nk + 1) nmask[nk] = (arg[3:0] >= nk);
 
   // ------------------------------------------------------------------
   // state
@@ -191,18 +195,24 @@ module pemu_engine (
     end
   endfunction
 
+  // n ones from bit 0 up (all ones for n >= 16), as a thermometer code: bit k is (n > k).
+  // Sixteen small comparators instead of a shifter and a subtractor.
   function [15:0] lowmask;
     input [4:0] n;
+    integer k;
     begin
-      lowmask = (n >= 5'd16) ? 16'hFFFF : ((16'd1 << n) - 16'd1);
+      for (k = 0; k < 16; k = k + 1) lowmask[k] = (n > k);
     end
   endfunction
 
+  // rotate left: the upper half of {v, v} shifted left (no 16 - s subtractor)
   function [15:0] rotl16;
     input [15:0] v;
     input [3:0]  s;
+    reg   [31:0] d;
     begin
-      rotl16 = (v << s) | (v >> (5'd16 - {1'b0, s}));
+      d      = {v, v} << s;
+      rotl16 = d[31:16];
     end
   endfunction
 
@@ -273,12 +283,16 @@ module pemu_engine (
   // ------------------------------------------------------------------
   // CRC width follows the polynomial: in reflected form the top set bit of POLY is
   // bit (width - 1), so smearing it to the right gives the mask of used CRC bits.
-  wire [31:0] crc_mask = poly | (poly >> 1) | (poly >> 2) | (poly >> 3) | (poly >> 4) | (poly >> 5)
-                       | (poly >> 6) | (poly >> 7) | (poly >> 8) | (poly >> 9) | (poly >> 10) | (poly >> 11)
-                       | (poly >> 12) | (poly >> 13) | (poly >> 14) | (poly >> 15) | (poly >> 16)
-                       | (poly >> 17) | (poly >> 18) | (poly >> 19) | (poly >> 20) | (poly >> 21)
-                       | (poly >> 22) | (poly >> 23) | (poly >> 24) | (poly >> 25) | (poly >> 26)
-                       | (poly >> 27) | (poly >> 28) | (poly >> 29) | (poly >> 30) | (poly >> 31);
+  // crc_mask[i] = OR of poly[31:i], built as a chain (31 two-input ORs; POLY is configuration,
+  // so the chain's depth does not matter).
+  wire [31:0] crc_mask;
+  assign crc_mask[31] = poly[31];
+  genvar gm;
+  generate
+    for (gm = 0; gm < 31; gm = gm + 1) begin : g_crc_mask
+      assign crc_mask[gm] = crc_mask[gm + 1] | poly[gm];
+    end
+  endgenerate
   wire [31:0] crc_step = ((crc >> 1) ^ (((crc[0] ^ crc_buf[0]) != 1'b0) ? poly : 32'd0)) & crc_mask;
 
   // ------------------------------------------------------------------
@@ -398,10 +412,12 @@ module pemu_engine (
 
     // ---- shared datapath, computed once for the current instruction ----
     osr_in    = (autopull && (osr_cnt >= pull_th)) ? pull_word : osr;
-    in_val    = ((rx_code && (arg[8:6] == 3'd0)) ? rbuf : src_v) & lowmask(nbit);
-    shl32     = {16'd0, (op == OP_OUT) ? osr_in : isr} << nbit;
-    shr32     = ((op == OP_OUT) ? {16'd0, osr_in} : {in_val, isr}) >> nbit;
-    wire_bits = out_right ? (osr_in & lowmask(nbit)) : (rev16(osr_in) & lowmask(nbit));
+    in_val    = ((rx_code && (arg[8:6] == 3'd0)) ? rbuf : src_v) & nmask;
+    // shift by nbit = arg + 1 as a fixed 1-bit shift then a shift by arg: the shifter's
+    // select lines come straight from the instruction field, not through an adder
+    shl32     = {15'd0, (op == OP_OUT) ? osr_in : isr, 1'b0} << arg[3:0];
+    shr32     = {1'b0, ((op == OP_OUT) ? {16'd0, osr_in} : {in_val, isr}) >> 1} >> arg[3:0];
+    wire_bits = out_right ? (osr_in & nmask) : (rev16(osr_in) & nmask);
     push_raw  = 16'd0;
     push_cnt  = 5'd0;
 
@@ -508,7 +524,7 @@ module pemu_engine (
         OP_OUT: begin
           if (autopull && (osr_cnt >= pull_th)) cnt_s = 5'd0;
           if (out_right) begin
-            val   = osr_in & lowmask(nbit);
+            val   = osr_in & nmask;
             osr_s = shr32[15:0];                                // osr >> n
           end else begin
             val   = shl32[31:16];                               // osr >> (16 - n)

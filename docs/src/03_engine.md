@@ -345,6 +345,8 @@ result = (vec & ~m) | (rotl16(val, base) & m);      // keep the other pins, inse
 
 For the example: `lowmask(3)` = 0x0007, rotated left by 14 gives m = 0xC001 (pins 14, 15, 0). The value 0b101 rotated by 14 is 0x4001. The result keeps every pin outside m and takes pins 14, 15 and 0 from 0x4001: 1, 0, 1.
 
+**How the two helpers are built in gates.** `lowmask(n)` is written as a thermometer code: bit k is simply `n > k`, sixteen small comparators side by side. The textbook form `(1 << n) - 1` would build a shifter and a 16-bit subtractor in series. `rotl16(v, s)` takes the upper half of `{v, v} << s`: one shifter and no `16 - s` subtractor in front of its select lines. Both forms give identical results (proven with a formal equivalence check, see 14 PPA and physical design, section 10); the new forms are shallower, and this unit sits on the slow-corner critical paths into `pins_out_r` and the pin directions.
+
 ```schemdraw
 def box(cx, cy, w, h, text, fs=10):
     p = [elm.IcPin(name='', side='left', anchorname='L'), elm.IcPin(name='', side='right', anchorname='R')]

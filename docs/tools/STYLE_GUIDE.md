@@ -82,12 +82,11 @@ Available: `elm` (schemdraw.elements: Line, Dot, DFlipFlop, Ic, Mux via elm.Mult
 ## Build and check
 
 ```bash
-cd ~/Documents/GIT/protocol_emulator_asic/docs
+cd docs
 ~/.local/bin/uv run --no-project --with markdown --with pygments --with schemdraw --with matplotlib \
     python tools/build_docs.py --modules-only NN_name
 # overlap check (must print "overlaps 0")
-~/.local/bin/uv run --no-project --with pymupdf python \
-    <tmp> NN_name.pdf
+~/.local/bin/uv run --no-project --with pymupdf python tools/overlap_check.py NN_name.pdf
 ```
 
-Then render one or two pages that contain figures to PNG (pymupdf `page.get_pixmap(dpi=80).save(...)` into the scratchpad) and look at them: no overlapping letters, diagrams readable.
+Then render one or two pages that contain figures to PNG (pymupdf `page.get_pixmap(dpi=80).save(...)` into a temporary folder) and look at them: no overlapping letters, diagrams readable.

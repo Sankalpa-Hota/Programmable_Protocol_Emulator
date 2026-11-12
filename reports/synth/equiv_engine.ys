@@ -1,0 +1,19 @@
+read_verilog -DSYNTHESIS ../reports/synth/rtl_opt/pemu_engine_before.v pemu_fifo.v
+rename pemu_engine gold
+design -stash gold
+read_verilog -DSYNTHESIS pemu_engine.v pemu_fifo.v
+rename pemu_engine gate
+design -stash gate
+design -copy-from gold -as gold gold
+design -copy-from gold -as pemu_fifo pemu_fifo
+design -copy-from gate -as gate gate
+proc
+memory -nomap
+flatten
+opt_clean
+async2sync
+equiv_make gold gate equiv
+hierarchy -top equiv
+equiv_simple -seq 5
+equiv_induct -seq 5
+tee -o ../reports/synth/equiv_engine.txt equiv_status -assert

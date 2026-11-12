@@ -42,6 +42,8 @@ jobs:
             grep -h -E "GRT-0018|GRT-0115|GRT-0116" $W/*-openroad-globalrouting/*.log 2>/dev/null | tail -4
             echo "== detailed routing violations per iteration"; grep -h -E "DRT-0195|Number of violations" $W/*-openroad-detailedrouting/*.log 2>/dev/null | tail -90
             echo "== timing summaries"; for r in $W/*-openroad-sta*/summary.rpt; do echo "-- $r"; cat "$r"; done 2>/dev/null | tail -120
+            echo "== engine regions"; grep -h -E "\[(INFO|WARNING|ERROR)\]|Error" $W/*-project-engineregions/*.log $W/*-project-clearengineregions/*.log 2>/dev/null | tail -30
+            echo "== slow-corner setup violators"; head -40 $W/*-openroad-stapostpnr/nom_slow*/violator_list.rpt 2>/dev/null
             echo "== final metrics"; head -150 $W/final/metrics.csv 2>/dev/null
           } > "$f" 2>&1
           url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"

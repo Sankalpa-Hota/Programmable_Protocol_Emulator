@@ -1,0 +1,48 @@
+
+7. Printing statistics.
+
+=== pemu_engine ===
+
+        +----------Local Count, excluding submodules.
+        |        +-Local Area, excluding submodules.
+        |        | 
+     5622        - wires
+     7108        - wire bits
+      174        - public wires
+     1658        - public wire bits
+       52        - ports
+      344        - port bits
+     5935 6.79E+04 cells
+        2        -   $scopeinfo
+       61  774.749   sg13cmos5l_a21o_1
+      780  7076.16   sg13cmos5l_a21oi_1
+      104 1.51E+03   sg13cmos5l_a221oi_1
+      263 2.85E+03   sg13cmos5l_a22oi_1
+       64  580.608   sg13cmos5l_and2_1
+        9  114.307   sg13cmos5l_and3_1
+        2    29.03   sg13cmos5l_and4_1
+        4    29.03   sg13cmos5l_buf_1
+      430 2.11E+04   sg13cmos5l_dfrbpq_1
+      773 4.21E+03   sg13cmos5l_inv_1
+       62 1.12E+03   sg13cmos5l_mux2_1
+        7  139.709   sg13cmos5l_mux2_2
+     1018 7.39E+03   sg13cmos5l_nand2_1
+      101  916.272   sg13cmos5l_nand2b_1
+      195  1769.04   sg13cmos5l_nand3_1
+       18  228.614   sg13cmos5l_nand3b_1
+       42  457.229   sg13cmos5l_nand4_1
+      765 5.55E+03   sg13cmos5l_nor2_1
+       48  435.456   sg13cmos5l_nor2b_1
+      135  1224.72   sg13cmos5l_nor3_1
+       32  348.365   sg13cmos5l_nor4_1
+      852 7.73E+03   sg13cmos5l_o21ai_1
+       11   99.792   sg13cmos5l_or2_1
+        2   25.402   sg13cmos5l_or3_1
+      118 1.71E+03   sg13cmos5l_xnor2_1
+       37  537.062   sg13cmos5l_xor2_1
+
+   Area for cell type $scopeinfo is unknown!
+
+   Chip area for module '\pemu_engine': 67928.452200
+     of which used for sequential elements: 21065.184000 (31.01%)
+
