@@ -113,7 +113,7 @@ What the tables teach:
 |---|---|---|---|
 | D1 | Macros along the bottom edge, flipped so their pins face the logic, on the power-column grid | ADOPT | Follows the Tiny Tapeout CMOS5L SRAM recipe; I/O pins are on the top edge, so the macro row is far from the pins and leaves the top area for the host interface. |
 | D2 | Placement density | ADOPTED 45 | Run 3 at 60 could not route (Metal3 95%); 45 with area-oriented synthesis routes cleanly (Metal3 64% in run 8). |
-| D3 | Each engine's logic near its own macro | ADOPTED (run 10) | Not automatic: all 52 failing paths of run 8 started at `imem1`. Macros spread one per quarter of the die, plus per-engine placement regions during global placement (section 11). |
+| D3 | Each engine's logic near its own macro | MEASURED | Fences per engine (runs 10 to 12) cost 32% more wire and were dropped; SRAMs moved to the engines' natural places (run 17) gained 2 ns; timing-driven placement (runs 15, 16) gained 6 ns and is used. See 17 Place and route journey. |
 | D4 | Hold-fix buffers | MEASURED | The flow inserts them (about 3,000 in runs 5 and 8); hold met in every corner. |
 | D5 | Antenna diodes | ADOPT (flow default) | Precheck must pass. |
 | D6 | IR drop | MEASURED | Run 8: worst-case drop 0.11 mV (0.01% of the supply); all power shapes connected through the stripe step. |
@@ -125,26 +125,25 @@ What the tables teach:
 
 ### The floorplan
 
-The floorplan is where the big pieces sit on the die. The figure is drawn to scale (1 unit = 100 um). The die is 1724.16 x 710.64 um. The four SRAM macros (236.8 x 64.36 um each) sit along the bottom edge at y = 3.78 um, one centred in each quarter of the die, at x = 93.28, 542.88, 947.52 and 1397.12 um (until run 8 they sat side by side at x = 3.36, 273.12, 542.88 and 812.64 um; see section 11). They are flipped (orientation `FS`) so their pins face up toward the logic. The shaded columns are the engine placement regions used during global placement: each engine's cells start in the column above its own SRAM (section 11). The band along the top edge holds the top-level logic (host SPI interface, global registers, pin crossbar) next to the Tiny Tapeout I/O pins, which are on the top edge between about x = 50 and x = 190 um. The light vertical lines are the tile's Metal4 power stripes, every 44.96 um (`FP_PDN_VPITCH`), matched to the SRAM power columns (positions drawn approximately).
+The floorplan is where the big pieces sit on the die. The figure is drawn to scale (1 unit = 100 um) and shows the design of record (run 16). The die is 1724.16 x 710.64 um. The four SRAM macros (236.8 x 64.36 um each) sit side by side along the bottom edge at x = 3.36, 273.12, 542.88 and 812.64 um (y = 3.78 um), flipped (orientation `FS`) so their pins face up toward the logic. The Tiny Tapeout I/O pins are on the top edge between about x = 29 and x = 191 um. The standard-cell logic is placed by the tool in the space above and beside the macros, with timing-driven placement. The light vertical lines are the tile's Metal4 power stripes, every 44.96 um (`FP_PDN_VPITCH`), matched to the SRAM power columns (positions drawn approximately). Other arrangements (one SRAM per quarter with engine fences, two SRAMs on the top edge) were tried and measured; 17 Place and route journey draws each of them.
 
 ```schemdraw
 for k in range(39):
     x = 0.0615 + 0.4496 * k
     d += elm.Line().at((x, 0)).to((x, 7.1064)).color('#d5dde8').linewidth(0.6)
 d += elm.Rect(corner1=(0, 0), corner2=(17.2416, 7.1064)).at((0, 0)).theta(0).color('#1d2b3a')
-for n, x in enumerate([93.28, 542.88, 947.52, 1397.12]):
+for n, x in enumerate([3.36, 273.12, 542.88, 812.64]):
     d += elm.Rect(corner1=(x / 100, 0.0378), corner2=(x / 100 + 2.368, 0.0378 + 0.6436), fill='#fff4e5').at((0, 0)).theta(0).color('#c98a1c')
+    d += elm.Rect(corner1=(x / 100 + 0.5, 0.2), corner2=(x / 100 + 1.87, 0.52), fill='#fff4e5').at((0, 0)).theta(0).color('#fff4e5')
     d += elm.Label().at((x / 100 + 1.184, 0.36)).label('imem%d SRAM' % n, fontsize=9)
-d += elm.Line().at((0.5, 7.1064)).to((1.9, 7.1064)).color('#1f4e8c').linewidth(5)
-d += elm.Label().at((1.2, 7.5)).label('I/O pins (x 50 to 190 um)', fontsize=9)
-for n, (x0, x1) in enumerate([(0.0288, 4.3632), (4.3632, 8.6352), (8.6352, 12.9072), (12.9072, 17.2128)]):
-    d += elm.Rect(corner1=(x0 + 0.05, 0.75), corner2=(x1 - 0.05, 5.6), fill='#eef4fb').at((0, 0)).theta(0).color('#8fb4e3')
-    d += elm.Label().at(((x0 + x1) / 2, 3.2)).label('engine %d' % n, fontsize=10)
-d += elm.Label().at((8.6, 6.3)).label('top band: host SPI, registers, pin crossbar', fontsize=10)
+d += elm.Line().at((0.29, 7.1064)).to((1.91, 7.1064)).color('#1f4e8c').linewidth(5)
+d += elm.Label().at((1.1, 7.5)).label('I/O pins (x 29 to 191 um)', fontsize=9)
+d += elm.Rect(corner1=(3.6, 3.8), corner2=(13.6, 4.2), fill='white').at((0, 0)).theta(0).color('white')
+d += elm.Label().at((8.6, 4.0)).label('standard-cell logic: 4 engine slices, host SPI, registers, pin crossbar', fontsize=10)
 d += elm.Label().at((8.6, -0.45)).label('die 1724.16 x 710.64 um (8 x 4 tiles)', fontsize=9)
 ```
 
-Why this arrangement (verdicts D1, D3 and D8 to D10 above): the macros are far from the pins, so the top band stays free for the host interface and the pin crossbar; flipping the macros points their pins at the logic so their wires are short; one macro per quarter gives each engine its own column, so the paths that start at an SRAM output (all the critical ones) stay inside one column.
+Why this arrangement (verdicts D1, D3 and D8 to D10 above): the macros on the edge leave the logic one connected block, so no wire has to go around a macro on Metal3, the only horizontal layer; flipping the macros points their pins at the logic; with the pins at the top left and the pin crossbar near the centre, this arrangement routed with the most margin of all the arrangements measured (worst cut line 77% of the Metal3 capacity), and timing-driven placement then closes the SRAM-to-register paths at 50 MHz.
 
 ## 6. Capability per area (what extra area buys)
 
