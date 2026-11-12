@@ -78,14 +78,61 @@ The techniques come from the physical-design and low-power material of the proje
 
 ## 5. Experiments
 
-| Branch | Change | Status |
-|---|---|---|
-| `ppa-cg` | clock gates on five engine register groups, every configuration register and every FIFO word (about 100 gates); balanced clock tree | equivalence proven (1955 of 1955); regression running |
-| `ppa-sram` | each memory reads only when its engine's PC can change (reset, restart, event or tick) or the host uses it, plus one restore read after a host access | regression running |
-| `pd-dens55` | placement density 55% instead of 45% | flow running |
-| `ppa-cg-sram` | both RTL changes together, then the activity measurement and the flow | next |
+| Branch | Change | Verification | Status |
+|---|---|---|---|
+| `ppa-cg` | 100 clock gates: five per engine on its register groups (instruction registers, timer and divider, CRC, TX coder, RX decoder), one per configuration register, one per FIFO word; clock tree balanced through the gates (`CTS_BALANCE_LEVELS`) | formal equivalence 1955 of 1955 points (the gated design written as plain enables equals the original); regression 112 of 112, 23 of 23 planted bugs | layout run in progress |
+| `ppa-sram` | each memory reads only when its engine's PC can change (reset, restart, event, tick) or the host uses it, plus one restore read after a host access | regression 112 of 112, 23 of 23 planted bugs; the chip bench compares every engine's instruction with the reference model in every clock through the real SRAM model | layout run in progress |
+| `ppa-cg-sram` | both | regression 112 of 112, 23 of 23 planted bugs | layout run in progress |
+| `pd-dens55` | placement density 55% instead of 45% | layout only | layout run in progress |
 
-Results are added here as each experiment finishes.
+### 5.1 How the clock gates were placed
+
+Each engine's registers were split into groups that each change only under one known condition, and each group got one gate whose enable is exactly that condition:
+
+| Group (per engine) | Flip-flops | Gate opens when |
+|---|---|---|
+| Configuration (12 gates, one per register) | 153 | the host writes that register |
+| Instruction registers: PC, X, Y, OSR, ISR and counts, delay, pins, directions | 133 | reset, restart, event or tick |
+| CRC unit | 53 | reset, restart, tick, CRC loading or busy |
+| Timer and divider | 38 | reset, restart or engine enabled |
+| TX line coder | 30 | reset, restart, event, coder on, one clock after a raw pin write, or coder level different from line level |
+| RX line coder | 26 | reset, restart, event or receive decoding on |
+| FIFO words (8 gates) | 16 each | that word is written |
+
+Four 1-bit flags per engine, the FIFO pointers and the host interface stay on the plain clock (173 flip-flops in all): a gate is not worth it below 3 to 4 flip-flops. All the enables are early signals (counter compare, register-write decode), so no enable waits for the instruction decode.
+
+### 5.2 Area (local synthesis, same script, IHP typical library)
+
+| | `main` (run 16 RTL) | `ppa-cg` |
+|---|---|---|
+| Standard-cell area | 328,166 um^2 | **305,747 um^2 (-6.8%)** |
+| Flip-flops | 2,429 | 2,413 |
+| Hold-value logic (`a21oi` + `o21ai` cells) | 6,736 | 5,249 |
+| Clock gates | 0 | 100 (2,722 um^2) |
+
+The library has no flip-flop with an enable, so every register that holds its value had a multiplexer in front of each bit; a clock gate makes those multiplexers unnecessary, which saves more than the gates cost.
+
+### 5.3 Power on real traffic (activity model, 50 MHz)
+
+The monitor ran every system test (each protocol talking to its independent device model) and the chip bench's four random engines (worst case: all four engines running random programs with fast ticks). Power in mW; the baseline reproduces run 16 (9.4 mW from the flow plus 2.2 mW of SRAM reads the flow did not count):
+
+| Workload | Baseline | Clock gating | SRAM gating | Both | Gain |
+|---|---|---|---|---|---|
+| UART send | 11.60 | 3.64 | 9.42 | 1.46 | 8.0x |
+| UART receive | 11.60 | 3.63 | 9.42 | 1.45 | 8.0x |
+| UART both directions, two engines | 11.60 | 3.67 | 9.47 | 1.54 | 7.5x |
+| SPI controller, modes 0 to 3 | 11.60 | 3.62 | 9.45 | 1.47 | 7.9x |
+| I2C controller | 11.60 | 3.62 | 9.41 | 1.44 | 8.1x |
+| SPI device | 11.60 | 4.08 | 9.79 | 2.27 | 5.1x |
+| UART speed detection | 11.60 | 3.77 | 9.53 | 1.69 | 6.8x |
+| PS/2 (samples every clock) | 11.60 | 4.31 | 9.94 | 2.65 | 4.4x |
+| WS2812 LEDs | 11.60 | 3.70 | 9.48 | 1.57 | 7.4x |
+| JTAG | 11.60 | 3.65 | 9.44 | 1.48 | 7.8x |
+| Four random engines, fast ticks | 11.60 | 3.68 | 9.51 | 1.59 | 7.3x |
+
+On average only 210 to 390 of the 2,429 flip-flops are clocked in a cycle, and the four memories read 0.02 to 0.98 times per cycle instead of 4. Clock gating alone gives about 3x; SRAM gating then removes most of what is left. **The goal of at least 2x lower power is met with margin on every workload (4.4x to 8.1x).**
+
+Limits of the model: the logic's own power is kept at the run 16 value (gating also lowers it, so this is conservative); the clock tree is assumed to scale with the number of clocked sinks. The flow's own power report for the gated layouts is compared when the runs finish. Results: `reports/power/` on the `ppa-cg-sram` branch; model: `scripts/power_model.py`; monitor: `tb/common/activity.py`.
 
 ## 6. Architecture review
 
