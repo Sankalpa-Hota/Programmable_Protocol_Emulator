@@ -19,7 +19,6 @@ module pemu_fifo (
     output wire        empty
 );
 
-  reg [15:0] mem [0:3];
   reg [1:0]  rd_ptr;
   reg [1:0]  wr_ptr;
   reg [2:0]  count;
@@ -33,7 +32,8 @@ module pemu_fifo (
 
   assign full  = (count == 3'd4);
   assign empty = (count == 3'd0);
-  assign dout  = mem[rd_ptr];
+  wire [15:0] word0, word1, word2, word3;
+  assign dout  = (rd_ptr == 2'd0) ? word0 : (rd_ptr == 2'd1) ? word1 : (rd_ptr == 2'd2) ? word2 : word3;
 
   // Each 16-bit word has its own clock gate: clocked only when it is written (or in reset).
 `ifdef CG_AS_ENABLE
@@ -47,9 +47,14 @@ module pemu_fifo (
       wire en_w = !rst_n || (do_push && !clear && (wr_ptr == gw));
       wire gclk_w;
       pemu_cg u_cg (.clk(clk), .en(en_w), .gclk(gclk_w));
-      always @(posedge gclk_w) if (`PEMU_CG_ON(en_w)) mem[gw] <= !rst_n ? 16'd0 : din;
+      reg [15:0] word;                  // one register per word, each on its own gated clock
+      always @(posedge gclk_w) if (`PEMU_CG_ON(en_w)) word <= !rst_n ? 16'd0 : din;
     end
   endgenerate
+  assign word0 = g_word[0].word;
+  assign word1 = g_word[1].word;
+  assign word2 = g_word[2].word;
+  assign word3 = g_word[3].word;
 `undef PEMU_CG_ON
 
   always @(posedge clk) begin
