@@ -77,6 +77,10 @@
   "//": "at 28 ns against +3.52 ns without it; GDS, precheck and gate-level test pass; Metal3 64%, no overflow).",
   "PL_TIMING_DRIVEN": 1,
 
+  "//": "ppa-cg: about 100 integrated clock gates (sg13cmos5l_lgcp_1) in the RTL. Balance the clock tree",
+  "//": "through them, so gated and ungated flops see the same clock arrival (same number of tree levels).",
+  "CTS_BALANCE_LEVELS": 1,
+
   "meta": {
     "flow": "Classic",
     "substituting_steps": {
