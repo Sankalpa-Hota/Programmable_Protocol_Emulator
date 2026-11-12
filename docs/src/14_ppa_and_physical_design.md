@@ -185,6 +185,7 @@ Global routing | plan wires per tile -then-> Detailed routing | exact wires and 
 | 10 | 0460dba | failed after 72 min at global routing (`GRT-0229`, edge usage over the limit) | The region steps ran, but only 39% of the cells were labelled (9,888 of 25,209; 151,000 um^2 left as top level). The fences kept those cells out of the engine columns, so they were squeezed into the top band: 26 to 39% of the placement tiles overflowed and global routing could not fit the wires. Cause: a bug in the labelling script (the database's Python bindings return a new object for every `getNet()` call, and the script used those objects as dictionary keys, so labels never spread from net to net) | Run 11: nets keyed by their database id; a guard that creates no regions if less than 85% of the cell area is labelled; offline test made to return new objects like the real bindings |
 | 11 | 2c5a76f | failed in minutes at `Project.EngineRegions` | `AttributeError: 'dbNet' object has no attribute 'getId'`: these database bindings have no `getId()` on nets | Run 12: nets keyed by name (unique in the design); the step made fail-safe (any error removes partial regions and placement continues without them, as in run 8); the offline test has no `getId()` either |
 | 12 | 642059b | failed after 26 min at global routing (`GRT-0116`, congestion) | The region step worked: 98% of the cells labelled (24,716 of 25,209), engines 78,000 to 90,000 um^2, regions created and removed. But the floorplan needed 32% more wire than run 8 (3.49 m against 2.65 m): Metal3 72% with 4,108 overflow (run 8: 64%, none), 11.6% of the placement tiles overflowed (run 8: about 6%). Each engine talks to the top-level hub through about 150 wires, and the hub sits by the pins at the top left, so spreading the engines over the whole die made engines 2 and 3 send their buses over a millimetre on Metal3, the only horizontal layer | Run 13: hub region at the top centre, engine regions at 40% instead of 36% (more compact), global-routing derate 25% instead of 30%. In parallel, the `safe-baseline` branch: run 8's floorplan with only the low-risk fixes |
+| 13 | 0081f26 | cancelled by us after 20 min | The netlist and placement analysis of section 13 predicted that moving the hub would make the worst Metal3 cut line worse (1.29 of capacity), and showed that the fences themselves create long wires | Engine regions switched off; `main` set equal to `safe-baseline` (run 8 floorplan with the low-risk timing fixes) |
 
 Run 4 to run 5 used the engine slices, the area-oriented synthesis and placement density 45, and two "fail fast" settings in `src/config.json`: `GRT_ALLOW_CONGESTION` 0 (global routing stops the run if any overflow remains, so a congested floorplan costs about an hour instead of six and still leaves the full reports) and `DRT_OPT_ITERS` 40 (caps detailed routing). Together they turned a run that could not route in 6 hours into one that routes cleanly in 1.5 hours.
 
@@ -394,4 +395,59 @@ Netlist | flat, generated names -label-> Engine regions | cells to columns | you
 **Fan-in.** Wide functions (the 8-way source multiplexer, the 16-bit compares, the pin-write merge) are already balanced trees after synthesis. The RTL changes in section 10 removed the adders and subtractors that sat in front of shifter and mask select lines, which is the fan-in problem that synthesis cannot fix by itself.
 
 **Pipelining: checked, not needed for this tape-out.** The only stage that would remove the SRAM's 5.4 ns (slow corner) from every path is a fetch register between the SRAM and decode. It would make every jump, wait and pin event one clock later, change the cycle timing of every program and of the reference model, and add about 64 flops. With the RTL optimisation, the engine regions and the 28 ns sign-off, run 8's numbers give at least about 2 ns of margin in the slow corner even before the RTL and placement improvements. A fetch stage stays the documented next step if a faster worst-case clock is ever needed. Other pipeline cuts (between decode and the pin-write unit, or before the FIFO write) would split a single instruction across two clocks, which breaks the one-instruction-per-tick timing that protocols depend on.
+
+## 13. Netlist and placement analysis before choosing the floorplan (runs 8 and 12)
+
+Runs 10 to 12 tried a floorplan idea and learned only that it failed. Before another run, the netlist and the real placements were analysed with the methods of physical-design practice, so the next floorplan is chosen on numbers. The tool is `scripts/placement_analysis.py`; it reads the placed design (DEF) that the flow writes after clock-tree timing repair, just before global routing, so the comparison is at the same point for every run.
+
+### Methods used, and why each
+
+| Method | What it measures | Why it applies here |
+|---|---|---|
+| Block connectivity matrix (dataflow-driven floorplanning) | nets between each pair of clusters: the four engines, the top-level hub (host SPI, synchroniser), the remaining top level, the pins | tells which blocks must sit together |
+| Half-perimeter wire length, split horizontal and vertical | total wire demand per direction | only one layer (Metal3) runs horizontally; two (Metal2, Metal4) run vertically |
+| Cut-line (bisection) demand | nets crossing each vertical cut line, against the Metal3 tracks across it | a ratio above 1.0 on any cut line is unroutable |
+| RUDY maps (rectangular uniform wire density) | each net's wire spread over its bounding box, per 20 um tile, against the tile's track capacity | locates hot spots |
+| Rent's rule from the placement | slope p of log(terminals) against log(cells) over windows of 25 to 400 um | p of 0.5 to 0.7 is typical logic; above 0.7 means heavy wiring |
+| What-if remapping | the same metrics after moving clusters of the real placement | estimates a floorplan change without a two-hour run |
+
+The capacities come from the routing tracks in the design: Metal3 tracks are 0.42 um apart, so about 1,670 cross any vertical line of the core (about 1,170 after the router's 30% derate); Metal2 and Metal4 tracks are 0.48 um apart, about 7,160 together across any horizontal line. **Vertical capacity is about six times the horizontal capacity**, so every floorplan question becomes: does it make the long connections horizontal or vertical?
+
+### Results
+
+| Measure | Run 8 (routed cleanly) | Run 12 (congested) |
+|---|---|---|
+| Horizontal / vertical wire (HPWL) | 1.12 m / 0.68 m | 1.22 m / 0.91 m |
+| Worst cut line, nets crossing (share of Metal3 after derate) | 901 at x = 375 um (0.77) | 1,143 at x = 633 um (0.99) |
+| Worst RUDY tile, horizontal | 1.36 | 2.51 |
+| Rent exponent | 0.69 | 0.71 |
+
+Who crosses the worst cut line:
+
+| Nets crossing | Run 8 | Run 12 |
+|---|---|---|
+| inside the engine whose area it is | 690 (engines 0 and 1) | 443 (engine 1) |
+| inside **other** engines, far from their own column | 0 | **253** (engines 0, 2, 3) |
+| between engines and the crossbar, hub or pins | 126 | **287** |
+| between engines | 69 | 129 |
+
+The connectivity matrix explains the second and third rows. The heaviest traffic is not between the engines and the host interface (only 28 to 91 nets per engine) but between the engines and the rest of the top level, mostly the pin crossbar (pin ownership and direction logic, 250 to 490 nets per engine), plus broadcast buses that reach all four engines (configuration write bus, synchronised pins, IRQ flags), which appear as about 250 engine-to-engine nets after buffering. The design is a star around the crossbar, and the crossbar must stay near the pins at the top left.
+
+What-if estimates on the run 12 placement (moving whole clusters; pessimistic, because the placer would re-optimise):
+
+| Floorplan | Worst cut (share of Metal3) |
+|---|---|
+| Run 12 as placed | 0.99 |
+| Run 13 idea: hub and crossbar at the top centre | 1.29 |
+| Four engines in a 2 x 2 arrangement, hub in the centre | 1.22 |
+
+### What the analysis shows, and the decision
+
+1. **The fences create long wires.** About 2% of the cells serve shared logic but carry one engine's label. Locked into that engine's column, their nets stretch back across the die: 253 such nets cross the middle of engine 1's column. OpenROAD's global placer supports only hard fences (checked in its source), not the soft "guide" regions that would let these cells move.
+2. **Spreading the engines lengthens the star.** With the crossbar fixed near the pins, engines far to the right send their buses over a millimetre of Metal3 (126 to 287 crossing nets).
+3. **Run 8's floorplan has room.** Its worst cut line uses 77% of the Metal3 capacity; the remaining 23% is margin for timing repair and for timing-driven placement.
+
+**Decision:** the fence-based engine regions are switched off (runs 10 to 13 are kept in the journal as a measured experiment; the region steps stay in the repository, unused). The floorplan of run 8 is the base. Its remaining slow-corner gap is closed by the fixes that do not move the floorplan: the formally verified RTL depth reduction (section 10), the 1 ns slew limit, the 0.5 ns setup target and the 28 ns clock, run on the `safe-baseline` branch.
+
+**Next step if more timing margin is needed:** timing-driven global placement (`PL_TIMING_DRIVEN`). It is the textbook way to keep the logic that receives an SRAM's outputs close to the SRAM, but done softly by the placer, which weighs the critical nets more, instead of fencing whole engines. Run 8's 23% cut-line margin is the room it needs.
 

@@ -136,12 +136,18 @@ gh run list --workflow gds --limit 5
 gh run download <run-id> --name GDS_logs --dir <folder>
 ```
 
+**Placement analysis before a run** (14 PPA and physical design, section 13): cluster connectivity, wire length per direction, RUDY hot spots, cut-line demand against Metal3 capacity, and Rent's rule, from a placed DEF in a run's `GDS_logs` artifact:
+
+```bash
+python3 scripts/placement_analysis.py runs/wokwi/38-openroad-resizertimingpostcts/tt_um_pemu_protocol_emulator.def
+```
+
 **Project flow steps.** Three custom steps are loaded from the repository root (LibreLane imports every `librelane_plugin_*.py` there) and inserted by the `meta` block of `src/config.json`:
 
 | Step | File | Where in the flow | What it does |
 |---|---|---|---|
 | `Project.ExtendPowerStripes` | `librelane_plugin_sram_pdn.py`, `odb_stripes.py` | after `OpenROAD.GeneratePDN` | draws the tile's Metal4 power stripes over the SRAM macros' power columns (Tiny Tapeout CMOS5L SRAM recipe, from Ken Pettit's design) |
-| `Project.EngineRegions` | `librelane_plugin_engine_regions.py`, `odb_engine_regions.py create` | before `OpenROAD.GlobalPlacementSkipIO` | labels every cell with its engine and gives each engine a placement region above its own SRAM |
+| `Project.EngineRegions` (switched off after run 13, see 14 section 13) | `librelane_plugin_engine_regions.py`, `odb_engine_regions.py create` | before `OpenROAD.GlobalPlacementSkipIO` | labels every cell with its engine and gives each engine a placement region above its own SRAM |
 | `Project.ClearEngineRegions` | same, `odb_engine_regions.py clear` | after `OpenROAD.GlobalPlacement` | removes the regions so repair, CTS and detailed placement use the whole core |
 
 **Diagnostics branch.** The `gds` job's last step always writes `run-<id>.txt` (failed step, errors, congestion, detailed-routing violations, timing summaries, engine-region log, slow-corner violators, final metrics) and pushes it to the `diagnostics` branch, so a run can be diagnosed with `git fetch` even when GitHub's log and artifact downloads fail:

@@ -30,6 +30,7 @@ Two words used below: the **reference model** (`sw/pemu/iss.py`) is a Python mod
 | PD2 | `pemu_engine` line coder, flow timing settings | GitHub Actions `gds` job, slow-corner STA | Line level read from the pin register one clock later; 28 ns slow-corner sign-off; 1 ns slew limit and 0.5 ns setup margin in repair; slew/cap repair after global routing |
 | PD3 | floorplan, flow repair limits | GitHub Actions `gds` job run 8, slow-corner violator list | Slew limit 1 ns and setup margin 0.5 ns in repair; RTL depth cut (D15); one macro per quarter with engine placement regions (D14) |
 | PD4 | engine-region flow step | GitHub Actions `gds` jobs runs 10 and 11, region-step log | Nets keyed by name; labelling guard; step fail-safe; offline test with new objects per call and no `getId()` |
+| PD5 | floorplan experiment (engine fences) | runs 12 and 13; `scripts/placement_analysis.py` | Fences switched off; run 8 floorplan kept; decisions now made from cut-line, RUDY and connectivity analysis before a run |
 | T1 | planted-bug runner | reading a bug log | Runner requires a real run and a real failure |
 | T2 | `tb/03_engine` stimulus | planted bug `BUG_OSRE_COND` MISSED | Boundary coverage bin and `test_osre_loop` |
 | T3 | `test_osre_loop` expectation | RTL and model agreed | Expectation corrected |
@@ -231,6 +232,18 @@ SRAM output | 5.37 ns -decode-> Pin-write unit -clock edge-> pins_out_r | regist
 | **Fix** | Nets are keyed by their name (the first fix used `getId()`, which these bindings do not have: run 11 stopped on it). The step is now fail-safe: any error removes partly created regions and placement continues without them. The offline test now returns a new object per call; with it, the old script reproduces run 10 exactly (pass 1, 0 changed) and the new one labels 98%. A guard creates no regions if less than 85% of the cell area is labelled, which falls back to the known-good placement of runs 5 and 8. |
 | **How to think about it** | A test double must reproduce the behaviour that matters of the real interface, including object identity. A new optimisation step should have a guard that turns it off when its own result looks wrong. |
 | **Other ways to catch it** | Compare the step's own counts with known numbers (nets in the design); fail the step if labelling stops early with most cells unlabelled. |
+
+## PD5. Engine fences made routing worse (run 12)
+
+| | |
+|---|---|
+| **Stage** | Tiny Tapeout LibreLane flow, run 12 (engine regions working as intended) |
+| **Symptom** | Global routing overflow on Metal3 (4,108), wire length up 32% over run 8. |
+| **Caught by** | The flow; then explained with `scripts/placement_analysis.py` on the placed designs of runs 8 and 12: worst cut line 0.99 of the Metal3 capacity (run 8: 0.77), 253 long nets of cells fenced away from their partners, and 287 engine-to-crossbar nets crossing the hot spot (run 8: 126). |
+| **Cause** | The floorplan idea (each engine above its own SRAM) ignored the dominant connectivity: the design is a star around the pin crossbar, which must stay near the pins. Hard fences also lock the few shared cells into one engine's column. |
+| **Fix** | Fences switched off; run 8's floorplan with the timing fixes that do not move it. Run 13 (hub moved to the centre) was cancelled because the same analysis predicted a worse cut line (1.29). |
+| **How to think about it** | Measure the connectivity matrix and the cut-line demand before choosing a floorplan; on a one-horizontal-layer stack, the question is which long connections become horizontal. |
+| **Other ways to catch it** | Run the cut-line and RUDY estimate on a trial placement before a full flow run. |
 
 ## Testbench and method lessons
 

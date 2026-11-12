@@ -256,7 +256,9 @@ The RP2040 PIO is a block of four small state machines with a 9-instruction set 
 
 Final choice after static timing in the Tiny Tapeout flow (see 14 PPA and physical design).
 
-## D14. Floorplan: one SRAM per quarter of the die, each engine placed above its own SRAM
+## D14. Floorplan: SRAMs side by side, no engine fences (after an experiment with one SRAM per quarter and engine fences)
+
+**Outcome (runs 10 to 13):** the option marked chosen below was tried and **reversed** after the netlist and placement analysis in 14 PPA and physical design, section 13: the fences cost more Metal3 than they saved. The floorplan of run 8 (macros side by side, no regions) is used, with timing-driven placement as the next lever. The original reasoning is kept below.
 
 **Decision:** the four program-memory macros sit along the bottom edge, one centred in each quarter of the die (x = 93.28, 542.88, 947.52, 1397.12 um), and during global placement each engine's cells are confined to the column above its own macro; the regions are removed after global placement (14 PPA and physical design, section 11).
 

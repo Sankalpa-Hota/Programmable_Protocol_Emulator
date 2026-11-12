@@ -65,34 +65,26 @@
   "//": "Recipe from the Tiny Tapeout CMOS5L SRAM example (ttcodebot/ttihp-cmos5l-sram-example),",
   "//": "adapted from Ken Pettit's CMOS5L SRAM design: the stripe step below powers each macro",
   "//": "through the tile's Metal4 stripes. Four RM_IHPSG13_1P_64x16_c2 macros (236.8 x 64.36 um)",
-  "//": "along the bottom, flipped (FS) so their pins face the logic, at x = 3.36 + k x 44.96 um (k = 2, 12, 21,",
-  "//": "31) so the stripes land on their power columns (44.96 um = FP_PDN_VPITCH = 4 SRAM columns).",
-  "//": "Run 9 (2026-11-12): one macro centred in each quarter of the die, so each engine gets a column of",
-  "//": "about 430 um right above its own SRAM (Project.EngineRegions); before, the four macros sat side by",
-  "//": "side on the left 1050 um and engine 1's paths from imem1 failed setup in run 8.",
-  "//": "Run 13: engine regions at 40% (run 12 used 36% and spread the engines too thin), the top-level hub",
-  "//": "(host SPI, global registers) in a region at the top centre so the engine buses are short, and a",
-  "//": "global-routing capacity derate of 25% (run 12: Metal3 72% with 4,108 overflow; run 8: 64%, clean).",
-  "ENGINE_REGION_UTIL": 0.40,
-  "ENGINE_REGION_HUB_WIDTH": 300,
-  "GRT_ADJUSTMENT": 0.25,
+  "//": "side by side at the bottom, flipped (FS) so their pins face the logic, at x = 3.36 + 24n x 11.24 um",
+  "//": "so the stripes land on their power columns (one per quarter was tried in runs 10 to 13; see docs 14).",
+  "//": "Engine placement regions (Project.EngineRegions, runs 10 to 13) are switched off: the netlist and",
+  "//": "placement analysis of runs 8 and 12 (docs 14, section 13) showed the fences cost more Metal3 than",
+  "//": "they save. Floorplan as in run 8 (macros side by side); the region steps stay in the repository.",
 
   "meta": {
     "flow": "Classic",
     "substituting_steps": {
-      "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes",
-      "-OpenROAD.GlobalPlacementSkipIO": "Project.EngineRegions",
-      "+OpenROAD.GlobalPlacement": "Project.ClearEngineRegions"
+      "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes"
     }
   },
 
   "MACROS": {
     "RM_IHPSG13_1P_64x16_c2": {
       "instances": {
-        "imem0.u_sram": { "location": [93.28, 3.78], "orientation": "FS" },
-        "imem1.u_sram": { "location": [542.88, 3.78], "orientation": "FS" },
-        "imem2.u_sram": { "location": [947.52, 3.78], "orientation": "FS" },
-        "imem3.u_sram": { "location": [1397.12, 3.78], "orientation": "FS" }
+        "imem0.u_sram": { "location": [3.36, 3.78], "orientation": "FS" },
+        "imem1.u_sram": { "location": [273.12, 3.78], "orientation": "FS" },
+        "imem2.u_sram": { "location": [542.88, 3.78], "orientation": "FS" },
+        "imem3.u_sram": { "location": [812.64, 3.78], "orientation": "FS" }
       },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_64x16_c2.gds"],
       "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_64x16_c2.lef"],
