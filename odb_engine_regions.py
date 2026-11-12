@@ -25,6 +25,7 @@
 # placement work on the whole core as usual.
 import collections
 import re
+import traceback
 
 import click
 import odb
@@ -75,12 +76,28 @@ def cli():
 @click.option("--top-reserve-um", default=60.0, type=float, help="Minimum height of the top band left free of engine regions")
 @click.option("--min-labelled", default=0.85, type=float, help="Create no regions at all if a smaller share of the cell area gets an engine or top label")
 @click_odb
-def create(reader, engines, util, share, max_fanout, top_reserve_um, min_labelled):
-    block = reader.block
+def create(reader, **kwargs):
+    # Fail-safe: the regions are an optimisation. Any error leaves the design without regions
+    # (the known-good placement of runs 5 and 8) instead of stopping the flow (run 11 stopped on
+    # an API difference).
+    try:
+        make_regions(reader.block, **kwargs)
+    except Exception:
+        traceback.print_exc()
+        groups, regions = list(reader.block.getGroups()), list(reader.block.getRegions())
+        for g in groups:
+            odb.dbGroup_destroy(g)
+        for r in regions:
+            odb.dbRegion_destroy(r)
+        print(f"[WARNING] engine regions failed (see above); removed {len(groups)} groups and "
+              f"{len(regions)} regions, placement continues without regions")
+
+
+def make_regions(block, engines, util, share, max_fanout, top_reserve_um, min_labelled):
     dbu = block.getDefUnits()
     core = block.getCoreArea()
 
-    # Nets are keyed by their database id: the Python bindings return a new wrapper object for
+    # Nets are keyed by their name (unique in the block): the Python bindings return a new wrapper object for
     # every getNet() call, so the wrapper itself cannot be a dictionary key (run 10: labels
     # never spread from net to net because each cell saw its own copy of every net).
     cells = [i for i in block.getInsts() if movable(i)]
@@ -94,7 +111,7 @@ def create(reader, engines, util, share, max_fanout, top_reserve_um, min_labelle
             net = it.getNet()
             if net is None or net.getSigType() in ("POWER", "GROUND"):
                 continue
-            nid = net.getId()
+            nid = net.getName()   # (dbNet has no getId() in these bindings: run 11)
             nets.append(nid)
             if nid not in net_ok:
                 net_ok[nid] = net.getITermCount() <= max_fanout and net.getSigType() != "CLOCK"
@@ -144,11 +161,11 @@ def create(reader, engines, util, share, max_fanout, top_reserve_um, min_labelle
     for e in range(engines):
         inst = block.findInst(f"imem{e}.u_sram")
         if inst is None:
-            raise click.ClickException(f"macro imem{e}.u_sram not found")
+            raise RuntimeError(f"macro imem{e}.u_sram not found")
         srams.append(inst.getBBox())
     order = sorted(range(engines), key=lambda e: srams[e].xMin())
     if order != list(range(engines)):
-        raise click.ClickException(f"SRAM macros are not placed left to right in engine order: {order}")
+        raise RuntimeError(f"SRAM macros are not placed left to right in engine order: {order}")
 
     rows = list(block.getRows())
     site_w = rows[0].getSite().getWidth()
@@ -190,7 +207,7 @@ def create(reader, engines, util, share, max_fanout, top_reserve_um, min_labelle
         print(f"[INFO] engine {e}: region x {x0 / dbu:.2f}-{x1 / dbu:.2f} um, y {core.yMin() / dbu:.2f}-{y1 / dbu:.2f} um, "
               f"utilisation {u:.2f}")
         if u > 0.44:
-            raise click.ClickException(f"engine {e} region too full ({u:.2f}); global placement would fail")
+            raise RuntimeError(f"engine {e} region too full ({u:.2f}); global placement would fail")
 
 
 @cli.command("clear")
