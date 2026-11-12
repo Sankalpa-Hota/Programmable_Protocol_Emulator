@@ -118,7 +118,9 @@ class Bench:
             await FallingEdge(self.dut.clk)
             await ReadOnly()
             empty = (to_int(self.dut.tb_tx_empty) >> eng) & 1
-            data = (to_int(self.dut.tb_tx_data) >> (16 * eng)) & 0xFFFF
+            # only this engine's 16 bits: the other FIFOs may be empty, and their (unreset) words unknown
+            bits = str(self.dut.tb_tx_data.value)[::-1][16 * eng:16 * eng + 16][::-1]
+            data = int(bits, 2) if set(bits) <= {"0", "1"} else -1
             self.chk.check("tx fifo %d empty" % eng, empty, int(not self.tx[eng]))
             if empty or not self.tx[eng]:
                 break
