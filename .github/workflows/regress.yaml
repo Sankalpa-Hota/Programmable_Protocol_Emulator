@@ -1,0 +1,31 @@
+name: regress
+# Full regression of every bench (all tests x seeds, then every planted bug), as scripts/regress_all.sh
+# runs it locally. On this branch the chip-build workflows are removed, so a push runs only the tests.
+on: [push, workflow_dispatch]
+jobs:
+  regress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+      - name: Install iverilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Python environment for the benches (tb/common/cocotb.mk uses .venv)
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r test/requirements.txt
+      - name: Full regression
+        run: bash scripts/regress_all.sh
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression
+          path: |
+            reports/sim
+            tb/*/logs
