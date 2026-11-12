@@ -125,4 +125,36 @@ Link pulse timing: the UNH-IOL 10BASE-T MAU test suite (test 14.1.1, from IEEE 8
 | `test_random` (engine) | random programs now include MEM instructions, with the memory randomly not lent 10% of the time. 335,313 checks, all MEM coverage bins hit. |
 | planted bug `BUG_MEM_READ_EARLY` (a read that ignores the latency) | found: the model sees the stale word at cycle 29 |
 
-Area, timing and the full regression for this branch: from its flow run (to be added).
+The full regression for this branch passed on its first commit (GitHub test run). Area and timing: from its flow run (to be added).
+
+**Step 5, 10BASE-T receive (branch `eth-pbuf`):** Manchester decoding in the line coder (TX_MODE = 3 with RX_CODE).
+
+The first design sampled each bit a quarter bit after its mid-bit edge, like the NRZ receiver samples at mid-bit. At 40 MHz a half bit is only 2 clocks. With a stream 1% slow, the sample point slid until a boundary edge was taken for a mid-bit edge, and a bit was inserted (engine test, trace in the model). The adopted design has no sample point:
+
+| Part | How it works | Cost |
+|---|---|---|
+| Bit | each accepted mid-bit edge delivers its bit at once: the new line level is the bit value | none |
+| Window | an edge counts once about 3/4 of a bit has passed since the last one (a boundary edge comes after 1/2), or after a whole bit without one, or when it starts a frame (the pin event). The divider restarts at every accepted edge. | one compare with `CLKDIV - CLKDIV/4` (a shift and a subtractor; see 18, section 8) |
+| End of frame | after two bit times without a mid-bit edge, a word in progress (bits waiting, or bits already in the ISR) is completed with zeros, so the program never waits for bits that will not come | the de-stuffing run counter is reused as the bit-time counter (no stuffing in Manchester): no new flip-flops |
+| First bit | the frame-start event is the first mid-bit edge; it is kept as bit 1 | none |
+
+The program (`eth10_rx_buf.pasm`) reads 8 bits at a time. That leaves 8 bits of slack in the 16-bit deserializer for bit times in which a fast sender gives no tick. Reading 16 at a time failed at 1% fast: the buffer was full when a tick was missing. After each word it checks for silence (RD+ = RD- = 0, after the start of idle) and then pushes the word count.
+
+How many clocks per bit receive needs (model sweep, 66 words, 5 phases of the stream against the clock, 2 data seeds):
+
+| Clocks per bit | Exact rate | +-0.1% | +-1% |
+|---|---|---|---|
+| 4 (40 MHz) | decodes | fails at some phases | fails |
+| 5 (50 MHz) and 6, 8, 10 | decodes | decodes | decodes |
+
+With 4 clocks a boundary edge one clock late and a mid-bit edge one clock early land on the same clock, so no window can separate them. From 5 clocks on there is a one-clock guard band. **Receive therefore runs at 50 MHz**, the clock the design closes timing at. IEEE 802.3 allows +-0.01%, so 50 MHz has a margin of 100 times. Send works at 40 MHz (exact 2-clock halves) and at 50 MHz (halves of 2 and 3 clocks, 40 and 60 ns), which the loopback test uses.
+
+| Check | Result |
+|---|---|
+| `test_coder_manchester_rx` (engine, lock step with the model every clock) | 5 and 8 clocks per bit at +-1% and several phases, 4 at the exact rate; a frame ending in the middle of a word; 541,858 checks |
+| `test_eth10_rx_buf` (chip, 50 MHz) | an independent 10BASE-T sender model; the host reads each frame from the partner's memory and checks bytes and frame check sequence: minimum frame, odd length (47 data bytes), the largest frame that fits (120 bytes; the 6-bit pointer wraps, so a count of 0 means 64 words), and frames 1% fast and 1% slow: all pass |
+| `test_eth10_loopback` (chip, 50 MHz) | engine 0 sends a frame from engine 1's memory, the pair is wired outside the chip to engine 2, which receives it into engine 3's memory: pass |
+| `test_random`, `test_coder_usb_rx` (engine) | unchanged behaviour for the other modes: pass |
+| planted bug `BUG_MANCH_RX_NO_WINDOW` (boundary edges accepted) | found |
+
+Limits, for later work: a frame longer than 128 bytes overwrites the buffer from word 0 (the ring buffer in the alternatives table). The length of an odd frame is told by its frame check sequence, because the program stores whole words. A receive bit counter readable by `MOV` would remove both.

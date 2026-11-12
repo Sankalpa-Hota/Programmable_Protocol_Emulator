@@ -148,3 +148,32 @@ Every size in the RTL becomes a Verilog parameter with today's value as the defa
 | 64 words of program per engine | the largest example uses 44 | enough |
 
 Feature changes alter what the chip does, so they are proposals for approval, not experiments run on their own.
+
+## 8. RTL review: loops, arithmetic and approximations
+
+**Loops.** A `for` loop in Verilog is not executed by the chip: synthesis unrolls it into copies of the logic in its body. The cost is that logic, not the loop. All six loops were checked:
+
+| Where | What it builds | Verdict |
+|---|---|---|
+| `pemu_engine.v` `rev16` | bit reversal | wires only |
+| `pemu_engine.v` `nmask`, `lowmask` | thermometer mask, bit k = (n > k) | 16 compares with constants; chosen earlier instead of a shifter and a subtractor |
+| `pemu_engine.v` `crc_mask` (generate) | OR chain over the polynomial | 31 gates on a configuration value: its depth does not matter |
+| `project.v` engines (generate) | the four engine instances | structure only |
+| `project.v` pin crossbar (nested loop with `if`) | per pin, "last owner wins" | measured, see below |
+
+The crossbar was the only loop whose form could matter: a priority chain (4 levels per pin) against a one-hot AND-OR mux. Both forms were synthesised with Yosys and the IHP typical library, and a SAT miter proved them equal. The loop form is **1,632 um^2** and the hand-written one-hot form **1,770 um^2** (8% larger). ABC already maps the chain to AND-OR-invert cells (`a22oi`, `o21ai`), so the loop form stays.
+
+**Arithmetic.** The RTL has no divider, multiplier or modulo operator. The engine's "clock divider" is a counter compared with CLKDIV. Divisions by constants are powers of two (shifts, which are wires). The only real division, baud rate to CLKDIV and CLKFRAC, is done once by the host in software (`clkdiv_frac_for`), never in hardware. Iterative methods such as Newton-Raphson pay off when hardware must divide at run time; this design never does, by choice.
+
+**Approximation adopted.** The Manchester receive window (19, step 5) needs the divider value at 3/4 of a bit. The exact `CLKDIV - (CLKDIV + 1)/4` needs an incrementer and a subtractor. The approximation `CLKDIV - CLKDIV/4` needs only a shift and the subtractor, and it takes one adder off the divider's loop. Model sweep (66 words, +-1%, 5 phases, 2 seeds): identical results at 5, 6, 8 and 10 clocks per bit. It differs only at 4 clocks per bit, which receive does not support either way. Adopted.
+
+**PPA gaps in the packet buffer (branch `eth-pbuf`), to fix next:**
+
+| Gap | Fix | Effect |
+|---|---|---|
+| a lent memory is read every clock (read enable tied to 1 on this branch) | read only after the pointer moves or while a MEM READ waits; join the read-enable gating of `ppa-sram` | buffer read power about one read per word instead of one per clock |
+| MEM WRITE's write enable is combinational from instruction decode to the SRAM pin | register the write (address and data one clock later) | removes a long path into the macro; one clock of latency, hidden at 4 or more clocks per bit |
+| the address mux sits on the instruction-fetch path | select from registered state (`lend_q`, host select) | keeps the fetch timing of run 16 |
+| 8 new flip-flops per engine on the plain clock | a gated group enabled by MEM instructions and restart (on the gated design) | no toggling unless the buffer is used |
+| the feature is always built | parameter `HAS_PBUF` (default 1) | exact cost measurable; part of the parameterisation work (section 6) |
+
