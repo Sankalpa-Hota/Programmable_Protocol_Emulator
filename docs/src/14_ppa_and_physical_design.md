@@ -173,6 +173,7 @@ Global routing | plan wires per tile -then-> Detailed routing | exact wires and 
 | 5 | af50bd9 | full flow finished in 1 h 29 min, then failed the setup check | Routing converged: 0 DRC, LVS clean, 0 antenna violations, hold met in every corner. Setup met in the typical (+4.26 ns) and fast (+9.42 ns) corners but not in the slow corner: worst slack -5.38 ns, 557 failing paths, total -659 ns. 125 max-slew and 21 max-cap warnings (reported, not errors). Standard-cell utilisation 36.8%, 31,837 cells, 2,377 flops, global-route wirelength 2.67 m | Run 7: line-coder path cut in the RTL, `CLOCK_PERIOD` 25, post-routing timing and slew/cap repair |
 | 6 | 341646f | cancelled by us | Queued for hours during a GitHub Actions outage; it had the old 20 ns settings and would have failed like run 5 | none |
 | 7 | f8a87b3 | failed after 15 min at step 45 (post-routing timing repair) | Steps 1-44 passed, including the new slew/cap repair after global routing (step 42). The post-routing timing repair then upsized and added cells and re-ran global routing, which ended with overflow (`GRT-0116`), so `GRT_ALLOW_CONGESTION` 0 stopped the run as designed | Run 8: `RUN_POST_GRT_RESIZER_TIMING` 0, keep step 42 and the 25 ns period |
+| 8 | c4a3adf | full flow finished in 2 h 11 min, then failed the setup check by a small margin | Routing clean (0 DRC after detailed routing, no global-route overflow, Metal3 63.7%), LVS clean, 0 antenna violations, hold met. Setup: typical +9.01 ns, fast +14.61 ns, slow **-0.77 ns** on 52 paths, all from `imem1` into engine 1's receive FIFO words (40), pin directions (10) and pin values (2). The worst path ran through `buf_1` fanout chains with 1.0 to 1.6 ns slews: the library's slew limit is 2.5 ns, so the repair step never touched them | Run 9: `CLOCK_PERIOD` 28, `MAX_TRANSITION_CONSTRAINT` 1.0, `PL_RESIZER_SETUP_SLACK_MARGIN` 0.5 |
 
 Run 4 to run 5 used the engine slices, the area-oriented synthesis and placement density 45, and two "fail fast" settings in `src/config.json`: `GRT_ALLOW_CONGESTION` 0 (global routing stops the run if any overflow remains, so a congested floorplan costs about an hour instead of six and still leaves the full reports) and `DRT_OPT_ITERS` 40 (caps detailed routing). Together they turned a run that could not route in 6 hours into one that routes cleanly in 1.5 hours.
 
@@ -223,7 +224,19 @@ The 557 failing paths sort into three groups:
 | Timing-driven placement (`PL_TIMING_DRIVEN`) | Pulls critical cells together, which re-crowds Metal3 (the run 3 problem) | Rejected for now; keep routability first |
 | 25 ns sign-off plus RTL cut plus post-route repair | 40 MHz guaranteed in the worst corner instead of 50 MHz | **Chosen** |
 
-Next: run 8 with these changes. Its results will be added here.
+### Run 8 to run 9: closing the last 0.77 ns
+
+Run 8 proved the routing and the RTL fix: the slow-corner worst slack went from -5.38 ns (run 5, 557 paths) to -0.77 ns (52 paths), and the typical corner kept 9 ns of margin at 25 ns. Three changes close the rest, each from a different side:
+
+| Change | Side | What it does | Why it is safe |
+|---|---|---|---|
+| `MAX_TRANSITION_CONSTRAINT` 1.0 ns | physical design | The library allows slews up to 2.5 ns, so the long `buf_1` chains on decode nets (1.0 to 5.6 ns slews, 116 max-slew warnings) were legal and never repaired. A 1 ns limit makes design repair upsize or split them, which shortens every slow path, not only the 52 failing ones | It acts before routing, so it cannot cause a re-route overflow like run 7; Metal3 is at 63.7% with no overflow |
+| `PL_RESIZER_SETUP_SLACK_MARGIN` 0.5 ns | physical design | Post-CTS timing repair aims for +0.5 ns instead of +0.05 ns, so the real wires after routing (which cost about 1 to 2 ns on run 8's worst paths) do not eat all the slack | Same step as before, only a stricter target; repair after global routing stays off |
+| `CLOCK_PERIOD` 28 ns | specification | About 3 ns of extra margin in the slow corner (35.7 MHz at 1.08 V and 125 C) | The typical corner met 25 ns with 9 ns to spare (about 62 MHz), so the board still runs at 50 MHz at room temperature |
+
+The design-side lever, a fetch pipeline stage after the SRAM, stays in reserve (alternatives table above): it would remove the SRAM's 5.4 ns from every path but changes the cycle timing of every program.
+
+Run 9's results will be added here.
 
 ### Diagnosis of run 3
 
