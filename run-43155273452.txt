@@ -1,0 +1,115 @@
+run 43155273452  commit 2c5a76f821071dfd88b1d82cee08b67e3ebd74cd  Thu Nov 12 04:34:30 UTC 2026
+== flow steps present
+01-verilator-lint
+02-checker-linttimingconstructs
+03-checker-linterrors
+04-checker-lintwarnings
+05-yosys-jsonheader
+06-yosys-synthesis
+07-checker-yosysunmappedcells
+08-checker-yosyssynthchecks
+09-checker-netlistassignstatements
+10-openroad-checksdcfiles
+11-openroad-checkmacroinstances
+12-openroad-staprepnr
+13-openroad-floorplan
+14-openroad-dumprcvalues
+15-odb-checkmacroantennaproperties
+16-odb-setpowerconnections
+17-odb-manualmacroplacement
+18-openroad-cutrows
+19-openroad-tapendcapinsertion
+20-odb-addpdnobstructions
+21-openroad-generatepdn
+22-project-extendpowerstripes
+23-odb-removepdnobstructions
+24-odb-addroutingobstructions
+25-project-engineregions
+== error.log
+[PSM-0069] Check connectivity failed on VPWR.
+[PSM-0069] Check connectivity failed on VGND.
+== flow.log tail
+[PSM-0038] Unconnected shape on net VGND at (710.790um, 3.780um) - (713.600um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (722.030um, 3.780um) - (724.840um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (733.270um, 3.780um) - (736.080um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (744.510um, 3.780um) - (747.320um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (755.750um, 3.780um) - (758.560um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (766.990um, 3.780um) - (769.800um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (957.400um, 3.780um) - (960.210um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (968.640um, 3.780um) - (971.450um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (979.880um, 3.780um) - (982.690um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (991.120um, 3.780um) - (993.930um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1002.360um, 3.780um) - (1005.170um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1013.600um, 3.780um) - (1016.410um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1024.840um, 3.780um) - (1027.650um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1036.080um, 3.780um) - (1038.890um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1046.490um, 3.780um) - (1049.300um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1056.790um, 3.780um) - (1059.600um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1072.240um, 3.780um) - (1075.050um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1082.540um, 3.780um) - (1085.350um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1092.950um, 3.780um) - (1095.760um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1104.190um, 3.780um) - (1107.000um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1115.430um, 3.780um) - (1118.240um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1126.670um, 3.780um) - (1129.480um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1137.910um, 3.780um) - (1140.720um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1149.150um, 3.780um) - (1151.960um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1160.390um, 3.780um) - (1163.200um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1171.630um, 3.780um) - (1174.440um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1407.000um, 3.780um) - (1409.810um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1418.240um, 3.780um) - (1421.050um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1429.480um, 3.780um) - (1432.290um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1440.720um, 3.780um) - (1443.530um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1451.960um, 3.780um) - (1454.770um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1463.200um, 3.780um) - (1466.010um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1474.440um, 3.780um) - (1477.250um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1485.680um, 3.780um) - (1488.490um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1496.090um, 3.780um) - (1498.900um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1506.390um, 3.780um) - (1509.200um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1521.840um, 3.780um) - (1524.650um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1532.140um, 3.780um) - (1534.950um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1542.550um, 3.780um) - (1545.360um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1553.790um, 3.780um) - (1556.600um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1565.030um, 3.780um) - (1567.840um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1576.270um, 3.780um) - (1579.080um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1587.510um, 3.780um) - (1590.320um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1598.750um, 3.780um) - (1601.560um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1609.990um, 3.780um) - (1612.800um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1621.230um, 3.780um) - (1624.040um, 68.140um), layer: Metal4.
+[PSM-0039] Unconnected instance imem0.u_sram/VSS! at location (211.680um, 35.960um).
+[PSM-0039] Unconnected instance imem1.u_sram/VSS! at location (661.280um, 35.960um).
+[PSM-0039] Unconnected instance imem2.u_sram/VSS! at location (1065.920um, 35.960um).
+[PSM-0039] Unconnected instance imem3.u_sram/VSS! at location (1515.520um, 35.960um).
+[PSM-0069] Check connectivity failed on VGND.
+Grid check for VGND failed: PSM-0069
+Running 'Project.ExtendPowerStripes' at 'runs/wokwi/22-project-extendpowerstripes'…
+Logging subprocess to [repr.filename]'runs/wokwi/22-project-extendpowerstripes/project-extendpowerstripes.log'[/repr.filename]…
+Running 'Odb.RemovePDNObstructions' at 'runs/wokwi/23-odb-removepdnobstructions'…
+'PDN_OBSTRUCTIONS' is not defined. Skipping 'Odb.RemovePDNObstructions'…
+Running 'Odb.AddRoutingObstructions' at 'runs/wokwi/24-odb-addroutingobstructions'…
+'ROUTING_OBSTRUCTIONS' is not defined. Skipping 'Odb.AddRoutingObstructions'…
+Running 'Project.EngineRegions' at 'runs/wokwi/25-project-engineregions'…
+Logging subprocess to [repr.filename]'runs/wokwi/25-project-engineregions/project-engineregions.log'[/repr.filename]…
+== synthesis
+   Chip area for module '\tt_um_pemu_protocol_emulator': 337373.731800
+== floorplan utilisation
+[INFO IFP-0102] Core area:                      1208172.672 um^2
+[INFO IFP-0104] Effective utilization:                0.330
+== global placement overflow
+== global routing congestion
+== detailed routing violations per iteration
+== timing summaries
+-- runs/wokwi/12-openroad-staprepnr/summary.rpt
+┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┓
+┃                      ┃ Hold     ┃ Reg to   ┃          ┃          ┃ of which  ┃ Setup    ┃           ┃          ┃           ┃ of which ┃           ┃          ┃
+┃                      ┃ Worst    ┃ Reg      ┃          ┃ Hold Vio ┃ reg to    ┃ Worst    ┃ Reg to    ┃ Setup    ┃ Setup Vio ┃ reg to   ┃ Max Cap   ┃ Max Slew ┃
+┃ Corner/Group         ┃ Slack    ┃ Paths    ┃ Hold TNS ┃ Count    ┃ reg       ┃ Slack    ┃ Reg Paths ┃ TNS      ┃ Count     ┃ reg      ┃ Violatio… ┃ Violati… ┃
+┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━┩
+│ Overall              │ -0.6245  │ -0.6245  │ -81.9432 │ 2022     │ 2022      │ 5.6058   │ 12.7726   │ 0.0000   │ 0         │ 0        │ 21        │ 7395     │
+│ nom_fast_1p32V_m40C  │ -0.4410  │ -0.4410  │ -81.9432 │ 1893     │ 1893      │ 14.9677  │ 23.5022   │ 0.0000   │ 0         │ 0        │ 21        │ 2452     │
+│ nom_slow_1p08V_125C  │ -0.6245  │ -0.6245  │ -18.9015 │ 59       │ 59        │ 5.6058   │ 12.7726   │ 0.0000   │ 0         │ 0        │ 18        │ 7395     │
+│ nom_typ_1p20V_25C    │ -0.4977  │ -0.4977  │ -18.0566 │ 70       │ 70        │ 11.3506  │ 18.2916   │ 0.0000   │ 0         │ 0        │ 19        │ 3452     │
+└──────────────────────┴──────────┴──────────┴──────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┘
+== engine regions
+AttributeError: 'dbNet' object has no attribute 'getId'
+== slow-corner setup violators
+== final metrics
