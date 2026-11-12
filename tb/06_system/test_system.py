@@ -8,7 +8,7 @@ from cocotb.triggers import Timer, ClockCycles
 
 from pemu_tb import setup, EventWave, Coverage, Checker, to_int
 from chip import Chip, REG_IRQ, REG_STATUS
-from protocols import (UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
+from protocols import (Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
                        ps2_device_send, Ws2812Monitor, JtagTap)
 from pemu.iss import Config
 from pemu.library import (load_example, clkdiv_for, clkdiv_frac_for, i2c_start, i2c_rstart, i2c_stop, i2c_write, i2c_read,
@@ -18,7 +18,8 @@ F_CLK = 50_000_000
 PERIOD_NS = 20
 
 BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "usb_ls_rx_even", "usb_ls_rx_odd_stuffing",
-        "usb_ls_rx_handshake", "usb_ls_rx_bad_crc", "usb_ls_rx_rate_fast", "usb_ls_rx_rate_slow", "uart_tx_115200", "uart_tx_1M", "uart_rx_115200", "uart_rx_1M", "uart_rx_framing_error",
+        "usb_ls_rx_handshake", "usb_ls_rx_bad_crc", "usb_ls_rx_rate_fast", "usb_ls_rx_rate_slow",
+        "eth10_frame", "eth10_tp_idl", "eth10_link_pulse", "eth10_link_interval", "uart_tx_115200", "uart_tx_1M", "uart_rx_115200", "uart_rx_1M", "uart_rx_framing_error",
         "uart_concurrent", "spi_mode0", "spi_mode1", "spi_mode2", "spi_mode3",
         "i2c_100k", "i2c_400k", "i2c_stretch", "i2c_nack_addr", "i2c_repeated_start",
         "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
@@ -39,10 +40,10 @@ async def end(chip, wave, chk, cov):
     finish(wave, chk, cov)
 
 
-async def start(dut, open_drain=0):
+async def start(dut, open_drain=0, period_ns=PERIOD_NS):
     chip = Chip(dut)
     bus = PinBus(dut, chip, open_drain=open_drain)
-    await setup(dut, period_ns=PERIOD_NS)
+    await setup(dut, period_ns=period_ns)
     await ClockCycles(dut.clk, 4)
     return chip, bus, Checker(dut), Coverage(BINS)
 
@@ -490,5 +491,73 @@ async def test_usb_ls_rx(dut):
             chk.check("%s: CRC16 register" % bin_, got[3] if got else None, want_crc)
         cov.hit(bin_, ok)
         await Timer(10_000, unit="ns")                                          # idle J between packets
+    await chip.stop(0b0001)
+    await end(chip, wave, chk, cov)
+
+
+ETH_TDP, ETH_TDN = 4, 5     # uio[4] = TD+, uio[5] = TD-
+ETH_PERIOD_NS = 25          # 40 MHz: 4 clocks per 100 ns bit, Manchester halves of 2 clocks
+
+
+@cocotb.test()
+async def test_eth10_tx(dut):
+    """10BASE-T frame burst at 40 MHz from engine 0: Manchester line code, preamble and start frame
+    delimiter, data, start of idle (TP_IDL). Decoded by an independent receiver model (Eth10Monitor).
+    The host link (clk / 8) is slower than the 10 Mbit/s line, so the burst is what the OSR, the 4-word
+    FIFO and the host's streaming push can hold: 7 words (preamble and delimiter, 6 data bytes); with
+    8 words the line underruns. See 19 Stretch goals, section 2."""
+    chip, bus, chk, cov = await start(dut, period_ns=ETH_PERIOD_NS)
+    wave = EventWave([("td+", lambda: bus.line(ETH_TDP)), ("td-", lambda: bus.line(ETH_TDN))])
+    wave.start()
+    prog = load_example("eth10_tx")
+    await chip.load(0, prog, Config(out_right=1, autopull=1, out_base=ETH_TDP, set_base=ETH_TDP, set_count=2,
+                                    tx_mode=3, tx_diff=1, stuff_n=0),
+                    own=(1 << ETH_TDP) | (1 << ETH_TDN), clkdiv=3)
+    await chip.start(0b0001)
+    await chip.wait(20)
+    mon = Eth10Monitor(bus, ETH_TDP, ETH_TDN)           # from here the engine drives the pair (idle: both low)
+    data = [0xFF, 0x00, 0xA5, 0x3C, 0x12, 0x34]          # 6 bytes: the longest burst the host link feeds (8 underrun)
+    words = [0x5555, 0x5555, 0x5555, 0xD555] + [data[i] | (data[i + 1] << 8) for i in range(0, len(data), 2)]
+    await chip.push(0, [len(words) - 1] + words[:5])  # count and first word (taken into the OSR) and 4 more
+    await chip.wait(200)
+    await chip.wr(REG_IRQ, 1 << 9)                      # start
+    await chip.push(0, words[5:])
+    await Timer(len(words) * 16 * 100 + 5000, unit="ns")
+    chk.check("10BASE-T frames decoded", mon.frames, [data])
+    chk.check("10BASE-T receiver errors", mon.errors, [])
+    cov.hit("eth10_frame", mon.frames == [data] and not mon.errors)
+    cov.hit("eth10_tp_idl", len(mon.idle_ns) == 1 and 250 <= mon.idle_ns[0] <= 450)
+    mon.task.cancel()
+    await chip.stop(0b0001)
+    await end(chip, wave, chk, cov)
+
+
+@cocotb.test()
+async def test_eth10_link_pulses(dut):
+    """10BASE-T normal link pulses at 40 MHz: one 100 ns positive pulse per period of 3 + 8 x (G + 1)
+    ticks. Checked here with G = 99 (80.3 us, so the test is short); the timing is cycle exact, so
+    G = 19999 gives 16.0003 ms, inside the 16 +- 8 ms that clause 14 allows."""
+    chip, bus, chk, cov = await start(dut, period_ns=ETH_PERIOD_NS)
+    wave = EventWave([("td+", lambda: bus.line(ETH_TDP)), ("td-", lambda: bus.line(ETH_TDN))])
+    wave.start()
+    prog = load_example("eth10_nlp")
+    await chip.load(0, prog, Config(set_base=ETH_TDP, set_count=2), own=(1 << ETH_TDP) | (1 << ETH_TDN), clkdiv=3)
+    await chip.start(0b0001)
+    mon = Eth10Monitor(bus, ETH_TDP, ETH_TDN)           # the pair stays low until the first pulse
+    g = 99
+    await chip.push(0, [g])
+    period_ns = (3 + 8 * (g + 1)) * 100
+    await Timer(4 * period_ns + 2000, unit="ns")
+    widths = [w for _, w in mon.pulses]
+    gaps = [b[0] - a[0] for a, b in zip(mon.pulses, mon.pulses[1:])]
+    chk.check("link pulses seen", len(mon.pulses) >= 4, True)
+    chk.check("link pulse widths (ns)", sorted(set(widths)), [100])
+    chk.check("link pulse periods (ns)", sorted(set(gaps)), [period_ns])
+    chk.check("receiver errors", mon.errors, [])
+    period_16ms = (3 + 8 * (19999 + 1)) * 100e-9
+    chk.check("G = 19999 gives a period inside 16 +- 8 ms", 8e-3 <= period_16ms <= 24e-3, True)
+    cov.hit("eth10_link_pulse", sorted(set(widths)) == [100] and not mon.errors)
+    cov.hit("eth10_link_interval", sorted(set(gaps)) == [period_ns])
+    mon.task.cancel()
     await chip.stop(0b0001)
     await end(chip, wave, chk, cov)

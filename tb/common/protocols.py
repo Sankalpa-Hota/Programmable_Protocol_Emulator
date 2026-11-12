@@ -669,3 +669,86 @@ class UsbLsMonitor:
                 self.errors.append("CRC16 0x%04X, expected 0x%04X" % (crc, usb_crc16(payload[:-2])))
             payload = payload[:-2]
         self.packets.append((pid, payload))
+
+
+class Eth10Monitor:
+    """10BASE-T transmit-pair receiver model (IEEE 802.3 clause 14) on TD+ and TD-. Line states: '+' (TD+
+    high, TD- low), '-' (TD+ low, TD- high), '0' (both low: silence). Each burst of activity is either
+    - a link pulse: a single '+' of about one bit time (nominal 100 ns; the clause 14 template allows up
+      to 1.3 bit times), recorded with its start time, or
+    - a frame: Manchester bits, recovered by following the mid-bit transitions (rising = 1, falling = 0;
+      each found transition re-times the next one), checked for the 7-byte preamble and the start frame
+      delimiter (0x55 x 7, 0xD5, LSB first), then whole bytes, then the start of idle (TP_IDL): a '+'
+      lasting 2.5 to 4.5 bit times before silence."""
+
+    def __init__(self, bus, tdp, tdn, bit_ns=100.0):
+        self.bus, self.tdp, self.tdn = bus, tdp, tdn
+        self.t_bit = bit_ns
+        self.frames = []            # bytes after the start frame delimiter
+        self.pulses = []            # (start ns, width ns) of link pulses
+        self.idle_ns = []           # TP_IDL length of each frame
+        self.errors = []
+        self.task = cocotb.start_soon(self._run())
+
+    def _state(self):
+        p, n = self.bus.line(self.tdp), self.bus.line(self.tdn)
+        if p and n:
+            return "X"
+        return "+" if p else ("-" if n else "0")
+
+    async def _run(self):
+        from cocotb.utils import get_sim_time
+        while True:
+            while self._state() == "0":
+                await self.bus.wait_change()
+            edges = [(get_sim_time("ns"), self._state())]
+            while edges[-1][1] != "0":
+                await self.bus.wait_change()
+                s = self._state()
+                if s == edges[-1][1]:
+                    continue
+                edges.append((get_sim_time("ns"), s))
+                if s == "X":
+                    self.errors.append("TD+ and TD- both high")
+            self._classify(edges)
+
+    def _classify(self, edges):
+        T = self.t_bit
+        if [s for _, s in edges] == ["+", "0"]:
+            width = edges[1][0] - edges[0][0]
+            if not 0.8 * T <= width <= 1.3 * T:
+                self.errors.append("link pulse %.0f ns wide" % width)
+            self.pulses.append((edges[0][0], width))
+            return
+        trans = edges[1:-1]                             # transitions between '+' and '-'
+        bits, mid, used = [], edges[0][0] + T / 2, -1
+        while True:
+            near = [k for k, (t, _) in enumerate(trans) if k > used and abs(t - mid) <= T / 4]
+            if not near:
+                break
+            used = near[0]
+            t, s = trans[used]
+            bits.append(1 if s == "+" else 0)
+            mid = t + T                                 # re-time on every mid-bit transition
+        t_last = trans[used][0] if used >= 0 else edges[0][0]
+        after = trans[used + 1:]
+        if len(after) > 1 or (after and (after[0][1] != "+" or abs(after[0][0] - (t_last + T / 2)) > T / 4)):
+            self.errors.append("transitions after the last bit: %s" % after)
+            return
+        idle_start = after[0][0] if after else t_last  # TP_IDL is the last '+' level
+        if bits and bits[-1] == 0 and not after:
+            self.errors.append("frame ends low, no TP_IDL")
+            return
+        idle = edges[-1][0] - idle_start
+        self.idle_ns.append(idle)
+        if not 2.5 * T <= idle <= 4.5 * T:
+            self.errors.append("TP_IDL %.0f ns" % idle)
+        head = [1, 0] * 28 + [1, 0, 1, 0, 1, 0, 1, 1]
+        if bits[:64] != head:
+            self.errors.append("bad preamble or start frame delimiter: %s" % bits[:64])
+            return
+        body = bits[64:]
+        if len(body) % 8:
+            self.errors.append("%d bits after the last whole byte" % (len(body) % 8))
+        self.frames.append([sum(body[8 * i + j] << j for j in range(8)) for i in range(len(body) // 8)])
+
