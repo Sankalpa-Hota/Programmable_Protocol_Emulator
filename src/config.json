@@ -70,6 +70,13 @@
   "//": "Run 9 (2026-11-12): one macro centred in each quarter of the die, so each engine gets a column of",
   "//": "about 430 um right above its own SRAM (Project.EngineRegions); before, the four macros sat side by",
   "//": "side on the left 1050 um and engine 1's paths from imem1 failed setup in run 8.",
+  "//": "Run 13: engine regions at 40% (run 12 used 36% and spread the engines too thin), the top-level hub",
+  "//": "(host SPI, global registers) in a region at the top centre so the engine buses are short, and a",
+  "//": "global-routing capacity derate of 25% (run 12: Metal3 72% with 4,108 overflow; run 8: 64%, clean).",
+  "ENGINE_REGION_UTIL": 0.40,
+  "ENGINE_REGION_HUB_WIDTH": 300,
+  "GRT_ADJUSTMENT": 0.25,
+
   "meta": {
     "flow": "Classic",
     "substituting_steps": {

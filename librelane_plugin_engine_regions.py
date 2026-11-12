@@ -30,6 +30,7 @@ class EngineRegions(OdbpyStep):
 
     config_vars = [
         Variable("ENGINE_REGION_UTIL", Decimal, "Cell utilisation of each engine's region during global placement (below PL_TARGET_DENSITY_PCT).", default=Decimal("0.36")),
+        Variable("ENGINE_REGION_HUB_WIDTH", Decimal, "Width of a region centred at the top of the core for the top-level hub cells; 0 for none.", units="µm", default=Decimal("0")),
         Variable("ENGINE_REGION_TOP_RESERVE", Decimal, "Minimum height of the band along the top edge (Tiny Tapeout pins) left to the top-level logic.", units="µm", default=Decimal("60")),
     ]
 
@@ -43,6 +44,7 @@ class EngineRegions(OdbpyStep):
         return super().get_command() + [
             "--util", str(self.config["ENGINE_REGION_UTIL"]),
             "--top-reserve-um", str(self.config["ENGINE_REGION_TOP_RESERVE"]),
+            "--hub-width-um", str(self.config["ENGINE_REGION_HUB_WIDTH"]),
         ]
 
 

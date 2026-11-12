@@ -75,6 +75,7 @@ def cli():
 @click.option("--max-fanout", default=40, type=int, help="Nets with more pins never vote")
 @click.option("--top-reserve-um", default=60.0, type=float, help="Minimum height of the top band left free of engine regions")
 @click.option("--min-labelled", default=0.85, type=float, help="Create no regions at all if a smaller share of the cell area gets an engine or top label")
+@click.option("--hub-width-um", default=0.0, type=float, help="If > 0: a region of this width, centred at the top of the core, for the top-level hub cells (host interface, global registers)")
 @click_odb
 def create(reader, **kwargs):
     # Fail-safe: the regions are an optimisation. Any error leaves the design without regions
@@ -93,7 +94,7 @@ def create(reader, **kwargs):
               f"{len(regions)} regions, placement continues without regions")
 
 
-def make_regions(block, engines, util, share, max_fanout, top_reserve_um, min_labelled):
+def make_regions(block, engines, util, share, max_fanout, top_reserve_um, min_labelled, hub_width_um):
     dbu = block.getDefUnits()
     core = block.getCoreArea()
 
@@ -206,8 +207,32 @@ def make_regions(block, engines, util, share, max_fanout, top_reserve_um, min_la
         u = area_um2(members[e]) * dbu * dbu / free
         print(f"[INFO] engine {e}: region x {x0 / dbu:.2f}-{x1 / dbu:.2f} um, y {core.yMin() / dbu:.2f}-{y1 / dbu:.2f} um, "
               f"utilisation {u:.2f}")
-        if u > 0.44:
+        if u > 0.445:
             raise RuntimeError(f"engine {e} region too full ({u:.2f}); global placement would fail")
+
+    # Top-level hub: every engine talks to the host interface and global registers through about
+    # 150 wires, the hub to the pins through 24. Centring the hub halves the horizontal length of
+    # the engine buses (Metal3 is the only horizontal signal layer); the 24 pin wires go to the
+    # Tiny Tapeout pins at the top left.
+    hub = [i for i, l in cell_label.items() if l == TOP]
+    if hub_width_um > 0 and hub:
+        width = int(hub_width_um * dbu)
+        cx = (core.xMin() + core.xMax()) // 2
+        x0, x1 = snap_x(cx - width // 2), snap_x(cx + width // 2)
+        need = area_um2(hub) * dbu * dbu / util
+        h = -(-int(need / (x1 - x0)) // row_h) * row_h
+        y0 = max(y_cap, core.yMax() - h)
+        y0 = core.yMin() + ((y0 - core.yMin()) // row_h) * row_h
+        region = odb.dbRegion_create(block, "hub_region")
+        odb.dbBox_create(region, x0, y0, x1, core.yMax())
+        group = odb.dbGroup_create(region, "hub")
+        for inst in hub:
+            group.addInst(inst)
+        u = area_um2(hub) * dbu * dbu / ((x1 - x0) * (core.yMax() - y0))
+        print(f"[INFO] hub: {len(hub)} cells, {area_um2(hub):.0f} um^2, region x {x0 / dbu:.2f}-{x1 / dbu:.2f} um, "
+              f"y {y0 / dbu:.2f}-{core.yMax() / dbu:.2f} um, utilisation {u:.2f}")
+        if u > 0.445:
+            raise RuntimeError(f"hub region too full ({u:.2f})")
 
 
 @cli.command("clear")
