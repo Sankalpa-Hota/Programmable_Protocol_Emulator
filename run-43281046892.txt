@@ -1,0 +1,25 @@
+run 43281046892  commit 94ede217013a1bc5db075bc6588e092d319f1ade  Thu Nov 12 18:36:13 UTC 2026
+== flow steps present
+01-verilator-lint
+02-checker-linttimingconstructs
+03-checker-linterrors
+== error.log
+2 Lint errors found.
+== flow.log tail
+Starting…
+Running 'Verilator.Lint' at 'runs/wokwi/01-verilator-lint'…
+Logging subprocess to [repr.filename]'runs/wokwi/01-verilator-lint/verilator-lint.log'[/repr.filename]…
+Running 'Checker.LintTimingConstructs' at 'runs/wokwi/02-checker-linttimingconstructs'…
+Check for Lint Timing Errors clear.
+Running 'Checker.LintErrors' at 'runs/wokwi/03-checker-linterrors'…
+2 Lint errors found.
+== synthesis
+== floorplan utilisation
+== global placement overflow
+== global routing congestion
+== detailed routing violations per iteration
+== timing summaries
+-- runs/wokwi/*-openroad-sta*/summary.rpt
+== engine regions
+== slow-corner setup violators
+== final metrics
