@@ -5,7 +5,7 @@
 
 `default_nettype none
 
-// One PEMU protocol engine. See docs/01_architecture_and_isa.md for the instruction set.
+// One PEMU protocol engine. See docs/02_instruction_set.pdf for the instruction set.
 // Executes one instruction per tick (tick = every clkdiv+1 clocks).
 module pemu_engine (
     input  wire        clk,

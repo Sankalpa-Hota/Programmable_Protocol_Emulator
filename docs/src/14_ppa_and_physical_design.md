@@ -186,6 +186,7 @@ Global routing | plan wires per tile -then-> Detailed routing | exact wires and 
 | 11 | 2c5a76f | failed in minutes at `Project.EngineRegions` | `AttributeError: 'dbNet' object has no attribute 'getId'`: these database bindings have no `getId()` on nets | Run 12: nets keyed by name (unique in the design); the step made fail-safe (any error removes partial regions and placement continues without them, as in run 8); the offline test has no `getId()` either |
 | 12 | 642059b | failed after 26 min at global routing (`GRT-0116`, congestion) | The region step worked: 98% of the cells labelled (24,716 of 25,209), engines 78,000 to 90,000 um^2, regions created and removed. But the floorplan needed 32% more wire than run 8 (3.49 m against 2.65 m): Metal3 72% with 4,108 overflow (run 8: 64%, none), 11.6% of the placement tiles overflowed (run 8: about 6%). Each engine talks to the top-level hub through about 150 wires, and the hub sits by the pins at the top left, so spreading the engines over the whole die made engines 2 and 3 send their buses over a millimetre on Metal3, the only horizontal layer | Run 13: hub region at the top centre, engine regions at 40% instead of 36% (more compact), global-routing derate 25% instead of 30%. In parallel, the `safe-baseline` branch: run 8's floorplan with only the low-risk fixes |
 | 13 | 0081f26 | cancelled by us after 20 min | The netlist and placement analysis of section 13 predicted that moving the hub would make the worst Metal3 cut line worse (1.29 of capacity), and showed that the fences themselves create long wires | Engine regions switched off; `main` set equal to `safe-baseline` (run 8 floorplan with the low-risk timing fixes) |
+| **14** | bb86182 (`safe-baseline`) | **passed: GDS, precheck and gate-level test** (flow 1 h 14 min) | Run 8's floorplan with the RTL depth cut, 1 ns slew limit, 0.5 ns setup target and 28 ns clock. Routing: global route with no overflow (Metal3 55%, run 8: 64%), detailed routing 0 DRC, LVS "circuits match uniquely", 0 antenna violations. Timing at 28 ns: setup slack slow corner **+3.52 ns**, typical +12.74 ns, fast +18.16 ns; hold +0.12 ns (fast) and better elsewhere. Precheck: every check passes, including the full KLayout SG13CMOS5L DRC. Gate-level test on the routed netlist: both tests pass. Standard-cell utilisation 36.9%, 105,881 instances, routed wire 1.84 m, power 6.8 mW (typical, flow estimate). Only the `viewer` job failed: it publishes to GitHub Pages, which is not enabled on the private repository | Reports in `reports/pnr`, `reports/sta`, `reports/precheck`, `reports/gl` |
 
 Run 4 to run 5 used the engine slices, the area-oriented synthesis and placement density 45, and two "fail fast" settings in `src/config.json`: `GRT_ALLOW_CONGESTION` 0 (global routing stops the run if any overflow remains, so a congested floorplan costs about an hour instead of six and still leaves the full reports) and `DRT_OPT_ITERS` 40 (caps detailed routing). Together they turned a run that could not route in 6 hours into one that routes cleanly in 1.5 hours.
 
@@ -478,4 +479,22 @@ The placer follows the strongest connectivity, the star around the crossbar, and
 | `exp-2x2` | SRAMs moved to the engines' natural places: imem0 top edge x = 228.16 (right of the pins), imem1 bottom x = 408.00, imem2 bottom x = 1217.28, imem3 top edge x = 947.52; top macros in orientation N so their pins face down into the logic; all on the power-stripe grid (x = 3.36 + k x 44.96) | puts every SRAM next to its engine without fences, so the SRAM-to-register wires shrink while the routable arrangement stays |
 
 The results will be compared on the slow-corner slack, the worst cut line, total wire and the SRAM-to-engine distance, and the best combination becomes the final floorplan.
+
+### Result: the first passing tape-out build (run 14, `safe-baseline`)
+
+| Check | Result |
+|---|---|
+| GDS (LibreLane flow) | passed |
+| Tiny Tapeout precheck | every check passed (KLayout DRC, pin, boundary, layer, cell name, analog pin, Verilog syntax) |
+| Gate-level simulation of the routed netlist (`gl_test`) | both tests pass |
+| LVS | circuits match uniquely |
+| Detailed routing | 0 violations |
+| Global routing | no overflow; Metal3 55%, Metal2 48%, Metal4 12% |
+| Setup slack at 28 ns | slow +3.52 ns, typical +12.74 ns, fast +18.16 ns |
+| Hold slack | fast +0.12 ns, typical +0.30 ns, slow +0.63 ns |
+| Fastest clock implied | about 40.8 MHz in the slow corner (24.5 ns), about 65 MHz in the typical corner (15.3 ns) |
+
+The slow-corner improvement from run 8 (-0.77 ns at 25 ns) to run 14 (+3.52 ns at 28 ns) is 4.29 ns, of which 3 ns is the longer period and about 1.3 ns comes from the RTL depth cut and the slew and setup-margin settings. The 1,899 "max slew" reports in the slow corner are counted against our own 1 ns limit, not the library's 2.5 ns limit, and do not fail the flow; the timing they cost is already inside the reported slack.
+
+The two experiments still running (`exp-td`, `exp-2x2b`) can only improve on this result; the passing configuration is kept as the fallback for the submission.
 

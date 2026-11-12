@@ -9,13 +9,13 @@ There is no UART, SPI or I2C block inside. The chip has four small **protocol en
 | | |
 |---|---|
 | Engines | 4, running at the same time, each with its own 64-word program memory (IHP SRAM macro) |
-| Instruction rate | up to 1 instruction per clock per engine (50 MHz at typical conditions; timing signed off at 35.7 MHz in the slow corner), with a 16-bit clock divider per engine |
+| Instruction rate | up to 1 instruction per clock per engine (50 MHz at typical conditions (about 65 MHz possible); signed off at 35.7 MHz in the slow corner with +3.5 ns to spare), with a 16-bit clock divider per engine |
 | Per engine | X, Y registers; 16-bit in/out shift registers with auto pull/push; 4-word TX and RX FIFOs; 16-bit cycle timer; 32-bit CRC unit whose width follows the polynomial |
 | Pins | 16 engine pins: 8 bidirectional (`uio`), 5 inputs (`ui[7:3]`), 7 outputs (`uo[7:1]`); any engine can drive any pin it owns |
 | Host | SPI target on `ui[2:0]` / `uo[0]`: load programs, write registers, push and pop FIFO data |
 | Toolchain | assembler (`sw/pemu/asm.py`), cycle-exact reference model (`sw/pemu/iss.py`), host helpers, example programs |
 
-**All documentation is in one folder: start with [docs/00_index.md](docs/00_index.md).**
+**All documentation is in one folder, [docs/](docs/), as PDFs: start with [docs/00_overview.pdf](docs/00_overview.pdf).**
 
 ## Protocols demonstrated
 
@@ -37,21 +37,21 @@ Every protocol below is a program in `sw/examples/`. Each is checked in simulati
 
 ## Competition requirements
 
-The full list of rules and judging points, with where each one is met, is in [docs/06_competition_checklist.md](docs/06_competition_checklist.md). In short:
+The full list of rules and judging points, with where each one is met, is in [docs/15_competition_checklist.pdf](docs/15_competition_checklist.pdf). In short:
 
 | Requirement | Where |
 |---|---|
-| Reprogrammable after fabrication, not fixed protocol blocks | [docs/01_architecture_and_isa.md](docs/01_architecture_and_isa.md) |
+| Reprogrammable after fabrication, not fixed protocol blocks | [docs/01_architecture.pdf](docs/01_architecture.pdf), [docs/02_instruction_set.pdf](docs/02_instruction_set.pdf) |
 | IHP CMOS5L Tiny Tapeout template (main branch), 8x4 tiles | [info.yaml](info.yaml) |
-| `rst_n` brings every flop to a known state; program is reloaded after reselection | [docs/01_architecture_and_isa.md](docs/01_architecture_and_isa.md), section "Reset" |
+| `rst_n` brings every flop to a known state; program is reloaded after reselection | [docs/01_architecture.pdf](docs/01_architecture.pdf), [docs/09_pins_registers_irq.pdf](docs/09_pins_registers_irq.pdf) |
 | RTL | [src/](src/) |
 | Tests | [tb/](tb/) (IP, block, chip and system levels), [test/](test/) (Tiny Tapeout cocotb test, also used for gate level) |
-| GDS and precheck from the Tiny Tapeout flow | GitHub Actions `gds` workflow (badge above) |
-| Architecture and instruction set documentation | [docs/01_architecture_and_isa.md](docs/01_architecture_and_isa.md) |
+| GDS and precheck from the Tiny Tapeout flow | GitHub Actions `gds` workflow: GDS, precheck and gate-level test pass (run 14); reports in [reports/pnr](reports/pnr), [reports/sta](reports/sta), [reports/precheck](reports/precheck), [reports/gl](reports/gl) |
+| Architecture and instruction set documentation | [docs/01_architecture.pdf](docs/01_architecture.pdf), [docs/02_instruction_set.pdf](docs/02_instruction_set.pdf), and one PDF per block (03 to 09) |
 | Assembler and example programs | [sw/pemu/asm.py](sw/pemu/asm.py), [sw/examples/](sw/examples/) |
-| Verification write-up | [docs/03_verification.md](docs/03_verification.md) |
-| Every tool, command and report | [docs/07_tools_commands_reports.md](docs/07_tools_commands_reports.md), [reports/](reports/) |
-| Every design and verification problem found, and its fix | [docs/04_issue_log.md](docs/04_issue_log.md) |
+| Verification write-up | [docs/11_verification.pdf](docs/11_verification.pdf) |
+| Every tool, command and report | [docs/16_tools_commands_reports.pdf](docs/16_tools_commands_reports.pdf), [reports/](reports/) |
+| Every design and verification problem found, and its fix | [docs/13_issue_log.pdf](docs/13_issue_log.pdf); design choices in [docs/12_design_decisions.pdf](docs/12_design_decisions.pdf); physical design and every flow run in [docs/14_ppa_and_physical_design.pdf](docs/14_ppa_and_physical_design.pdf) |
 
 ## Quick start
 

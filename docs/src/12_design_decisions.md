@@ -249,6 +249,8 @@ The RP2040 PIO is a block of four small state machines with a 9-instruction set 
 
 **Update after run 5 (place and route):** 20 ns was met in the typical corner with 4.26 ns to spare (about 63 MHz) but not in the slow corner (1.08 V, 125 C), where the SRAM alone needs 5.37 ns from clock to output. Timing is now signed off at 28 ns (35.7 MHz) in the slow corner (`CLOCK_PERIOD` 28; run 8 at 25 ns missed by 0.77 ns, and the typical corner kept 9 ns of margin at 25 ns), and 50 MHz stays the operating clock for the demo board at room temperature. 60 MHz is dropped as a stretch goal: it would need a fetch pipeline stage, which would change the timing of every program (PD2 in 13 Issue log).
 
+**Result (run 14, the first passing build):** at 28 ns the slow corner has +3.52 ns of setup slack (about 40.8 MHz worst case) and the typical corner +12.74 ns (about 65 MHz). The demo board's 50 MHz is inside the typical-corner margin; 35.7 MHz is guaranteed at every corner.
+
 | Option | What it gives | Verdict |
 |---|---|---|
 | **50 MHz** | Round dividers for common rates (115200 baud: 54 clocks per 1/8 bit, 0.5% error) and margin for the SRAM fetch path. | **Chosen (nominal)** |
