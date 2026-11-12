@@ -1,0 +1,13 @@
+workload                            baseline      cg    sram  cg+sram   ratio  clocked flops  reads/cycle
+test_four_engines_random              11.60    3.68    9.51     1.59    7.3x            224    0.20
+test_i2c_eeprom                       11.60    3.62    9.41     1.44    8.1x            209    0.02
+test_jtag                             11.60    3.65    9.44     1.48    7.8x            215    0.07
+test_ps2_rx                           11.60    4.31    9.94     2.65    4.4x            392    0.98
+test_spi_modes                        11.60    3.62    9.45     1.47    7.9x            207    0.09
+test_spi_target                       11.60    4.08    9.79     2.27    5.1x            332    0.71
+test_uart_autobaud                    11.60    3.77    9.53     1.69    6.8x            247    0.23
+test_uart_concurrent_loopback         11.60    3.67    9.47     1.54    7.5x            222    0.12
+test_uart_rx                          11.60    3.63    9.42     1.45    8.0x            210    0.04
+test_uart_tx                          11.60    3.64    9.42     1.46    8.0x            212    0.04
+test_ws2812                           11.60    3.70    9.48     1.57    7.4x            229    0.13
+(mW at 50 MHz; ratio = baseline / cg+sram)

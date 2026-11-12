@@ -40,7 +40,15 @@ def wave_for(dut):
         ("imem_we", dut.imem_we, "b"), ("tx_push", dut.tx_push, "h"), ("rx_pop", dut.rx_pop, "h")], limit=1500)
 
 
+_ACT = []
+
+
 async def start(dut):
+    import inspect
+    from activity import maybe_start
+    mon = maybe_start(dut, inspect.stack()[1].function)     # power-model activity (PEMU_ACTIVITY)
+    if mon:
+        _ACT.append(mon)
     chip = Chip(dut)
     wave = wave_for(dut)
     wave.start()
@@ -50,6 +58,8 @@ async def start(dut):
 
 
 def finish(wave, chk, cov):
+    while _ACT:
+        _ACT.pop().write()
     wave.write()
     cov.write()
     chk.finish()

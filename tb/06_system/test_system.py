@@ -38,7 +38,15 @@ async def end(chip, wave, chk, cov):
     finish(wave, chk, cov)
 
 
+_ACT = []
+
+
 async def start(dut, open_drain=0):
+    import inspect
+    from activity import maybe_start
+    mon = maybe_start(dut, inspect.stack()[1].function)     # power-model activity (PEMU_ACTIVITY)
+    if mon:
+        _ACT.append(mon)
     chip = Chip(dut)
     bus = PinBus(dut, chip, open_drain=open_drain)
     await setup(dut, period_ns=PERIOD_NS)
@@ -47,6 +55,8 @@ async def start(dut, open_drain=0):
 
 
 def finish(wave, chk, cov):
+    while _ACT:
+        _ACT.pop().write()
     wave.write()
     cov.write()
     chk.finish()

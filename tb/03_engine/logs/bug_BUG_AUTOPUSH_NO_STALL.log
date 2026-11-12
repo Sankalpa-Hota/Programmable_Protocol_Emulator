@@ -55,7 +55,7 @@
  16940.01ns INFO     cocotb.tb_engine                   checks=5774 errors=501
  16940.01ns WARNING  ..kpressure.test_fifo_backpressure 501 mismatches
                                                         assert 501 == 0
-                                                         +  where 501 = <pemu_tb.Checker object at 0x10b2ec9d0>.errors
+                                                         +  where 501 = <pemu_tb.Checker object at 0x10b990e10>.errors
                                                         Traceback (most recent call last):
                                                           File "./tb/03_engine/test_engine.py", line 475, in test_fifo_backpressure
                                                             b.finish()
@@ -65,7 +65,7 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 501 mismatches
                                                         assert 501 == 0
-                                                         +  where 501 = <pemu_tb.Checker object at 0x10b2ec9d0>.errors
+                                                         +  where 501 = <pemu_tb.Checker object at 0x10b990e10>.errors
  16940.01ns WARNING  cocotb.regression                  test_engine.test_fifo_backpressure failed
  16940.01ns INFO     cocotb.regression                  running test_engine.test_event_vector (9/17)
                                                             A pin event aborts a blocked WAIT and a long delay: the engine jumps to the vector at once,
@@ -115,25 +115,25 @@
 110525.02ns INFO     cocotb.regression                  **********************************************************************************************
                                                         ** TEST                                  STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **********************************************************************************************
-                                                        ** test_engine.test_uart_tx               PASS        9135.00           0.12      79190.97  **
-                                                        ** test_engine.test_jmp_and_regs          PASS         915.00           0.01      65633.51  **
-                                                        ** test_engine.test_shift_justify         PASS        1305.00           0.02      70555.66  **
-                                                        ** test_engine.test_side_set_delay        PASS         695.00           0.01      62285.88  **
-                                                        ** test_engine.test_wait_irq_timer        PASS         755.00           0.01      68011.85  **
-                                                        ** test_engine.test_crc16_usb             PASS        2135.00           0.03      73698.74  **
-                                                        ** test_engine.test_wrap_restart_clkdiv   PASS         595.00           0.01      52575.70  **
-                                                        ** test_engine.test_fifo_backpressure     FAIL        1405.00           0.03      43590.16  **
-                                                        ** test_engine.test_event_vector          PASS         515.00           0.02      33054.82  **
-                                                        ** test_engine.test_osre_loop             PASS        1025.00           0.03      31042.90  **
-                                                        ** test_engine.test_coder_usb_tx          PASS        4425.00           0.07      59507.88  **
-                                                        ** test_engine.test_coder_manchester      PASS        1575.00           0.03      57189.61  **
-                                                        ** test_engine.test_coder_usb_rx          PASS        5525.00           0.08      65996.07  **
-                                                        ** test_engine.test_fractional_divider    PASS        4675.00           0.07      66255.69  **
-                                                        ** test_engine.test_mov_counters          PASS         485.00           0.01      60465.40  **
-                                                        ** test_engine.test_coder_se0             PASS         915.00           0.01      68984.02  **
-                                                        ** test_engine.test_random                PASS       74445.00           1.00      74601.50  **
+                                                        ** test_engine.test_uart_tx               PASS        9135.00           0.14      64935.12  **
+                                                        ** test_engine.test_jmp_and_regs          PASS         915.00           0.02      40681.25  **
+                                                        ** test_engine.test_shift_justify         PASS        1305.00           0.03      37790.96  **
+                                                        ** test_engine.test_side_set_delay        PASS         695.00           0.01      63407.68  **
+                                                        ** test_engine.test_wait_irq_timer        PASS         755.00           0.01      67074.04  **
+                                                        ** test_engine.test_crc16_usb             PASS        2135.00           0.05      43760.70  **
+                                                        ** test_engine.test_wrap_restart_clkdiv   PASS         595.00           0.03      18333.63  **
+                                                        ** test_engine.test_fifo_backpressure     FAIL        1405.00           0.04      34958.13  **
+                                                        ** test_engine.test_event_vector          PASS         515.00           0.01      60502.68  **
+                                                        ** test_engine.test_osre_loop             PASS        1025.00           0.04      27790.67  **
+                                                        ** test_engine.test_coder_usb_tx          PASS        4425.00           0.09      50529.24  **
+                                                        ** test_engine.test_coder_manchester      PASS        1575.00           0.04      44364.94  **
+                                                        ** test_engine.test_coder_usb_rx          PASS        5525.00           0.09      61845.89  **
+                                                        ** test_engine.test_fractional_divider    PASS        4675.00           0.12      38749.04  **
+                                                        ** test_engine.test_mov_counters          PASS         485.00           0.01      55095.54  **
+                                                        ** test_engine.test_coder_se0             PASS         915.00           0.02      37472.54  **
+                                                        ** test_engine.test_random                PASS       74445.00           1.13      65924.10  **
                                                         **********************************************************************************************
-                                                        ** TESTS=17 PASS=16 FAIL=1 SKIP=0                   110525.02           1.58      69969.06  **
+                                                        ** TESTS=17 PASS=16 FAIL=1 SKIP=0                   110525.02           1.90      58322.24  **
                                                         **********************************************************************************************
 make[2]: *** [results_bug.xml] Error 1
 make[1]: *** [sim] Error 2
