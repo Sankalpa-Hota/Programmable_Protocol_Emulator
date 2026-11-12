@@ -2,12 +2,12 @@
 Layer         Resource        Demand        Usage (%)    Max H / Max V / Total Overflow
 ---------------------------------------------------------------------------------------
 Metal1               0             0            0.00%             0 /  0 /  0
-Metal2          187698         90185           48.05%             0 /  0 /  0
-Metal3          245139        135113           55.12%             0 /  0 /  0
-Metal4          174611         20626           11.81%             0 /  0 /  0
+Metal2          187698         90805           48.38%             0 /  0 /  0
+Metal3          245139        138626           56.55%             0 /  0 /  0
+Metal4          174611          9569            5.48%             0 /  0 /  0
 ---------------------------------------------------------------------------------------
-Total           607448        245924           40.48%             0 /  0 /  0
+Total           607448        239000           39.34%             0 /  0 /  0
 
-[INFO GRT-0018] Total wirelength: 2351289 um
-[INFO GRT-0014] Routed nets: 31956
-[INFO GRT-0303] Global routing runtime = 00:00:08
+[INFO GRT-0018] Total wirelength: 2290226 um
+[INFO GRT-0014] Routed nets: 31548
+[INFO GRT-0303] Global routing runtime = 00:00:06

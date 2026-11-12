@@ -1,30 +1,36 @@
 [INFO DRT-0195] Start 0th optimization iteration.
-[INFO DRT-0199]   Number of violations = 21412.
+[INFO DRT-0199]   Number of violations = 17353.
 [INFO DRT-0195] Start 1st optimization iteration.
-[INFO DRT-0199]   Number of violations = 13444.
+[INFO DRT-0199]   Number of violations = 9822.
 [INFO DRT-0195] Start 2nd optimization iteration.
-[INFO DRT-0199]   Number of violations = 12206.
+[INFO DRT-0199]   Number of violations = 8785.
 [INFO DRT-0195] Start 3rd optimization iteration.
-[INFO DRT-0199]   Number of violations = 711.
+[INFO DRT-0199]   Number of violations = 451.
 [INFO DRT-0195] Start 4th optimization iteration.
-[INFO DRT-0199]   Number of violations = 27.
+[INFO DRT-0199]   Number of violations = 12.
 [INFO DRT-0195] Start 5th guides tiles iteration.
 [INFO DRT-0199]   Number of violations = 0.
 [INFO DRT-0195] Start 0th optimization iteration.
-[INFO DRT-0199]   Number of violations = 3098.
+[INFO DRT-0199]   Number of violations = 1869.
 [INFO DRT-0195] Start 1st optimization iteration.
-[INFO DRT-0199]   Number of violations = 440.
+[INFO DRT-0199]   Number of violations = 357.
 [INFO DRT-0195] Start 2nd optimization iteration.
-[INFO DRT-0199]   Number of violations = 375.
+[INFO DRT-0199]   Number of violations = 227.
 [INFO DRT-0195] Start 3rd optimization iteration.
-[INFO DRT-0199]   Number of violations = 4.
-[INFO DRT-0195] Start 4th guides tiles iteration.
 [INFO DRT-0199]   Number of violations = 0.
 [INFO DRT-0195] Start 0th optimization iteration.
-[INFO DRT-0199]   Number of violations = 440.
+[INFO DRT-0199]   Number of violations = 144.
 [INFO DRT-0195] Start 1st optimization iteration.
-[INFO DRT-0199]   Number of violations = 40.
+[INFO DRT-0199]   Number of violations = 21.
 [INFO DRT-0195] Start 2nd optimization iteration.
-[INFO DRT-0199]   Number of violations = 31.
+[INFO DRT-0199]   Number of violations = 18.
 [INFO DRT-0195] Start 3rd guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 4th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 5th stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 0.
+[INFO DRT-0195] Start 0th optimization iteration.
+[INFO DRT-0199]   Number of violations = 22.
+[INFO DRT-0195] Start 1st optimization iteration.
 [INFO DRT-0199]   Number of violations = 0.

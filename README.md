@@ -9,7 +9,7 @@ There is no UART, SPI or I2C block inside. The chip has four small **protocol en
 | | |
 |---|---|
 | Engines | 4, running at the same time, each with its own 64-word program memory (IHP SRAM macro) |
-| Instruction rate | up to 1 instruction per clock per engine (50 MHz at typical conditions (about 65 MHz possible); signed off at 35.7 MHz in the slow corner with +3.5 ns to spare), with a 16-bit clock divider per engine |
+| Instruction rate | up to 1 instruction per clock per engine (50 MHz, signed off in every corner including 1.08 V / 125 C (+0.9 ns slack); about 84 MHz possible in typical silicon), with a 16-bit clock divider per engine |
 | Per engine | X, Y registers; 16-bit in/out shift registers with auto pull/push; 4-word TX and RX FIFOs; 16-bit cycle timer; 32-bit CRC unit whose width follows the polynomial |
 | Pins | 16 engine pins: 8 bidirectional (`uio`), 5 inputs (`ui[7:3]`), 7 outputs (`uo[7:1]`); any engine can drive any pin it owns |
 | Host | SPI target on `ui[2:0]` / `uo[0]`: load programs, write registers, push and pop FIFO data |
@@ -46,7 +46,7 @@ The full list of rules and judging points, with where each one is met, is in [do
 | `rst_n` brings every flop to a known state; program is reloaded after reselection | [docs/01_architecture.pdf](docs/01_architecture.pdf), [docs/09_pins_registers_irq.pdf](docs/09_pins_registers_irq.pdf) |
 | RTL | [src/](src/) |
 | Tests | [tb/](tb/) (IP, block, chip and system levels), [test/](test/) (Tiny Tapeout cocotb test, also used for gate level) |
-| GDS and precheck from the Tiny Tapeout flow | GitHub Actions `gds` workflow: GDS, precheck and gate-level test pass (run 14); reports in [reports/pnr](reports/pnr), [reports/sta](reports/sta), [reports/precheck](reports/precheck), [reports/gl](reports/gl) |
+| GDS and precheck from the Tiny Tapeout flow | GitHub Actions `gds` workflow: GDS, precheck and gate-level test pass at 50 MHz (run 16); reports in [reports/pnr](reports/pnr), [reports/sta](reports/sta), [reports/precheck](reports/precheck), [reports/gl](reports/gl) |
 | Architecture and instruction set documentation | [docs/01_architecture.pdf](docs/01_architecture.pdf), [docs/02_instruction_set.pdf](docs/02_instruction_set.pdf), and one PDF per block (03 to 09) |
 | Assembler and example programs | [sw/pemu/asm.py](sw/pemu/asm.py), [sw/examples/](sw/examples/) |
 | Verification write-up | [docs/11_verification.pdf](docs/11_verification.pdf) |

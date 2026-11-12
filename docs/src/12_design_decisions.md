@@ -251,6 +251,8 @@ The RP2040 PIO is a block of four small state machines with a 9-instruction set 
 
 **Result (run 14, the first passing build):** at 28 ns the slow corner has +3.52 ns of setup slack (about 40.8 MHz worst case) and the typical corner +12.74 ns (about 65 MHz). The demo board's 50 MHz is inside the typical-corner margin; 35.7 MHz is guaranteed at every corner.
 
+**Final result (run 16):** with timing-driven placement, **20 ns (50 MHz) is met in every corner**: setup slack +0.92 ns slow, +8.08 ns typical, +12.31 ns fast. The sign-off period is back at the original 50 MHz target.
+
 | Option | What it gives | Verdict |
 |---|---|---|
 | **50 MHz** | Round dividers for common rates (115200 baud: 54 clocks per 1/8 bit, 0.5% error) and margin for the SRAM fetch path. | **Chosen (nominal)** |

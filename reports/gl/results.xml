@@ -1,7 +1,7 @@
 <testsuites name="results">
   <testsuite name="all" package="all">
-    <property name="random_seed" value="1794463699" />
-    <testcase name="test_id_and_program_memory" classname="test" file="/home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/test/test.py" lineno="35" time="61.97562384605408" sim_time_ns="1327710.0" ratio_time="21423.100206268176" />
-    <testcase name="test_uart_tx_out_of_a_pin" classname="test" file="/home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/test/test.py" lineno="47" time="7.087711334228516" sim_time_ns="135840.0" ratio_time="19165.566089576918" />
+    <property name="random_seed" value="1794470887" />
+    <testcase name="test_id_and_program_memory" classname="test" file="/home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/test/test.py" lineno="35" time="49.78484082221985" sim_time_ns="1327710.0" ratio_time="26668.961436297686" />
+    <testcase name="test_uart_tx_out_of_a_pin" classname="test" file="/home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/test/test.py" lineno="47" time="6.050515413284302" sim_time_ns="135840.0" ratio_time="22450.979911852537" />
   </testsuite>
 </testsuites>

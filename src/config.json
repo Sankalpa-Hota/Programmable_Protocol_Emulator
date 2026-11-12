@@ -26,7 +26,9 @@
   "//": "Run 8 at 25 ns: routed clean, typical +9.0 ns, fast +14.6 ns, slow -0.77 ns (52 paths, all from imem1",
   "//": "into engine 1's receive FIFO and pin registers, through buf_1 fanout chains with 1-1.6 ns slews).",
   "//": "28 ns (35.7 MHz) in the slow corner gives about 3 ns of extra margin.",
-  "CLOCK_PERIOD": 28,
+  "//": "Run 16 (exp-td-20) with timing-driven placement: 20 ns met in every corner (slow +0.92 ns, typical",
+  "//": "+8.08 ns, fast +12.31 ns); GDS, precheck and gate-level test pass. Sign-off is back at the 50 MHz target.",
+  "CLOCK_PERIOD": 20,
 
   "//": "The library slew limit is 2.5 ns, so slow buf_1 chains were legal and never repaired. A 1 ns limit",
   "//": "makes design repair upsize or rebuffer them (before routing, so it cannot cause a re-route overflow).",

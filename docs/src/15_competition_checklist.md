@@ -29,7 +29,7 @@ RTL and tests | done, verifying -then-> Flow integration | SRAM macros, routing 
 | Use `rst_n` to reach a known state (flops do not start at 0) | Every flop that matters is reset synchronously; program memory is loaded by the host after reset | done in RTL, checked in gate-level simulation (to do) |
 | Program reloaded after the design is reselected | Host loads the program after every reset; documented | done |
 | 24 digital pins: 8 in, 8 out, 8 bidirectional + clk + rst_n | Pin plan in 01 Architecture and instruction set, section 2 | done |
-| Clock that closes timing after place and route; 60 MHz confirmed OK | Run 8 routed cleanly; typical corner about 62 MHz; slow corner -0.77 ns at 25 ns. Fixes: slew limit and setup margin in repair, RTL depth cut (D15), one macro per quarter with engine placement regions (D14), sign-off at 28 ns (35.7 MHz worst case) | done (run 15: slow corner +9.52 ns at 28 ns, about 54 MHz worst case; 50 MHz sign-off run in progress) |
+| Clock that closes timing after place and route; 60 MHz confirmed OK | Run 16: 20 ns (50 MHz) met in every corner (slow +0.92 ns, typical +8.08 ns); typical silicon has room for about 84 MHz | done |
 | Deadline January 18, 2027 | | |
 
 ## Submission contents
@@ -39,7 +39,7 @@ RTL and tests | done, verifying -then-> Flow integration | SRAM macros, routing 
 | Public repo link | GitHub (private until submission, which is allowed) | to do |
 | RTL | `src/` | done, verifying |
 | Tests | `tb/` (IP, block, chip, system levels) and `test/` (template cocotb test, also used for gate level) | in progress |
-| Passing GDS / precheck from the Tiny Tapeout flow | Run 14 (`safe-baseline`): GDS, precheck (all checks, including the full DRC) and gate-level test pass; reports in `reports/pnr`, `reports/sta`, `reports/precheck`, `reports/gl` | done |
+| Passing GDS / precheck from the Tiny Tapeout flow | Run 16 (50 MHz sign-off): GDS, precheck (all checks, including the full DRC) and gate-level test pass; reports in `reports/pnr`, `reports/sta`, `reports/precheck`, `reports/gl` | done |
 | Architecture and instruction set documentation | 01 Architecture and instruction set + per-block docs, built into PDFs | in progress (docs in PDFs) |
 | Assembler or toolchain with example programs | `sw/pemu/asm.py`, `sw/examples/*.pasm` | assembler done, examples in progress |
 | Write-up of the verification approach | 11 Verification | in 11 |
@@ -59,6 +59,6 @@ RTL and tests | done, verifying -then-> Flow integration | SRAM macros, routing 
 | Design and verification quality: formal, constrained random | Lock-step reference model, constrained random, coverage, planted bugs, independent hand and standard checks; formal properties planned | in progress |
 | Run synthesis early, check mapped cell area, leave room for clock tree and routing | Yosys area study with the IHP liberty (v1, v2, v3, per-block and feature ablation) and the TT flow runs, in 14 PPA and physical design | in progress (flow integration) |
 | SRAM may be more area-efficient for instruction memory | Evaluated against flip-flops in the area study: four 64 x 16 SRAM macros, 27% smaller and 4x the memory (D4 in 12 Design decisions) | done |
-| Gate-level simulation strongly recommended | The `gl_test` job runs `test/` on the routed netlist: both tests pass (run 14, `reports/gl/results.xml`) | done |
+| Gate-level simulation strongly recommended | The `gl_test` job runs `test/` on the routed netlist: both tests pass (run 16, `reports/gl/results.xml`) | done |
 | Write-up is weighted heavily: easy to read, explains new techniques | Per-block PDFs + complete guide + issue log (13 Issue log), built from `docs/src/` | in progress (docs in PDFs) |
 | Start by getting a UART transmitter out of a pin, then make it programmable | `test_uart_tx` (engine level) is the first passing program | done |
