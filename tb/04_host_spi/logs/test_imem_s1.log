@@ -1,8 +1,8 @@
-     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ./.venv/bin/python
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ~/Documents/GIT/protocol_emulator_asic/.venv/bin/python
      -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
      0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
      0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
-     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ~/Documents/GIT/protocol_emulator_asic/.venv/lib/python3.11/site-packages/cocotb
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_host_spi.test_imem (1/1)
                                                             Program memory burst write and read-back over all 4 engine regions, wrapping at 256.
@@ -12,7 +12,7 @@
 677845.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_host_spi.test_imem        PASS      677845.00           3.70     183413.52  **
+                                                        ** test_host_spi.test_imem        PASS      677845.00           2.91     232639.33  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             677845.00           3.70     183213.87  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             677845.00           2.92     232456.84  **
                                                         **************************************************************************************

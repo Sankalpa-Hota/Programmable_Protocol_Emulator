@@ -1,8 +1,8 @@
-     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ./.venv/bin/python
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ~/Documents/GIT/protocol_emulator_asic/.venv/bin/python
      -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
      0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
      0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
-     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ~/Documents/GIT/protocol_emulator_asic/.venv/lib/python3.11/site-packages/cocotb
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_host_spi.test_pop_no_overread (1/1)
                                                             Words popped one per frame must arrive in order with none lost (catches read-ahead pops).
@@ -12,7 +12,7 @@
  13530.00ns INFO     cocotb.regression                  ********************************************************************************************
                                                         ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         ********************************************************************************************
-                                                        ** test_host_spi.test_pop_no_overread   PASS       13530.00           0.10     139550.90  **
+                                                        ** test_host_spi.test_pop_no_overread   PASS       13530.00           0.05     269382.54  **
                                                         ********************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                    13530.00           0.10     134018.83  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                    13530.00           0.05     258467.81  **
                                                         ********************************************************************************************
