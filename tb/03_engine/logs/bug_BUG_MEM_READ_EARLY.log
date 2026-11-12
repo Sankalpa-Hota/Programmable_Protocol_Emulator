@@ -1,0 +1,43 @@
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ~/Documents/GIT/protocol_emulator_asic/.venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ~/Documents/GIT/protocol_emulator_asic/.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_engine.test_mem_buffer (1/1)
+                                                            Packet buffer (MEM): write two ISR words, seek back, read them, report the pointer. The memory is
+   340.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 29 pc: got 0x8 expected 0x7
+   340.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 29 osr: got 0xff5a expected 0x0
+   340.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 29 osr_cnt: got 0x0 expected 0x10
+   340.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 29 stall_q: got 0x0 expected 0x1
+   340.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 29 bptr: got 0x3d expected 0x3c
+   340.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 29 bmoved: got 0x1 expected 0x0
+   350.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 30 pc: got 0x9 expected 0x7
+   350.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 30 y: got 0xff5a expected 0x0
+   350.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 30 osr: got 0xff5a expected 0x0
+   350.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 30 osr_cnt: got 0x0 expected 0x10
+   695.00ns INFO     test                               coverage this run: 18 of 117 bins
+   695.00ns INFO     cocotb.tb_engine                   checks=2928 errors=91
+   695.00ns WARNING  .. test_mem_buffer.test_mem_buffer 91 mismatches
+                                                        assert 91 == 0
+                                                         +  where 91 = <pemu_tb.Checker object at 0x1089a9150>.errors
+                                                        Traceback (most recent call last):
+                                                          File "./tb/03_engine/test_engine.py", line 690, in test_mem_buffer
+                                                            b.finish()
+                                                          File "./tb/03_engine/test_engine.py", line 203, in finish
+                                                            self.chk.finish()
+                                                          File "./tb/common/pemu_tb.py", line 123, in finish
+                                                            assert self.errors == 0, "%d mismatches" % self.errors
+                                                        AssertionError: 91 mismatches
+                                                        assert 91 == 0
+                                                         +  where 91 = <pemu_tb.Checker object at 0x1089a9150>.errors
+   695.00ns WARNING  cocotb.regression                  test_engine.test_mem_buffer failed
+   695.00ns INFO     cocotb.regression                  **************************************************************************************
+                                                        ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                        **************************************************************************************
+                                                        ** test_engine.test_mem_buffer    FAIL         695.00           0.01      50596.94  **
+                                                        **************************************************************************************
+                                                        ** TESTS=1 PASS=0 FAIL=1 SKIP=0                695.00           0.02      33453.93  **
+                                                        **************************************************************************************
+make[1]: *** [results.xml] Error 1
+make: *** [sim] Error 2

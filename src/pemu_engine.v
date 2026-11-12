@@ -71,6 +71,17 @@ module pemu_engine (
     output wire [15:0] rx_rdata,
     output wire        rx_empty,
 
+    // packet buffer: the program memory of the partner engine, lent while that engine is stopped
+    output wire [5:0]  buf_addr,     // word address (the pointer)
+    output wire        buf_we,       // MEM WRITE completes this clock
+    output wire [15:0] buf_wdata,
+    output reg         buf_act,      // a MEM instruction ran since restart: ask for the partner's memory
+    output wire        buf_rd,       // the pointer moved: the lent memory must read the new word
+    input  wire        buf_ok,       // the partner's memory takes buf_addr / buf_we this clock
+    input  wire        buf_rvalid,   // buf_q (the top level's capture of the partner's memory output) is
+                                     //   the word at buf_addr if the pointer has not moved for two clocks
+    input  wire [15:0] buf_q,
+
     // debug / status
     output wire [15:0] dbg_x,
     output wire [31:0] dbg_crc,
@@ -91,6 +102,7 @@ module pemu_engine (
   localparam OP_SET  = 4'd7;
   localparam OP_LDI  = 4'd8;
   localparam OP_MARK = 4'd9;
+  localparam OP_MEM  = 4'd11;
 
   wire       out_right  = shiftcfg[0];
   wire       in_right   = shiftcfg[1];
@@ -135,6 +147,9 @@ module pemu_engine (
   reg        ev_last;              // event pin level at the previous clock
   reg        ev_arm;               // event vector armed (one-shot)
   reg [15:0] pins_out_r;           // pin values written by instructions and side-set
+  reg [5:0]  bptr;                 // packet buffer pointer
+  reg        bmoved;               // the pointer changed at the last clock edge: buf_q is not yet its word
+  reg        bmoved2;              // ... or at the edge before (the top level captures the word one clock later)
   // TX line coder: serializer
   reg [15:0] cbuf;                 // bits waiting, next bit in bit 0
   reg [4:0]  ccnt;
@@ -269,10 +284,31 @@ module pemu_engine (
   wire [15:0] b_base    = tx_pop ? (cbuf >> 1) : cbuf;
 
   wire        rx_s      = pins_in[in_base];
-  wire        rx_d      = ((tx_mode == 2'd2) || rx_nrzi) ? (rx_s == rprev) : rx_s;   // NRZI: no change = 1
-  wire        r_stuff   = (stuff_n != 3'd0) && (rrun == stuff_n) && (stuff_any || rlast);
-  wire        rx_sample = tick && rx_code && !restart && !ev_fire;
-  wire        rx_resync = rx_sync && (rx_s != rx_lvl);
+  wire        manch_rx  = (tx_mode == 2'd3);
+  wire        rx_d      = manch_rx ? rx_s :                                // Manchester: the level after the mid-bit edge
+                          (((tx_mode == 2'd2) || rx_nrzi) ? (rx_s == rprev) : rx_s);   // NRZI: no change = 1
+  wire        r_stuff   = !manch_rx && (stuff_n != 3'd0) && (rrun == stuff_n) && (stuff_any || rlast);
+  // Clock recovery. NRZ / NRZI: every edge of IN_BASE re-phases the divider to mid-bit, and the
+  // bit is sampled at the next tick.
+  // Manchester (TX_MODE = 3): only mid-bit edges count, and each one delivers its bit at once (the
+  // new level is the bit value), so no sample point has to be placed inside a 2-clock half bit.
+  // The divider restarts at every accepted edge; an edge is accepted once 3/4 of a bit has passed
+  // (a boundary edge comes after 1/2), or after a whole bit without one, or when it starts a packet.
+  // rrun (the de-stuffing run counter, unused in Manchester) counts bit times without an edge:
+  // at 2 the frame has ended, and the deserializer fills its last word with zeros (see below).
+  // divider value at about 3/4 bit: CLKDIV - CLKDIV/4, a shift and one subtractor (the exact
+  // CLKDIV - (CLKDIV+1)/4 needs an incrementer as well and decodes the same from 5 clocks per bit up)
+  wire [16:0] rx_win    = {1'b0, clkdiv} - {3'd0, clkdiv[15:2]};
+`ifdef BUG_MANCH_RX_NO_WINDOW
+  wire        rx_mid    = 1'b1;                                            // planted bug: boundary edges count too
+`else
+  wire        rx_mid    = !manch_rx || ev_fire || (rrun != 3'd0) || (div_cnt >= rx_win);
+`endif
+  wire        rx_resync = rx_sync && (rx_s != rx_lvl) && rx_mid;
+  wire [16:0] rx_reload = manch_rx ? 17'd0 : {2'b0, clkdiv[15:1]};       // Manchester: restart at the edge
+  wire        rx_sample = manch_rx ? (rx_resync && rx_code && !restart)
+                                   : (tick && rx_code && !restart && !ev_fire);
+  wire        rx_lost   = manch_rx && rx_code && (rrun >= 3'd2);           // two bit times without a mid-bit edge
 
   // side-set and delay split of the DS field
   wire [2:0] side_val  = ds >> (3 - side_count);
@@ -689,6 +725,26 @@ module pemu_engine (
           mark = 1'b1;
         end
 
+        // ------------------------------------------------------------
+        OP_MEM: begin
+          case (arg[7:6])
+            2'd0: begin                                       // MEM READ: OSR = word at the pointer
+`ifdef BUG_MEM_READ_EARLY
+              done = buf_rvalid;                              // planted bug: ignores the memory's latency
+`else
+              done = buf_rvalid && !bmoved && !bmoved2;
+`endif
+              if (done) begin nx_osr = buf_q; nx_osr_cnt = 5'd0; end
+            end
+            2'd1: begin                                       // MEM WRITE: word at the pointer = ISR
+              done = buf_ok;
+              if (done) begin nx_isr = 16'd0; nx_isr_cnt = 5'd0; end
+            end
+            2'd2: done = 1'b1;                                // MEM SEEK n
+            default: begin done = 1'b1; nx_x = {10'd0, bptr}; end   // MEM TELL: X = pointer
+          endcase
+        end
+
         default: done = 1'b1;   // reserved opcodes act as NOP
       endcase
 
@@ -718,9 +774,16 @@ module pemu_engine (
   // ------------------------------------------------------------------
   wire        do_ins = exec && done;                       // an instruction completes this clock
 
+  // packet buffer outputs (the pointer registers are a gated group below)
+  wire        mem_ins = do_ins && (op == OP_MEM);
+  assign buf_addr  = bptr;
+  assign buf_we    = mem_ins && (arg[7:6] == 2'd1);
+  assign buf_wdata = isr;
+  assign buf_rd    = bmoved;
+
   wire [16:0] div_n = restart ? {1'b0, clkdiv} :
                       (!enable ? div_cnt :
-                      (rx_resync ? {2'b0, clkdiv[15:1]} :  // clock recovery: next tick at mid-bit
+                      (rx_resync ? rx_reload :             // clock recovery
                       (ev_fire ? tgt :
                       ((div_cnt == tgt) ? 17'd0 : div_cnt + 17'd1))));
 
@@ -784,12 +847,14 @@ module pemu_engine (
   wire en_crc = !rst_n || restart || tick || crc_load || crc_busy;    // CRC unit
   wire en_txc = !rst_n || restart || ev_fire || tx_on || line_pend || (coder_lvl != line);   // TX coder
   wire en_rxc = !rst_n || restart || ev_fire || rx_code;              // RX decoder
-  wire gclk_ins, gclk_tmr, gclk_crc, gclk_txc, gclk_rxc;
+  wire en_buf = !rst_n || restart || bmoved || bmoved2 || (exec && (op == OP_MEM)); // packet buffer pointer
+  wire gclk_ins, gclk_tmr, gclk_crc, gclk_txc, gclk_rxc, gclk_buf;
   pemu_cg u_cg_ins (.clk(clk), .en(en_ins), .gclk(gclk_ins));
   pemu_cg u_cg_tmr (.clk(clk), .en(en_tmr), .gclk(gclk_tmr));
   pemu_cg u_cg_crc (.clk(clk), .en(en_crc), .gclk(gclk_crc));
   pemu_cg u_cg_txc (.clk(clk), .en(en_txc), .gclk(gclk_txc));
   pemu_cg u_cg_rxc (.clk(clk), .en(en_rxc), .gclk(gclk_rxc));
+  pemu_cg u_cg_buf (.clk(clk), .en(en_buf), .gclk(gclk_buf));
 
   // always clocked: four 1-bit flags
   always @(posedge clk) begin
@@ -1007,19 +1072,39 @@ module pemu_engine (
       rrun  <= 3'd0;
       rlast <= 1'b0;
     end else if (ev_fire) begin
-      rbuf  <= 16'd0;
-      rcnt  <= 5'd0;
+      rbuf  <= (manch_rx && rx_sample) ? {15'd0, rx_s} : 16'd0;   // Manchester: the edge is the first bit
+      rcnt  <= (manch_rx && rx_sample) ? 5'd1 : 5'd0;
       rprev <= rx_lvl;        // level before the edge, for NRZI decoding of the first bit
       rrun  <= 3'd0;
       rlast <= 1'b0;
     end else begin
       rbuf <= r_app ? (r_base | ({15'd0, rx_d} << rc_base)) : r_base;
-      rcnt <= r_app ? (rc_base + 5'd1) : rc_base;
+      // end of a Manchester frame: a word in progress (bits waiting, or bits already in the ISR) is
+      // completed with zeros (the bits above rcnt are 0)
+      rcnt <= r_app ? (rc_base + 5'd1) : ((rx_lost && ((rc_base != 5'd0) || (isr_cnt != 5'd0))) ? 5'd16 : rc_base);
       if (rx_sample) begin
         rprev <= rx_s;
         rlast <= rx_d;
-        rrun  <= ((rx_d == rlast) && (rrun != 3'd0)) ? rrun_inc : 3'd1;
+        rrun  <= manch_rx ? 3'd0 : (((rx_d == rlast) && (rrun != 3'd0)) ? rrun_inc : 3'd1);
+      end else if (manch_rx && rx_code && tick) begin
+        rrun  <= rrun_inc;    // Manchester receive: a bit time without a mid-bit edge
       end
+    end
+  end
+
+  // packet buffer pointer: clocked only around MEM instructions
+  always @(posedge gclk_buf) if (`PEMU_CG_ON(en_buf)) begin
+    if (!rst_n || restart) begin
+      bptr    <= 6'd0;
+      bmoved  <= 1'b1;
+      bmoved2 <= 1'b1;
+      buf_act <= 1'b0;
+    end else begin
+      bmoved2 <= bmoved;
+      if (mem_ins && (arg[7:6] == 2'd2)) bptr <= arg[5:0];
+      else if (mem_ins && !arg[7])       bptr <= bptr + 6'd1;     // read and write step the pointer
+      bmoved <= mem_ins && (arg[7:6] != 2'd3);
+      if (exec && (op == OP_MEM)) buf_act <= 1'b1;                // asked for on the first try
     end
   end
 `undef PEMU_CG_ON

@@ -11,7 +11,7 @@ import os
 import cocotb
 from cocotb.triggers import RisingEdge
 
-ENGINE_GATES = ["en_ins", "en_tmr", "en_crc", "en_txc", "en_rxc"]
+ENGINE_GATES = ["en_ins", "en_tmr", "en_crc", "en_txc", "en_rxc", "en_buf"]
 
 
 def _val(h):
@@ -32,8 +32,7 @@ class ActivityMonitor:
             eng = sl.u_eng
             for g in ENGINE_GATES:
                 self.handles.append((f"e{e}.{g}", getattr(eng, g)))
-            for k in range(12):
-                self.handles.append((f"e{e}.cfg{k}", getattr(sl, f"en_cfg{k}")))
+            self.handles.append((f"e{e}.cfg", sl.en_cfg))
             for f in ("u_txf", "u_rxf"):
                 for w in range(4):
                     self.handles.append((f"e{e}.{f}.w{w}", getattr(eng, f).g_word[w].en_w))

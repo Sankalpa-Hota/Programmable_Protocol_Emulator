@@ -525,3 +525,251 @@ class JtagTap:
                 b.drive(self.tdo, self.dr & 1)
             elif self.state == "SIR":
                 b.drive(self.tdo, self.ir_sh & 1)
+
+
+def usb_crc16(data):
+    """USB CRC16 (USB 2.0 section 8.3.5): polynomial x^16 + x^15 + x^2 + 1, LSB first, initial value
+    all ones, result inverted. Written from the specification, independent of the chip's CRC unit."""
+    crc = 0xFFFF
+    for byte in data:
+        for k in range(8):
+            bit = (byte >> k) & 1
+            if (crc ^ bit) & 1:
+                crc = (crc >> 1) ^ 0xA001
+            else:
+                crc >>= 1
+    return crc ^ 0xFFFF
+
+
+def usb_ls_levels(pid, data, crc_error=False):
+    """Bits of a low-speed USB packet on D+ (1 = K, D+ high), first bit first: SYNC, PID, data and, for
+    data PIDs, the CRC16 (bit 0 flipped with crc_error), all LSB first, a 0 stuffed after six 1s,
+    NRZI coded from idle J (D+ low)."""
+    raw = [0, 0, 0, 0, 0, 0, 0, 1] + [(pid >> k) & 1 for k in range(8)]
+    body = list(data)
+    if (pid & 0x3) == 0x3:
+        crc = usb_crc16(body) ^ (1 if crc_error else 0)
+        body += [crc & 0xFF, crc >> 8]
+    raw += [(b >> k) & 1 for b in body for k in range(8)]
+    stuffed, ones = [], 0
+    for b in raw:
+        stuffed.append(b)
+        ones = ones + 1 if b else 0
+        if ones == 6:
+            stuffed.append(0)
+            ones = 0
+    levels, lvl = [], 0
+    for b in stuffed:
+        if b == 0:
+            lvl ^= 1
+        levels.append(lvl)
+    return levels
+
+
+async def usb_ls_send(bus, dp, dm, pid, data, bitrate=1.5e6, crc_error=False):
+    """Drive one low-speed USB packet on D+ and D-: the bits of usb_ls_levels, then end of packet
+    (SE0 for two bit times) and J. Times are kept on an absolute schedule (ps) so they do not drift."""
+    from cocotb.utils import get_sim_time
+    t_bit = 1e12 / bitrate
+    t0 = get_sim_time("ps")
+    states = [(l, 1 - l) for l in usb_ls_levels(pid, data, crc_error)] + [(0, 0), (0, 0), (0, 1)]
+    for k, (p, m) in enumerate(states):
+        bus.drive(dp, p)
+        bus.drive(dm, m)
+        await Timer(max(1, round(t0 + (k + 1) * t_bit - get_sim_time("ps"))), unit="ps")
+
+
+class UsbLsMonitor:
+    """Low-speed USB receiver model (USB 2.0 chapter 7): watches D+ and D-, recovers the bits from the
+    times between transitions (NRZI: a transition is a 0, a bit cell without one is a 1), removes the
+    stuffed 0 after six 1s, checks SYNC, the PID check nibble, the CRC16 of data packets and the end of
+    packet (SE0 for about two bit times, then J). Low speed: J = D- high, K = D+ high."""
+
+    def __init__(self, bus, dp, dm, bitrate=1.5e6):
+        self.bus, self.dp, self.dm = bus, dp, dm
+        self.t_bit = 1e9 / bitrate
+        self.packets = []           # (pid, payload bytes) of packets that passed every check
+        self.errors = []
+        self.task = cocotb.start_soon(self._run())
+
+    def _state(self):
+        p, m = self.bus.line(self.dp), self.bus.line(self.dm)
+        if p and m:
+            return "SE1"
+        if not p and not m:
+            return "SE0"
+        return "K" if p else "J"
+
+    async def _run(self):
+        from cocotb.utils import get_sim_time
+        while True:
+            while self._state() != "K":                 # idle J until start of packet
+                await self.bus.wait_change()
+            edges = [(get_sim_time("ns"), "K")]
+            while True:
+                await self.bus.wait_change()
+                s = self._state()
+                if s == edges[-1][1]:
+                    continue
+                edges.append((get_sim_time("ns"), s))
+                if s == "SE1":
+                    self.errors.append("SE1 (D+ and D- both high)")
+                if s == "SE0":
+                    break
+            t_se0 = edges[-1][0]
+            while self._state() == "SE0":
+                await self.bus.wait_change()
+            se0_bits = (get_sim_time("ns") - t_se0) / self.t_bit
+            if not 1.5 <= se0_bits <= 2.5:
+                self.errors.append("end of packet SE0 lasted %.2f bit times" % se0_bits)
+            if self._state() != "J":
+                self.errors.append("line after SE0 is %s, not J" % self._state())
+            self._decode(edges, se0_bits)
+
+    def _decode(self, edges, se0_bits):
+        raw = []
+        for (t0, _), (t1, _) in zip(edges, edges[1:]):
+            n = round((t1 - t0) / self.t_bit)
+            if n < 1:
+                self.errors.append("pulse shorter than one bit (%.0f ns)" % (t1 - t0))
+                return
+            raw += [0] + [1] * (n - 1)
+        bits, ones, k = [], 0, 0
+        while k < len(raw):
+            b = raw[k]
+            bits.append(b)
+            ones = ones + 1 if b else 0
+            if ones == 6:                               # the next bit is a stuffed 0
+                k += 1
+                if k < len(raw) and raw[k] != 0:
+                    self.errors.append("missing stuffed 0 after six 1s")
+                ones = 0
+            k += 1
+        if bits[:8] != [0, 0, 0, 0, 0, 0, 0, 1]:
+            self.errors.append("bad SYNC %s" % bits[:8])
+            return
+        body = bits[8:]
+        nbytes = len(body) // 8
+        data = [sum(body[8 * i + j] << j for j in range(8)) for i in range(nbytes)]
+        if len(body) % 8:
+            self.errors.append("%d bits after the last whole byte" % (len(body) % 8))
+        if not data:
+            self.errors.append("no PID")
+            return
+        pid = data[0]
+        if (pid >> 4) != (~pid & 0xF):
+            self.errors.append("PID check nibble wrong: 0x%02X" % pid)
+        payload = data[1:]
+        if (pid & 0x3) == 0x3:                          # DATA0/DATA1/DATA2/MDATA: CRC16 on the payload
+            if len(payload) < 2:
+                self.errors.append("data packet without CRC16")
+                return
+            crc = payload[-2] | (payload[-1] << 8)
+            if crc != usb_crc16(payload[:-2]):
+                self.errors.append("CRC16 0x%04X, expected 0x%04X" % (crc, usb_crc16(payload[:-2])))
+            payload = payload[:-2]
+        self.packets.append((pid, payload))
+
+
+class Eth10Monitor:
+    """10BASE-T transmit-pair receiver model (IEEE 802.3 clause 14) on TD+ and TD-. Line states: '+' (TD+
+    high, TD- low), '-' (TD+ low, TD- high), '0' (both low: silence). Each burst of activity is either
+    - a link pulse: a single '+' of about one bit time (nominal 100 ns; the clause 14 template allows up
+      to 1.3 bit times), recorded with its start time, or
+    - a frame: Manchester bits, recovered by following the mid-bit transitions (rising = 1, falling = 0;
+      each found transition re-times the next one), checked for the 7-byte preamble and the start frame
+      delimiter (0x55 x 7, 0xD5, LSB first), then whole bytes, then the start of idle (TP_IDL): a '+'
+      lasting 2.5 to 4.5 bit times before silence."""
+
+    def __init__(self, bus, tdp, tdn, bit_ns=100.0):
+        self.bus, self.tdp, self.tdn = bus, tdp, tdn
+        self.t_bit = bit_ns
+        self.frames = []            # bytes after the start frame delimiter
+        self.pulses = []            # (start ns, width ns) of link pulses
+        self.idle_ns = []           # TP_IDL length of each frame
+        self.errors = []
+        self.task = cocotb.start_soon(self._run())
+
+    def _state(self):
+        p, n = self.bus.line(self.tdp), self.bus.line(self.tdn)
+        if p and n:
+            return "X"
+        return "+" if p else ("-" if n else "0")
+
+    async def _run(self):
+        from cocotb.utils import get_sim_time
+        while True:
+            while self._state() == "0":
+                await self.bus.wait_change()
+            edges = [(get_sim_time("ns"), self._state())]
+            while edges[-1][1] != "0":
+                await self.bus.wait_change()
+                s = self._state()
+                if s == edges[-1][1]:
+                    continue
+                edges.append((get_sim_time("ns"), s))
+                if s == "X":
+                    self.errors.append("TD+ and TD- both high")
+            self._classify(edges)
+
+    def _classify(self, edges):
+        T = self.t_bit
+        if [s for _, s in edges] == ["+", "0"]:
+            width = edges[1][0] - edges[0][0]
+            if not 0.8 * T <= width <= 1.3 * T:
+                self.errors.append("link pulse %.0f ns wide" % width)
+            self.pulses.append((edges[0][0], width))
+            return
+        trans = edges[1:-1]                             # transitions between '+' and '-'
+        bits, mid, used = [], edges[0][0] + T / 2, -1
+        while True:
+            near = [k for k, (t, _) in enumerate(trans) if k > used and abs(t - mid) <= T / 4]
+            if not near:
+                break
+            used = near[0]
+            t, s = trans[used]
+            bits.append(1 if s == "+" else 0)
+            mid = t + T                                 # re-time on every mid-bit transition
+        t_last = trans[used][0] if used >= 0 else edges[0][0]
+        after = trans[used + 1:]
+        if len(after) > 1 or (after and (after[0][1] != "+" or abs(after[0][0] - (t_last + T / 2)) > T / 4)):
+            self.errors.append("transitions after the last bit: %s" % after)
+            return
+        idle_start = after[0][0] if after else t_last  # TP_IDL is the last '+' level
+        if bits and bits[-1] == 0 and not after:
+            self.errors.append("frame ends low, no TP_IDL")
+            return
+        idle = edges[-1][0] - idle_start
+        self.idle_ns.append(idle)
+        if not 2.5 * T <= idle <= 4.5 * T:
+            self.errors.append("TP_IDL %.0f ns" % idle)
+        head = [1, 0] * 28 + [1, 0, 1, 0, 1, 0, 1, 1]
+        if bits[:64] != head:
+            self.errors.append("bad preamble or start frame delimiter: %s" % bits[:64])
+            return
+        body = bits[64:]
+        if len(body) % 8:
+            self.errors.append("%d bits after the last whole byte" % (len(body) % 8))
+        self.frames.append([sum(body[8 * i + j] << j for j in range(8)) for i in range(len(body) // 8)])
+
+
+async def eth10_send(bus, tdp, tdn, data, bit_ns=100.0, idle_ns=300.0):
+    """Drive one 10BASE-T frame on a pair (IEEE 802.3 clause 14): the bytes in data (preamble and start
+    frame delimiter included), LSB first, Manchester coded (first half of a bit its complement, second
+    half its value), then the start of idle (high for idle_ns) and silence (both wires low).
+    Times are kept on an absolute schedule (ps)."""
+    from cocotb.utils import get_sim_time
+    bits = [(b >> k) & 1 for b in data for k in range(8)]
+    levels = [h for b in bits for h in (1 - b, b)]
+    t0 = get_sim_time("ps")
+    t_half = bit_ns * 500.0
+    steps = [(l, t_half) for l in levels] + [(1, idle_ns * 1000.0)]
+    t = 0.0
+    for l, d in steps:
+        bus.drive(tdp, l)
+        bus.drive(tdn, 1 - l)
+        t += d
+        await Timer(max(1, round(t0 + t - get_sim_time("ps"))), unit="ps")
+    bus.drive(tdp, 0)
+    bus.drive(tdn, 0)
+

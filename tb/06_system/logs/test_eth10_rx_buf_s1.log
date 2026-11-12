@@ -1,0 +1,20 @@
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ~/Documents/GIT/protocol_emulator_asic/.venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ~/Documents/GIT/protocol_emulator_asic/.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_system.test_eth10_rx_buf (1/1)
+                                                            10BASE-T receive at 50 MHz (5 clocks per bit) into the packet buffer: engine 0 receives, engine 1
+     0.00ns WARNING  py.warnings                        ./tb/common/protocols.py:65: DeprecationWarning: Use `signal.value_change` instead.
+                                                          await First(Edge(self.dut.uio_out), Edge(self.dut.uio_oe))
+1082650.00ns INFO     test                               coverage this run: 5 of 47 bins
+1082650.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=6 errors=0
+1082650.00ns INFO     cocotb.regression                  test_system.test_eth10_rx_buf passed
+1082650.00ns INFO     cocotb.regression                  ***************************************************************************************
+                                                         ** TEST                           STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                         ***************************************************************************************
+                                                         ** test_system.test_eth10_rx_buf   PASS     1082650.00           5.17     209232.68  **
+                                                         ***************************************************************************************
+                                                         ** TESTS=1 PASS=1 FAIL=0 SKIP=0             1082650.00           5.18     208919.59  **
+                                                         ***************************************************************************************
