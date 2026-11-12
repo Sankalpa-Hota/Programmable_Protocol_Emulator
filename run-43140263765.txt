@@ -1,0 +1,156 @@
+run 43140263765  commit 0460dba7a2c9ffc9ab2be1d9e823017437c9da9f  Thu Nov 12 03:28:56 UTC 2026
+== flow steps present
+01-verilator-lint
+02-checker-linttimingconstructs
+03-checker-linterrors
+04-checker-lintwarnings
+05-yosys-jsonheader
+06-yosys-synthesis
+07-checker-yosysunmappedcells
+08-checker-yosyssynthchecks
+09-checker-netlistassignstatements
+10-openroad-checksdcfiles
+11-openroad-checkmacroinstances
+12-openroad-staprepnr
+13-openroad-floorplan
+14-openroad-dumprcvalues
+15-odb-checkmacroantennaproperties
+16-odb-setpowerconnections
+17-odb-manualmacroplacement
+18-openroad-cutrows
+19-openroad-tapendcapinsertion
+20-odb-addpdnobstructions
+21-openroad-generatepdn
+22-project-extendpowerstripes
+23-odb-removepdnobstructions
+24-odb-addroutingobstructions
+25-project-engineregions
+26-openroad-globalplacementskipio
+27-openroad-ioplacement
+28-odb-customioplacement
+29-odb-applydeftemplate
+30-openroad-globalplacement
+31-project-clearengineregions
+32-odb-writeverilogheader
+33-checker-powergridviolations
+34-openroad-stamidpnr
+35-openroad-repairdesignpostgpl
+36-odb-manualglobalplacement
+37-openroad-detailedplacement
+38-openroad-cts
+39-openroad-stamidpnr-1
+40-openroad-resizertimingpostcts
+41-openroad-stamidpnr-2
+42-openroad-globalrouting
+== error.log
+[PSM-0069] Check connectivity failed on VPWR.
+[PSM-0069] Check connectivity failed on VGND.
+[GRT-0229] Vertical edge usage exceeds the maximum allowed. (238, 45) usage=2876 limit=2800
+== flow.log tail
+Logging subprocess to [repr.filename]'runs/wokwi/22-project-extendpowerstripes/project-extendpowerstripes.log'[/repr.filename]…
+Running 'Odb.RemovePDNObstructions' at 'runs/wokwi/23-odb-removepdnobstructions'…
+'PDN_OBSTRUCTIONS' is not defined. Skipping 'Odb.RemovePDNObstructions'…
+Running 'Odb.AddRoutingObstructions' at 'runs/wokwi/24-odb-addroutingobstructions'…
+'ROUTING_OBSTRUCTIONS' is not defined. Skipping 'Odb.AddRoutingObstructions'…
+Running 'Project.EngineRegions' at 'runs/wokwi/25-project-engineregions'…
+Logging subprocess to [repr.filename]'runs/wokwi/25-project-engineregions/project-engineregions.log'[/repr.filename]…
+Running 'OpenROAD.GlobalPlacementSkipIO' at 'runs/wokwi/26-openroad-globalplacementskipio'…
+I/O pins were loaded from /home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/tt/tech/ihp-sg13cmos5l/def/tt_block_8x4_pgvdd.def. Returning state unaltered…
+Running 'OpenROAD.IOPlacement' at 'runs/wokwi/27-openroad-ioplacement'…
+I/O pins were loaded from /home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/tt/tech/ihp-sg13cmos5l/def/tt_block_8x4_pgvdd.def. Skipping OpenROAD.IOPlacement…
+Running 'Odb.CustomIOPlacement' at 'runs/wokwi/28-odb-customioplacement'…
+No custom I/O placement file configured, skipping 'Odb.CustomIOPlacement'…
+Running 'Odb.ApplyDEFTemplate' at 'runs/wokwi/29-odb-applydeftemplate'…
+Logging subprocess to [repr.filename]'runs/wokwi/29-odb-applydeftemplate/odb-applydeftemplate.log'[/repr.filename]…
+Bterm VPWR is declared as a 'POWER' pin. It will be ignored.
+Bterm VGND is declared as a 'GROUND' pin. It will be ignored.
+Running 'OpenROAD.GlobalPlacement' at 'runs/wokwi/30-openroad-globalplacement'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/30-openroad-globalplacement/openroad-globalplacement.log'[/repr.filename]…
+[GRT-0281] Net clk has a large fanout of 2434 terminals.
+Running 'Project.ClearEngineRegions' at 'runs/wokwi/31-project-clearengineregions'…
+Logging subprocess to [repr.filename]'runs/wokwi/31-project-clearengineregions/project-clearengineregions.log'[/repr.filename]…
+Running 'Odb.WriteVerilogHeader' at 'runs/wokwi/32-odb-writeverilogheader'…
+Logging subprocess to [repr.filename]'runs/wokwi/32-odb-writeverilogheader/odb-writeverilogheader.log'[/repr.filename]…
+Running 'Checker.PowerGridViolations' at 'runs/wokwi/33-checker-powergridviolations'…
+17230 power grid violations (as reported by OpenROAD PSM- you may ignore these if LVS passes) found.
+Running 'OpenROAD.STAMidPNR' at 'runs/wokwi/34-openroad-stamidpnr'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/34-openroad-stamidpnr/openroad-stamidpnr.log'[/repr.filename]…
+Running 'OpenROAD.RepairDesignPostGPL' at 'runs/wokwi/35-openroad-repairdesignpostgpl'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/35-openroad-repairdesignpostgpl/openroad-repairdesignpostgpl.log'[/repr.filename]…
+Running 'Odb.ManualGlobalPlacement' at 'runs/wokwi/36-odb-manualglobalplacement'…
+'MANUAL_GLOBAL_PLACEMENTS' not set. Skipping 'Odb.ManualGlobalPlacement'…
+Running 'OpenROAD.DetailedPlacement' at 'runs/wokwi/37-openroad-detailedplacement'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/37-openroad-detailedplacement/openroad-detailedplacement.log'[/repr.filename]…
+Running 'OpenROAD.CTS' at 'runs/wokwi/38-openroad-cts'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/38-openroad-cts/openroad-cts.log'[/repr.filename]…
+Running 'OpenROAD.STAMidPNR-1' at 'runs/wokwi/39-openroad-stamidpnr-1'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/39-openroad-stamidpnr-1/openroad-stamidpnr-1.log'[/repr.filename]…
+Running 'OpenROAD.ResizerTimingPostCTS' at 'runs/wokwi/40-openroad-resizertimingpostcts'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/40-openroad-resizertimingpostcts/openroad-resizertimingpostcts.log'[/repr.filename]…
+Running 'OpenROAD.STAMidPNR-2' at 'runs/wokwi/41-openroad-stamidpnr-2'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/41-openroad-stamidpnr-2/openroad-stamidpnr-2.log'[/repr.filename]…
+Running 'OpenROAD.GlobalRouting' at 'runs/wokwi/42-openroad-globalrouting'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/42-openroad-globalrouting/openroad-globalrouting.log'[/repr.filename]…
+[GRT-0273] Disabled NDR (to reduce congestion) for net: clknet_0_clk_regs
+[GRT-0273] Disabled NDR (to reduce congestion) for net: delaynet_2_clk
+[GRT-0273] Disabled NDR (to reduce congestion) for net: delaynet_1_clk
+[GRT-0273] Disabled NDR (to reduce congestion) for net: clknet_0_clk
+[GRT-0273] Disabled NDR (to reduce congestion) for net: clk
+[GRT-0273] Disabled NDR (to reduce congestion) for net: delaynet_3_clk
+[GRT-0229] Vertical edge usage exceeds the maximum allowed. (238, 45) usage=2876 limit=2800
+== synthesis
+   Chip area for module '\tt_um_pemu_protocol_emulator': 337373.731800
+== floorplan utilisation
+[INFO IFP-0102] Core area:                      1208172.672 um^2
+[INFO IFP-0104] Effective utilization:                0.330
+== global placement overflow
+[INFO GPL-0019] Utilization:                    30.544 %
+[INFO GPL-0019] Utilization:                    34.515 %
+[INFO GPL-0019] Utilization:                    33.223 %
+[INFO GPL-0019] Utilization:                    33.411 %
+[INFO GPL-0019] Utilization:                    33.297 %
+[INFO GPL-0041] Total routing overflow: 2140.6717
+[INFO GPL-0042] Number of overflowed tiles: 6122 (26.14%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 2.3765
+[INFO GPL-0041] Total routing overflow: 2740.4047
+[INFO GPL-0042] Number of overflowed tiles: 9087 (38.80%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 2.5034
+== global routing congestion
+== detailed routing violations per iteration
+== timing summaries
+-- runs/wokwi/12-openroad-staprepnr/summary.rpt
+┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┓
+┃                      ┃ Hold     ┃ Reg to   ┃          ┃          ┃ of which  ┃ Setup    ┃           ┃          ┃           ┃ of which ┃           ┃          ┃
+┃                      ┃ Worst    ┃ Reg      ┃          ┃ Hold Vio ┃ reg to    ┃ Worst    ┃ Reg to    ┃ Setup    ┃ Setup Vio ┃ reg to   ┃ Max Cap   ┃ Max Slew ┃
+┃ Corner/Group         ┃ Slack    ┃ Paths    ┃ Hold TNS ┃ Count    ┃ reg       ┃ Slack    ┃ Reg Paths ┃ TNS      ┃ Count     ┃ reg      ┃ Violatio… ┃ Violati… ┃
+┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━┩
+│ Overall              │ -0.6245  │ -0.6245  │ -81.9432 │ 2022     │ 2022      │ 5.6058   │ 12.7726   │ 0.0000   │ 0         │ 0        │ 21        │ 7395     │
+│ nom_fast_1p32V_m40C  │ -0.4410  │ -0.4410  │ -81.9432 │ 1893     │ 1893      │ 14.9677  │ 23.5022   │ 0.0000   │ 0         │ 0        │ 21        │ 2452     │
+│ nom_slow_1p08V_125C  │ -0.6245  │ -0.6245  │ -18.9015 │ 59       │ 59        │ 5.6058   │ 12.7726   │ 0.0000   │ 0         │ 0        │ 18        │ 7395     │
+│ nom_typ_1p20V_25C    │ -0.4977  │ -0.4977  │ -18.0566 │ 70       │ 70        │ 11.3506  │ 18.2916   │ 0.0000   │ 0         │ 0        │ 19        │ 3452     │
+└──────────────────────┴──────────┴──────────┴──────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┘
+== engine regions
+[INFO] 25209 movable cells, 87962 nets, 14040 nets labelled from their names
+[INFO] pass 0: 9888 cells labelled, 9888 changed
+[INFO] pass 1: 9888 cells labelled, 0 changed
+[INFO] engine 0: 2778 cells, 51543 um^2
+[INFO] engine 1: 2322 cells, 45169 um^2
+[INFO] engine 2: 2310 cells, 44865 um^2
+[INFO] engine 3: 2322 cells, 44943 um^2
+[INFO] top level and unassigned: 15477 cells, 150911 um^2
+[INFO] engine 0: region x 2.88-436.32 um, y 3.78-370.44 um, utilisation 0.36
+[INFO] engine 1: region x 436.32-863.52 um, y 3.78-336.42 um, utilisation 0.36
+[INFO] engine 2: region x 863.52-1290.72 um, y 3.78-332.64 um, utilisation 0.36
+[INFO] engine 3: region x 1290.72-1721.28 um, y 3.78-332.64 um, utilisation 0.36
+[INFO] removed 4 groups and 4 regions after global placement
+== slow-corner setup violators
+== final metrics
