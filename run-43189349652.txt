@@ -1,0 +1,442 @@
+run 43189349652  commit 35538d96d2de9e04796510f9334c4f8be111422b  Thu Nov 12 11:21:59 UTC 2026
+== flow steps present
+03-checker-linterrors
+04-checker-lintwarnings
+05-yosys-jsonheader
+06-yosys-synthesis
+07-checker-yosysunmappedcells
+08-checker-yosyssynthchecks
+09-checker-netlistassignstatements
+10-openroad-checksdcfiles
+11-openroad-checkmacroinstances
+12-openroad-staprepnr
+13-openroad-floorplan
+14-openroad-dumprcvalues
+15-odb-checkmacroantennaproperties
+16-odb-setpowerconnections
+17-odb-manualmacroplacement
+18-openroad-cutrows
+19-openroad-tapendcapinsertion
+20-odb-addpdnobstructions
+21-openroad-generatepdn
+22-project-extendpowerstripes
+23-odb-removepdnobstructions
+24-odb-addroutingobstructions
+25-openroad-globalplacementskipio
+26-openroad-ioplacement
+27-odb-customioplacement
+28-odb-applydeftemplate
+29-openroad-globalplacement
+30-odb-writeverilogheader
+31-checker-powergridviolations
+32-openroad-stamidpnr
+33-openroad-repairdesignpostgpl
+34-odb-manualglobalplacement
+35-openroad-detailedplacement
+36-openroad-cts
+37-openroad-stamidpnr-1
+38-openroad-resizertimingpostcts
+39-openroad-stamidpnr-2
+40-openroad-globalrouting
+41-openroad-checkantennas
+42-openroad-repairdesignpostgrt
+43-odb-diodesonports
+44-openroad-repairantennas
+45-openroad-stamidpnr-3
+46-openroad-detailedrouting
+47-odb-removeroutingobstructions
+48-openroad-checkantennas-1
+49-checker-trdrc
+50-odb-reportdisconnectedpins
+51-checker-disconnectedpins
+52-odb-reportwirelength
+53-checker-wirelength
+54-openroad-fillinsertion
+55-odb-cellfrequencytables
+56-openroad-rcx
+57-openroad-stapostpnr
+58-openroad-irdropreport
+59-magic-streamout
+60-klayout-streamout
+61-klayout-render
+62-magic-writelef
+63-odb-checkdesignantennaproperties
+64-magic-spiceextraction
+65-checker-illegaloverlap
+66-netgen-lvs
+67-checker-lvs
+68-checker-setupviolations
+69-checker-holdviolations
+70-checker-maxslewviolations
+71-checker-maxcapviolations
+72-misc-reportmanufacturability
+== error.log
+[PSM-0069] Check connectivity failed on VPWR.
+[PSM-0069] Check connectivity failed on VGND.
+1 Routing DRC errors found. - deferred
+== flow.log tail
+Average voltage  : 2.11e-05 V
+Average IR drop  : 2.11e-05 V
+Worstcase IR drop: 1.41e-04 V
+Percentage drop  : 0.01 %
+######################################
+
+Running 'Magic.StreamOut' at 'runs/wokwi/59-magic-streamout'…
+Logging subprocess to [repr.filename]'runs/wokwi/59-magic-streamout/RM_IHPSG13_1P_64x16_c2.get_bbox.log'[/repr.filename]…
+Logging subprocess to [repr.filename]'runs/wokwi/59-magic-streamout/magic-streamout.log'[/repr.filename]…
+Running 'KLayout.StreamOut' at 'runs/wokwi/60-klayout-streamout'…
+Logging subprocess to [repr.filename]'runs/wokwi/60-klayout-streamout/klayout-streamout.log'[/repr.filename]…
+Running 'KLayout.Render' at 'runs/wokwi/61-klayout-render'…
+Logging subprocess to [repr.filename]'runs/wokwi/61-klayout-render/klayout-render.log'[/repr.filename]…
+Running 'Magic.WriteLEF' at 'runs/wokwi/62-magic-writelef'…
+Logging subprocess to [repr.filename]'runs/wokwi/62-magic-writelef/magic-writelef.log'[/repr.filename]…
+Running 'Odb.CheckDesignAntennaProperties' at 'runs/wokwi/63-odb-checkdesignantennaproperties'…
+Logging subprocess to [repr.filename]'runs/wokwi/63-odb-checkdesignantennaproperties/odb-checkdesignantennaproperties.log'[/repr.filename]…
+Cell 'tt_um_pemu_protocol_emulator' has (1) input pin(s) without antenna gate information. They might not be connected to a gate.
+Gating variable for step 'KLayout.XOR' set to 'False'- the step will be skipped.
+Skipping step 'KLayout vs. Magic XOR'…
+Gating variable for step 'Checker.XOR' set to 'False'- the step will be skipped.
+Skipping step 'XOR Difference Checker'…
+Gating variable for step 'Magic.DRC' set to 'False'- the step will be skipped.
+Skipping step 'DRC'…
+Gating variable for step 'KLayout.DRC' set to 'False'- the step will be skipped.
+Skipping step 'Design Rule Check (KLayout)'…
+Gating variable for step 'Checker.MagicDRC' set to 'False'- the step will be skipped.
+Skipping step 'Magic DRC Checker'…
+Gating variable for step 'Checker.KLayoutDRC' set to 'False'- the step will be skipped.
+Skipping step 'KLayout DRC Checker'…
+Running 'Magic.SpiceExtraction' at 'runs/wokwi/64-magic-spiceextraction'…
+Logging subprocess to [repr.filename]'runs/wokwi/64-magic-spiceextraction/magic-spiceextraction.log'[/repr.filename]…
+Running 'Checker.IllegalOverlap' at 'runs/wokwi/65-checker-illegaloverlap'…
+155 Magic Illegal Overlap errors found.
+Running 'Netgen.LVS' at 'runs/wokwi/66-netgen-lvs'…
+Logging subprocess to [repr.filename]'runs/wokwi/66-netgen-lvs/netgen-lvs.log'[/repr.filename]…
+Running 'Checker.LVS' at 'runs/wokwi/67-checker-lvs'…
+Check for LVS errors clear.
+Gating variable for step 'Yosys.EQY' set to 'False'- the step will be skipped.
+Skipping step 'Equivalence Check'…
+Running 'Checker.SetupViolations' at 'runs/wokwi/68-checker-setupviolations'…
+No setup violations found
+Running 'Checker.HoldViolations' at 'runs/wokwi/69-checker-holdviolations'…
+No hold violations found
+Running 'Checker.MaxSlewViolations' at 'runs/wokwi/70-checker-maxslewviolations'…
+Max Slew violations found in the following corners:
+* nom_fast_1p32V_m40C
+* nom_slow_1p08V_125C
+* nom_typ_1p20V_25C
+No max slew violations found
+Running 'Checker.MaxCapViolations' at 'runs/wokwi/71-checker-maxcapviolations'…
+Max Cap violations found in the following corners:
+* nom_fast_1p32V_m40C
+* nom_slow_1p08V_125C
+* nom_typ_1p20V_25C
+No max cap violations found
+Running 'Misc.ReportManufacturability' at 'runs/wokwi/72-misc-reportmanufacturability'…
+klayout__drc_error__count not reported. KLayout.DRC may have been skipped.
+magic__drc_error__count not reported. Magic.DRC may have been skipped.
+Saving views to '/home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/runs/wokwi/final'…
+== synthesis
+   Chip area for module '\tt_um_pemu_protocol_emulator': 337373.731800
+== floorplan utilisation
+[INFO IFP-0102] Core area:                      1208172.672 um^2
+[INFO IFP-0104] Effective utilization:                0.330
+== global placement overflow
+[INFO GPL-0041] Total routing overflow: 57.9691
+[INFO GPL-0042] Number of overflowed tiles: 1885 (8.05%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.1205
+[INFO GPL-0041] Total routing overflow: 64.8998
+[INFO GPL-0042] Number of overflowed tiles: 1903 (8.12%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.1363
+[INFO GPL-0041] Total routing overflow: 66.9397
+[INFO GPL-0042] Number of overflowed tiles: 1900 (8.11%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.1624
+[INFO GPL-0041] Total routing overflow: 58.4412
+[INFO GPL-0042] Number of overflowed tiles: 1824 (7.79%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.1333
+== global routing congestion
+[INFO GRT-0096] Final congestion report:
+Layer         Resource        Demand        Usage (%)    Max H / Max V / Total Overflow
+---------------------------------------------------------------------------------------
+Metal1               0             0            0.00%             0 /  0 /  0
+Metal2          191321        101370           52.98%             1 /  1 / 18
+Metal3          245819        154468           62.84%             2 /  0 / 315
+Metal4          179210         17265            9.63%             0 /  1 /  2
+---------------------------------------------------------------------------------------
+Total           616350        273103           44.31%             3 /  2 / 335
+
+[INFO GRT-0018] Total wirelength: 2637756 um
+[INFO GRT-0014] Routed nets: 31577
+[WARNING GRT-0115] Global routing finished with congestion. Check the congestion regions in the DRC Viewer.
+[INFO GRT-0018] Total wirelength: 2637756 um
+[WARNING GRT-0115] Global routing finished with congestion. Check the congestion regions in the DRC Viewer.
+== detailed routing violations per iteration
+[INFO DRT-0195] Start 23rd guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 24th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 25th optimization iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 26th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 27th stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 30th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 31st guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 32nd stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 33rd optimization iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 34th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 35th stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 37th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 38th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 39th stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 40th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 0th optimization iteration.
+[INFO DRT-0199]   Number of violations = 217.
+[INFO DRT-0195] Start 1st optimization iteration.
+[INFO DRT-0199]   Number of violations = 15.
+[INFO DRT-0195] Start 2nd optimization iteration.
+[INFO DRT-0199]   Number of violations = 7.
+[INFO DRT-0195] Start 3rd guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 4th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 5th stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 10th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 11th stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 15th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 16th stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 17th optimization iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 18th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 19th stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 20th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 21st stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 23rd guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 24th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 25th optimization iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 26th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 27th stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 30th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 31st guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 32nd stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 33rd optimization iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 34th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 35th stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 37th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 38th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 39th stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+[INFO DRT-0195] Start 40th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 1.
+== timing summaries
+-- runs/wokwi/12-openroad-staprepnr/summary.rpt
+┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┓
+┃                      ┃ Hold     ┃ Reg to   ┃          ┃          ┃ of which  ┃ Setup    ┃           ┃          ┃           ┃ of which ┃           ┃          ┃
+┃                      ┃ Worst    ┃ Reg      ┃          ┃ Hold Vio ┃ reg to    ┃ Worst    ┃ Reg to    ┃ Setup    ┃ Setup Vio ┃ reg to   ┃ Max Cap   ┃ Max Slew ┃
+┃ Corner/Group         ┃ Slack    ┃ Paths    ┃ Hold TNS ┃ Count    ┃ reg       ┃ Slack    ┃ Reg Paths ┃ TNS      ┃ Count     ┃ reg      ┃ Violatio… ┃ Violati… ┃
+┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━┩
+│ Overall              │ -0.6245  │ -0.6245  │ -81.9432 │ 2022     │ 2022      │ -0.7942  │ 4.6602    │ -57.5591 │ 126       │ 0        │ 21        │ 7395     │
+│ nom_fast_1p32V_m40C  │ -0.4410  │ -0.4410  │ -81.9432 │ 1893     │ 1893      │ 8.5677   │ 13.5242   │ 0.0000   │ 0         │ 0        │ 21        │ 2452     │
+│ nom_slow_1p08V_125C  │ -0.6245  │ -0.6245  │ -18.9015 │ 59       │ 59        │ -0.7942  │ 4.6602    │ -57.5591 │ 126       │ 0        │ 18        │ 7395     │
+│ nom_typ_1p20V_25C    │ -0.4977  │ -0.4977  │ -18.0566 │ 70       │ 70        │ 4.9506   │ 10.2916   │ 0.0000   │ 0         │ 0        │ 19        │ 3452     │
+└──────────────────────┴──────────┴──────────┴──────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┘
+-- runs/wokwi/57-openroad-stapostpnr/summary.rpt
+┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┓
+┃                      ┃ Hold     ┃ Reg to   ┃          ┃          ┃ of which  ┃ Setup    ┃           ┃          ┃           ┃ of which ┃           ┃          ┃
+┃                      ┃ Worst    ┃ Reg      ┃          ┃ Hold Vio ┃ reg to    ┃ Worst    ┃ Reg to    ┃ Setup    ┃ Setup Vio ┃ reg to   ┃ Max Cap   ┃ Max Slew ┃
+┃ Corner/Group         ┃ Slack    ┃ Paths    ┃ Hold TNS ┃ Count    ┃ reg       ┃ Slack    ┃ Reg Paths ┃ TNS      ┃ Count     ┃ reg      ┃ Violatio… ┃ Violati… ┃
+┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━┩
+│ Overall              │ 0.1095   │ 0.1095   │ 0.0000   │ 0        │ 0         │ 0.6741   │ 0.6741    │ 0.0000   │ 0         │ 0        │ 23        │ 1985     │
+│ nom_fast_1p32V_m40C  │ 0.1095   │ 0.1095   │ 0.0000   │ 0        │ 0         │ 11.5648  │ 12.1789   │ 0.0000   │ 0         │ 0        │ 23        │ 23       │
+│ nom_slow_1p08V_125C  │ 0.6391   │ 0.6391   │ 0.0000   │ 0        │ 0         │ 0.6741   │ 0.6741    │ 0.0000   │ 0         │ 0        │ 20        │ 1985     │
+│ nom_typ_1p20V_25C    │ 0.3048   │ 0.3048   │ 0.0000   │ 0        │ 0         │ 7.9451   │ 7.9451    │ 0.0000   │ 0         │ 0        │ 22        │ 224      │
+└──────────────────────┴──────────┴──────────┴──────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┘
+== engine regions
+== slow-corner setup violators
+
+===========================================================================
+Violator List
+============================================================================
+== final metrics
+Metric,Value
+design__lint_error__count,0
+design__lint_timing_construct__count,0
+design__lint_warning__count,5
+design__inferred_latch__count,0
+design__instance__count,106764
+design__instance__area,1.19133E+6
+design__instance_unmapped__count,0
+synthesis__check_error__count,0
+design__max_slew_violation__count__corner:nom_fast_1p32V_m40C,23
+design__max_fanout_violation__count__corner:nom_fast_1p32V_m40C,196
+design__max_cap_violation__count__corner:nom_fast_1p32V_m40C,23
+power__internal__total,0.007581384386867285
+power__switching__total,0.0018307772697880864
+power__leakage__total,0.00004608707968145609
+power__total,0.009458249434828758
+clock__skew__worst_hold__corner:nom_fast_1p32V_m40C,-0.47937788429011063
+clock__skew__worst_setup__corner:nom_fast_1p32V_m40C,0.47937788429011063
+timing__hold__ws__corner:nom_fast_1p32V_m40C,0.1095036869952579
+timing__setup__ws__corner:nom_fast_1p32V_m40C,11.564848961369679
+timing__hold__tns__corner:nom_fast_1p32V_m40C,0.0
+timing__setup__tns__corner:nom_fast_1p32V_m40C,0.0
+timing__hold__wns__corner:nom_fast_1p32V_m40C,0
+timing__setup__wns__corner:nom_fast_1p32V_m40C,0.0
+timing__hold_vio__count__corner:nom_fast_1p32V_m40C,0
+timing__hold_r2r__ws__corner:nom_fast_1p32V_m40C,0.109504
+timing__hold_r2r_vio__count__corner:nom_fast_1p32V_m40C,0
+timing__setup_vio__count__corner:nom_fast_1p32V_m40C,0
+timing__setup_r2r__ws__corner:nom_fast_1p32V_m40C,12.178936
+timing__setup_r2r_vio__count__corner:nom_fast_1p32V_m40C,0
+design__max_slew_violation__count__corner:nom_slow_1p08V_125C,1985
+design__max_fanout_violation__count__corner:nom_slow_1p08V_125C,196
+design__max_cap_violation__count__corner:nom_slow_1p08V_125C,20
+clock__skew__worst_hold__corner:nom_slow_1p08V_125C,-0.6758495066002206
+clock__skew__worst_setup__corner:nom_slow_1p08V_125C,0.6743472637831139
+timing__hold__ws__corner:nom_slow_1p08V_125C,0.6391063414941759
+timing__setup__ws__corner:nom_slow_1p08V_125C,0.67413276868869
+timing__hold__tns__corner:nom_slow_1p08V_125C,0.0
+timing__setup__tns__corner:nom_slow_1p08V_125C,0.0
+timing__hold__wns__corner:nom_slow_1p08V_125C,0
+timing__setup__wns__corner:nom_slow_1p08V_125C,0.0
+timing__hold_vio__count__corner:nom_slow_1p08V_125C,0
+timing__hold_r2r__ws__corner:nom_slow_1p08V_125C,0.639106
+timing__hold_r2r_vio__count__corner:nom_slow_1p08V_125C,0
+timing__setup_vio__count__corner:nom_slow_1p08V_125C,0
+timing__setup_r2r__ws__corner:nom_slow_1p08V_125C,0.674133
+timing__setup_r2r_vio__count__corner:nom_slow_1p08V_125C,0
+design__max_slew_violation__count__corner:nom_typ_1p20V_25C,224
+design__max_fanout_violation__count__corner:nom_typ_1p20V_25C,196
+design__max_cap_violation__count__corner:nom_typ_1p20V_25C,22
+clock__skew__worst_hold__corner:nom_typ_1p20V_25C,-0.5555718264912322
+clock__skew__worst_setup__corner:nom_typ_1p20V_25C,0.5540701387856536
+timing__hold__ws__corner:nom_typ_1p20V_25C,0.30479275521724347
+timing__setup__ws__corner:nom_typ_1p20V_25C,7.9450936967197014
+timing__hold__tns__corner:nom_typ_1p20V_25C,0.0
+timing__setup__tns__corner:nom_typ_1p20V_25C,0.0
+timing__hold__wns__corner:nom_typ_1p20V_25C,0
+timing__setup__wns__corner:nom_typ_1p20V_25C,0.0
+timing__hold_vio__count__corner:nom_typ_1p20V_25C,0
+timing__hold_r2r__ws__corner:nom_typ_1p20V_25C,0.304793
+timing__hold_r2r_vio__count__corner:nom_typ_1p20V_25C,0
+timing__setup_vio__count__corner:nom_typ_1p20V_25C,0
+timing__setup_r2r__ws__corner:nom_typ_1p20V_25C,7.945094
+timing__setup_r2r_vio__count__corner:nom_typ_1p20V_25C,0
+design__max_slew_violation__count,1985
+design__max_fanout_violation__count,196
+design__max_cap_violation__count,23
+clock__skew__worst_hold,-0.47937788429011063
+clock__skew__worst_setup,0.47937788429011063
+timing__hold__ws,0.1095036869952579
+timing__setup__ws,0.67413276868869
+timing__hold__tns,0.0
+timing__setup__tns,0.0
+timing__hold__wns,0
+timing__setup__wns,0.0
+timing__hold_vio__count,0
+timing__hold_r2r__ws,0.109504
+timing__hold_r2r_vio__count,0
+timing__setup_vio__count,0
+timing__setup_r2r__ws,0.674133
+timing__setup_r2r_vio__count,0
+design__die__bbox,0.0 0.0 1724.16 710.64
+design__core__bbox,2.88 3.78 1721.28 706.86
+design__io,45
+design__die__area,1.22526E+6
+design__core__area,1.20817E+6
+design__instance__count__stdcell,31794
+design__instance__area__stdcell,419219
+design__instance__count__macros,4
+design__instance__area__macros,60961.8
+design__instance__count__padcells,0
+design__instance__area__padcells,0
+design__instance__count__cover,0
+design__instance__area__cover,0
+design__instance__utilization,0.397444
+design__instance__utilization__stdcell,0.365424
+design__rows,266
+design__rows:CoreSite,266
+design__sites,623000
+design__sites:CoreSite,623000
+design__instance__count__class:macro,4
+design__instance__area__class:macro,60961.8
+design__instance__count__class:buffer,1
+design__instance__area__class:buffer,7.2576
+design__instance__count__class:inverter,1019
+design__instance__area__class:inverter,5546.62
+design__instance__count__class:sequential_cell,2429
+design__instance__area__class:sequential_cell,118994
+design__instance__count__class:multi_input_combinational_cell,21760
+design__instance__area__class:multi_input_combinational_cell,212927
+flow__warnings__count,1
+flow__errors__count,0
+flow__warnings__type_count,1
+flow__warnings__count:ORD-0039,1
+flow__warnings__count:PSM-0038,224
+flow__warnings__count:PSM-0039,12
+design__power_grid_violation__count__net:VGND,6349
+design__power_grid_violation__count__net:VPWR,11201
+design__power_grid_violation__count,17550
+design__instance__count__class:timing_repair_buffer,6061
+design__instance__area__class:timing_repair_buffer,73414.3
+flow__warnings__count:GRT-0281,1
+timing__drv__floating__nets,0
+timing__drv__floating__pins,0
+design__instance__displacement__total,5.7
+design__instance__displacement__mean,0
+design__instance__displacement__max,3.78
+route__wirelength__estimated,1.64624E+6
+design__violations,0
+design__instance__count__class:clock_buffer,268
+design__instance__area__class:clock_buffer,6539.1
+design__instance__count__class:clock_inverter,106
+design__instance__area__class:clock_inverter,974.333
+design__instance__count__setup_buffer,0
+design__instance__count__hold_buffer,3116
+global_route__vias,106
+global_route__wirelength,2618791
+flow__warnings__count:GRT-0115,2
+flow__warnings__count:GRT-0273,5
+antenna__violating__nets,0
+antenna__violating__pins,0
+route__antenna_violation__count,0
+flow__warnings__count:EST-0026,1001
+antenna_diodes_count,66
+design__instance__count__class:antenna_cell,150
+design__instance__area__class:antenna_cell,816.48
+route__net,31581
+route__net__special,2
+route__drc_errors__iter:0,217
+route__wirelength__iter:0,1934616
