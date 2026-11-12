@@ -49,4 +49,23 @@ The recommendation is made after the USB work, with area and timing measured for
 
 ## 5. Results
 
-To be filled in as each step is completed.
+All results are on branch `demo-usb`. The chip's hardware is unchanged; the branch adds programs and test models, and fixes the host driver (`tb/common/chip.py`). That driver never wrote the line coder fields of SETCFG, so earlier chip-level tests always ran with the coder off. With the fix the full regression still passes (112 of 112 runs, 23 of 23 planted bugs found).
+
+| Step | Program | Test | Independent model checks | Result |
+|---|---|---|---|---|
+| 1 USB send | `usb_ls_tx.pasm` | `test_usb_ls_tx`: DATA0 with 8 bytes, DATA1 with bytes that force bit stuffing | NRZI, de-stuffing, SYNC, PID check nibble, CRC16, end of packet (SE0 for 1.5 to 2.5 bit times, then J) | pass |
+| 2 USB receive | `usb_ls_rx.pasm` | `test_usb_ls_rx`: even and odd lengths with stuffing, a handshake (PID only), a bad CRC16, the bit rate 1.5% fast and 1.5% slow (the USB limit) | the sender model drives SYNC, NRZI, stuffing, CRC16, SE0 and J; the host checks the PID, the bytes and the CRC16 residue reported by the chip (0xB001 for a good packet) | pass, 13 checks; the bad CRC16 is reported |
+| 3 10BASE-T frame burst | `eth10_tx.pasm` | `test_eth10_tx` at 40 MHz: preamble, start frame delimiter and 6 data bytes | Manchester decode by following mid-bit transitions, preamble and delimiter, whole bytes, start of idle (TP_IDL) 2.5 to 4.5 bit times | pass; TP_IDL measured 300 ns |
+| 3 10BASE-T link pulses | `eth10_nlp.pasm` | `test_eth10_link_pulses` | pulse width, period | pass: width 100 ns, period exactly 3 + 8 x (G + 1) ticks |
+
+How the receive program finds the end of a USB packet: `IN PINS` reads decoded bits, but `MOV` reads the raw pins. After every byte the program copies D+ and D- into the OSR, shifts the 2 bits into X, and `JMP !X` jumps when both lines are low (SE0). This happens in the bit time after the byte, while SE0 lasts two bit times. Two bytes go into each FIFO word, so the host needs one word every 10.7 us. One status read plus one pop takes about 9 us at the fastest host link.
+
+Link pulse timing: the UNH-IOL 10BASE-T MAU test suite (test 14.1.1, from IEEE 802.3 clause 14) requires a link pulse every 16 ms +- 8 ms. With G = 19999 the program gives 160,003 ticks = 16.0003 ms at 40 MHz. The test runs G = 99 (80.3 us) to stay short. The timing is cycle exact, so the formula holds for every G.
+
+**Measured host-link limit for Ethernet** (section 2 predicted it):
+
+- **Before the start:** the program takes the word count and the first word, so 5 words wait (OSR and FIFO). The host then sets IRQ flag 1 and streams the rest.
+- **Sweep:**
+  - 7 words (preamble, delimiter and 6 data bytes, 14 bytes on the wire) stream without a gap;
+  - with 8 or more words the line stops in the same place, and the model reports it.
+- **Conclusion:** the minimum frame of 72 bytes on the wire (preamble, delimiter, 64 bytes) needs one of the section 3 options. This is step 4.

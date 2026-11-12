@@ -285,7 +285,7 @@ stall   | 000000000111111111111111111111
 
 Only the USB and Manchester configurations have standards-based directed tests; CAN-style settings (STUFF_ANY = 1, plain serial) are exercised by the random lock-step test.
 
-One limitation: with TX_DIFF on, the two pins are always complementary, so the USB end-of-packet state SE0 (both lines low) cannot be produced through the coder. This is open work.
+With TX_DIFF on, the two pins are complementary while the coder sends bits. A raw write (`SET PINS` or `MOV PINS`) sets both pins directly after the coder drains, so `set pins, 0` with SET_COUNT = 2 gives the USB end-of-packet state SE0 (both lines low) and the 10BASE-T silence. `test_usb_ls_tx` and `test_eth10_tx` (19 Stretch goals) check both.
 
 ## Why it is built this way
 
