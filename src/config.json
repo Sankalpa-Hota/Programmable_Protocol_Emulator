@@ -15,7 +15,9 @@
   "//": "Users have reported that values up to 80 worked well for them.",
   "//": "Run 3 (2026-11-11): 22% of routing tiles overflowed at density 60 and detailed routing did not",
   "//": "converge in 6 hours (only Metal2-Metal4 route signals on CMOS5L). Spread the cells: the die has room.",
-  "PL_TARGET_DENSITY_PCT": 45,
+  "//": "pd-dens55: run 16 used only 57% of Metal3 after routing; denser placement shortens wires, which",
+  "//": "lowers wire and clock-tree power and may shorten the critical paths. Measured against run 16.",
+  "PL_TARGET_DENSITY_PCT": 55,
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
