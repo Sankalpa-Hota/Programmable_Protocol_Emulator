@@ -134,6 +134,51 @@ On average only 210 to 390 of the 2,429 flip-flops are clocked in a cycle, and t
 
 Limits of the model: the logic's own power is kept at the run 16 value (gating also lowers it, so this is conservative); the clock tree is assumed to scale with the number of clocked sinks. The flow's own power report for the gated layouts is compared when the runs finish. Results: `reports/power/` on the `ppa-cg-sram` branch; model: `scripts/power_model.py`; monitor: `tb/common/activity.py`.
 
+### 5.4 Flow results (GitHub flow runs, all passed: GDS, precheck, gate-level test)
+
+| Metric | run 16 (`main`) | `pd-dens55` | `ppa-cg` | `ppa-sram` | `ppa-cg-sram` | `eth-pbuf` |
+|---|---|---|---|---|---|---|
+| setup slack, slow corner (ns) | 0.915 | 0.511 | **1.701** | **1.439** | 0.650 | 0.120 |
+| hold slack, all corners (ns) | 0.113 | 0.110 | 0.089 | 0.105 | 0.106 | 0.120 |
+| clock skew, worst (ns) | 0.41 | 0.42 | 0.75 | 0.45 | 0.71 | 0.47 |
+| standard-cell area (um^2) | 419,200 | 419,900 | **405,900 (-3.2%)** | 418,400 | **405,400 (-3.3%)** | 430,400 (+2.7%) |
+| standard cells | 31,810 | 31,890 | **28,570 (-10%)** | 31,840 | **28,590 (-10%)** | 33,460 |
+| timing-repair buffers | 6,035 | 6,079 | **4,462** | 5,957 | **4,498** | 6,161 |
+| clock buffers (flow count) | 271 | 266 | 765 | 274 | 755 | 255 |
+| flow power, no activity data (mW) | 9.41 | 9.38 | 10.49 | 10.71 | 10.50 | 9.54 |
+| wirelength (mm) | 1,784 | 1,837 | 1,790 | 1,796 | 1,878 | 2,092 |
+| route DRC, antenna nets | 0, 1 | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 0, 0 |
+
+**The clock tree** (`scripts/clock_tree_analysis.py` on the final netlists, branch `ppa-cg-sram`):
+
+| | run 16 | `ppa-cg-sram` |
+|---|---|---|
+| buffers before any clock gate (clocked every cycle) | 372 | **132** |
+| buffers below a clock gate (clocked only when it is open) | - | 734 |
+| flops on the plain clock | 2,429 | 173 |
+| deepest buffer chain to a flop | 5 | 10 |
+
+Balancing the tree through 100 gates (CTS_BALANCE_LEVELS) nearly tripled the buffers, but 85% of them sit below a gate. The largest gate (`u_cg_ins`, 133 flops per engine) drives 55 buffers per engine. The 48 configuration-register gates drive 200 buffers for 584 flops that change only when the host writes.
+
+**Power with the real tree.** The activity model now charges each buffer the run 16 cost: 2.66 mW / (372 buffers x 50 MHz) = 0.143 pJ per clock. That is cautious, because all tree energy goes to buffers. A gated buffer is charged only while its gate is open. On the measured traffic the gated design with memory read gating draws **2.12 to 3.61 mW against 11.60 mW: 3.2x to 5.5x lower** (the earlier per-flop tree model said 4.4x to 8.1x). With every gate open and every memory reading, the peak case is **15.35 mW, 32% above run 16**. The flow's own power, which has no activity data and treats every gated clock as running, shows the same direction: +11.5%.
+
+**Status against the rule "better in every aspect" (no merge to `main` yet):**
+
+| Branch | Better | Worse |
+|---|---|---|
+| `ppa-cg` | setup slack +0.79 ns, area -3.2%, 10% fewer cells, traffic power about 5x lower | skew 0.75 ns (hold still met, 0.089 ns), peak power +32%, flow power +11.5% |
+| `ppa-sram` | setup slack +0.52 ns, memory read power | flow power +1.3 mW (internal power 8.86 against 7.59 mW; the cause is not yet explained and needs the power report from the build logs), skew 0.45 ns |
+| `ppa-cg-sram` | area -3.3%, lowest traffic power | setup slack 0.65 ns (less than run 16), skew 0.71 ns, peak power +32% |
+| `pd-dens55` | none measurable | setup slack 0.51 ns: dropped |
+| `eth-pbuf` | new function (Ethernet) | setup slack 0.12 ns, area +2.7%, wirelength +17%: the PPA fixes in section 8 come first |
+
+**Next experiments:**
+
+- **Fewer, coarser configuration gates:** one gate per engine for all its configuration registers instead of 12. Configuration writes are rare, so the saving per gate is the same, and it removes 44 gates and their tree branches.
+- **Clock-tree settings that cut buffer levels:** larger sink clusters, longer wire limits.
+- **The `ppa-sram` flow-power question:** read the power report from the build logs.
+- **The packet-buffer timing fixes**, then a new flow run.
+
 ## 6. Parameterisation (next, on top of the chosen PPA design)
 
 Every size in the RTL becomes a Verilog parameter with today's value as the default, so the tape-out build does not change but a testbench can build and check other versions: number of engines, FIFO depth, program-memory depth and PC width, register and shift width, divider and timer width, CRC width, and switches for clock gating, SRAM read gating and the program-memory implementation (IHP SRAM or flip-flops). The top-level testbenches pass the parameters, and the reference model reads the same values, so any combination runs in lock step. A formal equivalence check proves the default build equal to the current design. Fixed limits are documented: the IHP SRAM macro is 64 x 16 and the Tiny Tapeout tile has 24 pins, so larger memories use the flip-flop memory and more pins need another tile. A FIFO-depth parameter is also the simplest form of the Ethernet buffer options in 19 Stretch goals.
