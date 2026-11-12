@@ -240,18 +240,27 @@ class Engine:
 
         ev_level = (pins >> c.ev_pin) & 1
         rx_s = (pins >> c.in_base) & 1
-        rx_resync = c.rx_sync and rx_s != self.rx_lvl
-        if enable and c.ev_en and self.ev_arm and ev_level == c.ev_pol and self.ev_last != c.ev_pol:
+        ev_fire = enable and c.ev_en and self.ev_arm and ev_level == c.ev_pol and self.ev_last != c.ev_pol
+        manch = c.tx_mode == 3
+        # Manchester: only mid-bit edges count (3/4 of a bit since the last one, a whole bit without one,
+        # or the start of a packet); each delivers its bit at once and restarts the divider
+        rx_win = c.clkdiv - (c.clkdiv >> 2)                 # about 3/4 bit (shift only)
+        rx_mid = (not manch) or ev_fire or self.rrun != 0 or self.div >= rx_win
+        rx_resync = c.rx_sync and rx_s != self.rx_lvl and rx_mid
+        rx_reload = 0 if manch else (c.clkdiv >> 1)
+        if ev_fire:
             # pin-event vector: jump, keep data, drop partial input bits; one-shot
             self.ev = ["event"]
             self.pc = c.ev_pc
             self.isr, self.isr_cnt, self.dly = 0, 0, 0
-            self.div = (c.clkdiv >> 1) if rx_resync else c.clkdiv + self.stretch
+            self.div = rx_reload if rx_resync else c.clkdiv + self.stretch
             self.ev_arm = 0
             self.coder_own = 0
             self.cbuf = self.ccnt = self.mact = self.trun = self.tlast = 0
             self.coder_lvl = self.line
             self.rbuf = self.rcnt = self.rrun = self.rlast = 0
+            if manch and rx_resync and c.rx_code:
+                self.rbuf, self.rcnt = rx_s, 1                # Manchester: the edge is the first bit
             self.rprev = self.rx_lvl
             self.rx_lvl = rx_s
             self.irq_waiting, self.stalled = 0, 0
@@ -283,9 +292,13 @@ class Engine:
         tx_bit = (1 - self.tlast) if stuff_due else (self.cbuf & 1)
         c_base = self.ccnt - (1 if c_pop else 0)
         b_base = (self.cbuf >> 1) if c_pop else self.cbuf
-        rx_d = (1 if rx_s == self.rprev else 0) if (c.tx_mode == 2 or c.rx_nrzi) else rx_s
-        r_stuff = c.stuff_n != 0 and self.rrun == c.stuff_n and (c.stuff_any or self.rlast)
-        rx_sample = tick and c.rx_code
+        if manch:
+            rx_d = rx_s
+        else:
+            rx_d = (1 if rx_s == self.rprev else 0) if (c.tx_mode == 2 or c.rx_nrzi) else rx_s
+        r_stuff = (not manch) and c.stuff_n != 0 and self.rrun == c.stuff_n and (c.stuff_any or self.rlast)
+        rx_sample = (rx_resync and c.rx_code) if manch else (tick and c.rx_code)
+        rx_lost = manch and c.rx_code and self.rrun >= 2
         tx_app = None        # (bits, n) appended by OUT PINS
         tx_raw = False       # SET / MOV PINS wrote the coder pin
         rx_take = 0          # bits taken by IN PINS
@@ -630,7 +643,8 @@ class Engine:
             elif self.timer != M16:
                 self.timer += 1
             if rx_resync:
-                self.div = c.clkdiv >> 1                 # clock recovery: next tick at mid-bit
+                # clock recovery; in Manchester, an edge on a sample clock means that sample took the bit
+                self.div = rx_reload                     # clock recovery
             else:
                 self.div = 0 if self.div == tgt else self.div + 1
             if tick:
@@ -673,15 +687,25 @@ class Engine:
         if do_ins and rx_take:
             rbuf >>= rx_take
             rcnt -= rx_take
+        appended = False
         if rx_sample:
             if not r_stuff and rcnt < 16:
                 rbuf |= rx_d << rcnt
                 rcnt += 1
+                appended = True
             elif r_stuff:
                 self.ev.append('rx_code_destuff')
             self.rprev = rx_s
-            self.rrun = min(self.rrun + 1, 7) if (rx_d == self.rlast and self.rrun) else 1
+            if manch:
+                self.rrun = 0
+            else:
+                self.rrun = min(self.rrun + 1, 7) if (rx_d == self.rlast and self.rrun) else 1
             self.rlast = rx_d
+        elif manch and tick:
+            self.rrun = min(self.rrun + 1, 7)            # a bit time without a mid-bit edge
+        if rx_lost and not appended and (rcnt != 0 or self.isr_cnt != 0):
+            rcnt = 16                                     # end of frame: complete the word with zeros
+            self.ev.append('rx_manch_fill')
         self.rbuf, self.rcnt = rbuf & M16, rcnt
         self.rx_lvl = rx_s
         if do_ins and ev_arm_wr is not None:

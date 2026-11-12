@@ -8,7 +8,7 @@ from cocotb.triggers import Timer, ClockCycles
 
 from pemu_tb import setup, EventWave, Coverage, Checker, to_int
 from chip import Chip, REG_IRQ, REG_STATUS
-from protocols import (Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
+from protocols import (eth10_send, Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
                        ps2_device_send, Ws2812Monitor, JtagTap)
 from pemu.iss import Config
 from pemu.library import (load_example, clkdiv_for, clkdiv_frac_for, i2c_start, i2c_rstart, i2c_stop, i2c_write, i2c_read,
@@ -20,7 +20,8 @@ PERIOD_NS = 20
 BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "usb_ls_rx_even", "usb_ls_rx_odd_stuffing",
         "usb_ls_rx_handshake", "usb_ls_rx_bad_crc", "usb_ls_rx_rate_fast", "usb_ls_rx_rate_slow",
         "eth10_frame", "eth10_tp_idl", "eth10_link_pulse", "eth10_link_interval", "eth10_buf_min_frame",
-        "eth10_buf_max_frame", "uart_tx_115200", "uart_tx_1M", "uart_rx_115200", "uart_rx_1M", "uart_rx_framing_error",
+        "eth10_buf_max_frame", "eth10_rx_min_frame", "eth10_rx_odd_frame", "eth10_rx_max_frame", "eth10_rx_rate_fast",
+        "eth10_rx_rate_slow", "eth10_loopback", "uart_tx_115200", "uart_tx_1M", "uart_rx_115200", "uart_rx_1M", "uart_rx_framing_error",
         "uart_concurrent", "spi_mode0", "spi_mode1", "spi_mode2", "spi_mode3",
         "i2c_100k", "i2c_400k", "i2c_stretch", "i2c_nack_addr", "i2c_repeated_start",
         "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
@@ -608,5 +609,102 @@ async def test_eth10_tx_buf(dut):
     chk.check("10BASE-T receiver errors", mon.errors, [])
     mon.task.cancel()
     await chip.stop(0b0001)
+    await end(chip, wave, chk, cov)
+
+
+ETH_RDP, ETH_RDN = 6, 7     # uio[6] = RD+, uio[7] = RD-
+PREAMBLE = [0x55] * 7 + [0xD5]
+
+
+async def load_eth10_rx(chip, eng, clkdiv):
+    prog = load_example("eth10_rx_buf")
+    await chip.load(eng, prog, Config(in_base=ETH_RDP, in_right=1, out_right=1, out_base=12, tx_mode=3,
+                                      rx_sync=1, rx_code=1, ev_en=1, ev_pol=1, ev_pin=ETH_RDP,
+                                      ev_pc=prog.labels["sof"]), own=0, clkdiv=clkdiv)
+
+
+async def eth10_rx_frame(chip, eng):
+    """Host side of eth10_rx_buf: wait for the word count, read the partner's memory, drop the preamble,
+    and return the frame bytes (the length is the one whose frame check sequence is correct: an odd
+    last byte arrives with a zero byte after it)."""
+    import zlib
+    n = await chip.pop_wait(eng, 1)
+    if not n:
+        return None, None
+    words = await chip.spi.read_imem((eng ^ 1) << 6, n[0] or 64)   # the 6-bit pointer wraps: 0 means 64
+    raw = [b for w in words for b in (w & 0xFF, w >> 8)]
+    if raw[:8] != PREAMBLE:
+        return words, None
+    body = raw[8:]
+    for length in (len(body), len(body) - 1):
+        f = body[:length]
+        if length > 4 and zlib.crc32(bytes(f[:-4])) == int.from_bytes(bytes(f[-4:]), "little"):
+            return words, f
+    return words, body
+
+
+@cocotb.test()
+async def test_eth10_rx_buf(dut):
+    """10BASE-T receive at 50 MHz (5 clocks per bit) into the packet buffer: engine 0 receives, engine 1
+    is stopped and lends its memory. An independent 10BASE-T sender model sends a minimum frame, a frame
+    with an odd number of bytes, the largest frame that fits (120 bytes), and frames 1% fast and 1% slow.
+    The host reads each frame from engine 1's memory and checks its bytes and frame check sequence."""
+    chip, bus, chk, cov = await start(dut)
+    bus.drive(ETH_RDP, 0)
+    bus.drive(ETH_RDN, 0)                                # silence
+    wave = EventWave([("rd+", lambda: bus.line(ETH_RDP)), ("rd-", lambda: bus.line(ETH_RDN))])
+    wave.start()
+    await load_eth10_rx(chip, 0, clkdiv=4)
+    await chip.stop(0b0010)
+    await chip.start(0b0001)
+    dst, src = [0xFF] * 6, [0x02, 0x00, 0x00, 0x00, 0x00, 0x02]
+    cases = [("eth10_rx_min_frame", eth_frame(dst, src, 0x0800, [(k * 7 + 3) & 0xFF for k in range(46)]), 100.0),
+             ("eth10_rx_odd_frame", eth_frame(dst, src, 0x0800, [(k * 13 + 1) & 0xFF for k in range(47)]), 100.0),
+             ("eth10_rx_max_frame", eth_frame(dst, src, 0x88B5, [(k * 29 + 0x5A) & 0xFF for k in range(102)]), 100.0),
+             ("eth10_rx_rate_fast", eth_frame(dst, src, 0x0800, [0xFF, 0x00] * 23), 99.0),
+             ("eth10_rx_rate_slow", eth_frame(dst, src, 0x0800, [0x0F, 0xF0] * 23), 101.0)]
+    for bin_, frame, bit_ns in cases:
+        sender = cocotb.start_soon(eth10_send(bus, ETH_RDP, ETH_RDN, PREAMBLE + frame, bit_ns=bit_ns))
+        words, got = await eth10_rx_frame(chip, 0)
+        await sender
+        chk.check("%s: frame bytes" % bin_, got, frame)
+        cov.hit(bin_, got == frame)
+        await Timer(5000, unit="ns")
+    await chip.stop(0b0001)
+    await end(chip, wave, chk, cov)
+
+
+@cocotb.test()
+async def test_eth10_loopback(dut):
+    """Two engines exchange a 10BASE-T frame at 50 MHz: engine 0 sends it from engine 1's memory
+    (eth10_tx_buf), the pair is wired outside the chip to engine 2, which receives it into engine 3's
+    memory (eth10_rx_buf). Engines 1 and 3 are stopped and lend their memories."""
+    chip, bus, chk, cov = await start(dut)
+    wave = EventWave([("td+", lambda: bus.line(ETH_TDP)), ("rd+", lambda: bus.line(ETH_RDP))])
+    wave.start()
+
+    async def wire():
+        while True:
+            bus.drive(ETH_RDP, bus.line(ETH_TDP))
+            bus.drive(ETH_RDN, bus.line(ETH_TDN))
+            await bus.wait_change()
+    w = cocotb.start_soon(wire())
+    prog = load_example("eth10_tx_buf")
+    await chip.load(0, prog, Config(out_right=1, out_base=ETH_TDP, set_base=ETH_TDP, set_count=2,
+                                    tx_mode=3, tx_diff=1, stuff_n=0),
+                    own=(1 << ETH_TDP) | (1 << ETH_TDN), clkdiv=4)
+    await load_eth10_rx(chip, 2, clkdiv=4)
+    await chip.stop(0b1010)
+    await chip.start(0b0101)
+    frame = eth_frame([0x02, 0, 0, 0, 0, 0x02], [0x02, 0, 0, 0, 0, 0x01], 0x0800, [(k * 5 + 9) & 0xFF for k in range(60)])
+    data = PREAMBLE + frame
+    words = [data[i] | (data[i + 1] << 8) for i in range(0, len(data), 2)]
+    await chip.spi.write_imem(1 << 6, words)
+    await chip.push(0, [len(words) - 1])
+    _, got = await eth10_rx_frame(chip, 2)
+    chk.check("frame received by engine 2", got, frame)
+    cov.hit("eth10_loopback", got == frame)
+    w.cancel()
+    await chip.stop(0b0101)
     await end(chip, wave, chk, cov)
 

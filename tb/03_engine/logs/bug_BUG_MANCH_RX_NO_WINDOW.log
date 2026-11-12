@@ -1,0 +1,43 @@
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ~/Documents/GIT/protocol_emulator_asic/.venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ~/Documents/GIT/protocol_emulator_asic/.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_engine.test_coder_manchester_rx (1/1)
+                                                            Deserializer in Manchester mode (TX_MODE = 3): each mid-bit edge delivers its bit (boundary edges
+  1550.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 150 div_cnt: got 0x0 expected 0x2
+  1550.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 150 rcnt: got 0x8 expected 0x7
+  1550.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 150 rprev: got 0x0 expected 0x1
+  1550.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 150 rlast: got 0x0 expected 0x1
+  1560.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 151 div_cnt: got 0x1 expected 0x3
+  1560.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 151 rcnt: got 0x8 expected 0x7
+  1560.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 151 rprev: got 0x0 expected 0x1
+  1560.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 151 rlast: got 0x0 expected 0x1
+  1570.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 152 rbuf: got 0x155 expected 0xd5
+  1570.00ns ERROR    cocotb.tb_engine                   MISMATCH cycle 152 rcnt: got 0x9 expected 0x8
+123135.00ns INFO     test                               coverage this run: 14 of 117 bins
+123135.00ns INFO     cocotb.tb_engine                   checks=541858 errors=68832
+123135.00ns WARNING  ..ster_rx.test_coder_manchester_rx 68832 mismatches
+                                                        assert 68832 == 0
+                                                         +  where 68832 = <pemu_tb.Checker object at 0x107ea3190>.errors
+                                                        Traceback (most recent call last):
+                                                          File "./tb/03_engine/test_engine.py", line 732, in test_coder_manchester_rx
+                                                            b.finish()
+                                                          File "./tb/03_engine/test_engine.py", line 203, in finish
+                                                            self.chk.finish()
+                                                          File "./tb/common/pemu_tb.py", line 123, in finish
+                                                            assert self.errors == 0, "%d mismatches" % self.errors
+                                                        AssertionError: 68832 mismatches
+                                                        assert 68832 == 0
+                                                         +  where 68832 = <pemu_tb.Checker object at 0x107ea3190>.errors
+123135.00ns WARNING  cocotb.regression                  test_engine.test_coder_manchester_rx failed
+123135.00ns INFO     cocotb.regression                  **********************************************************************************************
+                                                        ** TEST                                  STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                        **********************************************************************************************
+                                                        ** test_engine.test_coder_manchester_rx   FAIL      123135.00           6.15      20009.31  **
+                                                        **********************************************************************************************
+                                                        ** TESTS=1 PASS=0 FAIL=1 SKIP=0                     123135.00           6.17      19948.90  **
+                                                        **********************************************************************************************
+make[1]: *** [results.xml] Error 1
+make: *** [sim] Error 2

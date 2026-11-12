@@ -280,10 +280,31 @@ module pemu_engine (
   wire [15:0] b_base    = tx_pop ? (cbuf >> 1) : cbuf;
 
   wire        rx_s      = pins_in[in_base];
-  wire        rx_d      = ((tx_mode == 2'd2) || rx_nrzi) ? (rx_s == rprev) : rx_s;   // NRZI: no change = 1
-  wire        r_stuff   = (stuff_n != 3'd0) && (rrun == stuff_n) && (stuff_any || rlast);
-  wire        rx_sample = tick && rx_code && !restart && !ev_fire;
-  wire        rx_resync = rx_sync && (rx_s != rx_lvl);
+  wire        manch_rx  = (tx_mode == 2'd3);
+  wire        rx_d      = manch_rx ? rx_s :                                // Manchester: the level after the mid-bit edge
+                          (((tx_mode == 2'd2) || rx_nrzi) ? (rx_s == rprev) : rx_s);   // NRZI: no change = 1
+  wire        r_stuff   = !manch_rx && (stuff_n != 3'd0) && (rrun == stuff_n) && (stuff_any || rlast);
+  // Clock recovery. NRZ / NRZI: every edge of IN_BASE re-phases the divider to mid-bit, and the
+  // bit is sampled at the next tick.
+  // Manchester (TX_MODE = 3): only mid-bit edges count, and each one delivers its bit at once (the
+  // new level is the bit value), so no sample point has to be placed inside a 2-clock half bit.
+  // The divider restarts at every accepted edge; an edge is accepted once 3/4 of a bit has passed
+  // (a boundary edge comes after 1/2), or after a whole bit without one, or when it starts a packet.
+  // rrun (the de-stuffing run counter, unused in Manchester) counts bit times without an edge:
+  // at 2 the frame has ended, and the deserializer fills its last word with zeros (see below).
+  // divider value at about 3/4 bit: CLKDIV - CLKDIV/4, a shift and one subtractor (the exact
+  // CLKDIV - (CLKDIV+1)/4 needs an incrementer as well and decodes the same from 5 clocks per bit up)
+  wire [16:0] rx_win    = {1'b0, clkdiv} - {3'd0, clkdiv[15:2]};
+`ifdef BUG_MANCH_RX_NO_WINDOW
+  wire        rx_mid    = 1'b1;                                            // planted bug: boundary edges count too
+`else
+  wire        rx_mid    = !manch_rx || ev_fire || (rrun != 3'd0) || (div_cnt >= rx_win);
+`endif
+  wire        rx_resync = rx_sync && (rx_s != rx_lvl) && rx_mid;
+  wire [16:0] rx_reload = manch_rx ? 17'd0 : {2'b0, clkdiv[15:1]};       // Manchester: restart at the edge
+  wire        rx_sample = manch_rx ? (rx_resync && rx_code && !restart)
+                                   : (tick && rx_code && !restart && !ev_fire);
+  wire        rx_lost   = manch_rx && rx_code && (rrun >= 3'd2);           // two bit times without a mid-bit edge
 
   // side-set and delay split of the DS field
   wire [2:0] side_val  = ds >> (3 - side_count);
@@ -765,7 +786,7 @@ module pemu_engine (
 
   wire [16:0] div_n = restart ? {1'b0, clkdiv} :
                       (!enable ? div_cnt :
-                      (rx_resync ? {2'b0, clkdiv[15:1]} :  // clock recovery: next tick at mid-bit
+                      (rx_resync ? rx_reload :             // clock recovery
                       (ev_fire ? tgt :
                       ((div_cnt == tgt) ? 17'd0 : div_cnt + 17'd1))));
 
@@ -921,8 +942,8 @@ module pemu_engine (
       line_pend   <= 1'b0;
       trun        <= 3'd0;
       tlast       <= 1'b0;
-      rbuf        <= 16'd0;
-      rcnt        <= 5'd0;
+      rbuf        <= (manch_rx && rx_sample) ? {15'd0, rx_s} : 16'd0;   // Manchester: the edge is the first bit
+      rcnt        <= (manch_rx && rx_sample) ? 5'd1 : 5'd0;
       rprev       <= rx_lvl;        // level before the edge, for NRZI decoding of the first bit
       rrun        <= 3'd0;
       rlast       <= 1'b0;
@@ -968,11 +989,15 @@ module pemu_engine (
         tlast <= tx_bit;
       end
       rbuf <= r_app ? (r_base | ({15'd0, rx_d} << rc_base)) : r_base;
-      rcnt <= r_app ? (rc_base + 5'd1) : rc_base;
+      // end of a Manchester frame: a word in progress (bits waiting, or bits already in the ISR) is
+      // completed with zeros (the bits above rcnt are 0)
+      rcnt <= r_app ? (rc_base + 5'd1) : ((rx_lost && ((rc_base != 5'd0) || (isr_cnt != 5'd0))) ? 5'd16 : rc_base);
       if (rx_sample) begin
         rprev <= rx_s;
         rlast <= rx_d;
-        rrun  <= ((rx_d == rlast) && (rrun != 3'd0)) ? rrun_inc : 3'd1;
+        rrun  <= manch_rx ? 3'd0 : (((rx_d == rlast) && (rrun != 3'd0)) ? rrun_inc : 3'd1);
+      end else if (manch_rx && tick) begin
+        rrun  <= rrun_inc;          // Manchester: a bit time without a mid-bit edge
       end
       if (do_ins && ev_arm_wr) ev_arm <= ev_arm_val;
 

@@ -752,3 +752,24 @@ class Eth10Monitor:
             self.errors.append("%d bits after the last whole byte" % (len(body) % 8))
         self.frames.append([sum(body[8 * i + j] << j for j in range(8)) for i in range(len(body) // 8)])
 
+
+async def eth10_send(bus, tdp, tdn, data, bit_ns=100.0, idle_ns=300.0):
+    """Drive one 10BASE-T frame on a pair (IEEE 802.3 clause 14): the bytes in data (preamble and start
+    frame delimiter included), LSB first, Manchester coded (first half of a bit its complement, second
+    half its value), then the start of idle (high for idle_ns) and silence (both wires low).
+    Times are kept on an absolute schedule (ps)."""
+    from cocotb.utils import get_sim_time
+    bits = [(b >> k) & 1 for b in data for k in range(8)]
+    levels = [h for b in bits for h in (1 - b, b)]
+    t0 = get_sim_time("ps")
+    t_half = bit_ns * 500.0
+    steps = [(l, t_half) for l in levels] + [(1, idle_ns * 1000.0)]
+    t = 0.0
+    for l, d in steps:
+        bus.drive(tdp, l)
+        bus.drive(tdn, 1 - l)
+        t += d
+        await Timer(max(1, round(t0 + t - get_sim_time("ps"))), unit="ps")
+    bus.drive(tdp, 0)
+    bus.drive(tdn, 0)
+
