@@ -4,6 +4,8 @@
 
 PEMU is our entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/). It is a small chip, built on Tiny Tapeout with IHP 130 nm CMOS5L in an 8x4 tile area, that speaks serial protocols by running programs.
 
+**[Open the interactive 3D view of the chip](https://sankalpa-hota.github.io/Jane_Street_Protocol_Emulator_ASIC/)** (Tiny Tapeout GDS viewer: rotate, zoom and switch layers on the final layout).
+
 ![Top view of the PEMU layout](docs/img/gds_top.png)
 
 *Top view of the final layout (design of record, run 16), rendered by the Tiny Tapeout flow: the four program-memory SRAMs along the bottom left, the standard-cell logic above and beside them, the pins on the top edge at the left.*
