@@ -1,0 +1,157 @@
+run 43159675112  commit 0081f269c63be99e2fe1d41fe15ce76a4e8fb802  Thu Nov 12 05:17:50 UTC 2026
+== flow steps present
+01-verilator-lint
+02-checker-linttimingconstructs
+03-checker-linterrors
+04-checker-lintwarnings
+05-yosys-jsonheader
+06-yosys-synthesis
+07-checker-yosysunmappedcells
+08-checker-yosyssynthchecks
+09-checker-netlistassignstatements
+10-openroad-checksdcfiles
+11-openroad-checkmacroinstances
+12-openroad-staprepnr
+13-openroad-floorplan
+14-openroad-dumprcvalues
+15-odb-checkmacroantennaproperties
+16-odb-setpowerconnections
+17-odb-manualmacroplacement
+18-openroad-cutrows
+19-openroad-tapendcapinsertion
+20-odb-addpdnobstructions
+21-openroad-generatepdn
+22-project-extendpowerstripes
+23-odb-removepdnobstructions
+24-odb-addroutingobstructions
+25-project-engineregions
+26-openroad-globalplacementskipio
+27-openroad-ioplacement
+28-odb-customioplacement
+29-odb-applydeftemplate
+30-openroad-globalplacement
+31-project-clearengineregions
+32-odb-writeverilogheader
+33-checker-powergridviolations
+34-openroad-stamidpnr
+35-openroad-repairdesignpostgpl
+36-odb-manualglobalplacement
+37-openroad-detailedplacement
+38-openroad-cts
+== error.log
+[PSM-0069] Check connectivity failed on VPWR.
+[PSM-0069] Check connectivity failed on VGND.
+== flow.log tail
+[PSM-0038] Unconnected shape on net VGND at (1496.090um, 3.780um) - (1498.900um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1506.390um, 3.780um) - (1509.200um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1521.840um, 3.780um) - (1524.650um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1532.140um, 3.780um) - (1534.950um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1542.550um, 3.780um) - (1545.360um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1553.790um, 3.780um) - (1556.600um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1565.030um, 3.780um) - (1567.840um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1576.270um, 3.780um) - (1579.080um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1587.510um, 3.780um) - (1590.320um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1598.750um, 3.780um) - (1601.560um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1609.990um, 3.780um) - (1612.800um, 68.140um), layer: Metal4.
+[PSM-0038] Unconnected shape on net VGND at (1621.230um, 3.780um) - (1624.040um, 68.140um), layer: Metal4.
+[PSM-0039] Unconnected instance imem0.u_sram/VSS! at location (211.680um, 35.960um).
+[PSM-0039] Unconnected instance imem1.u_sram/VSS! at location (661.280um, 35.960um).
+[PSM-0039] Unconnected instance imem2.u_sram/VSS! at location (1065.920um, 35.960um).
+[PSM-0039] Unconnected instance imem3.u_sram/VSS! at location (1515.520um, 35.960um).
+[PSM-0069] Check connectivity failed on VGND.
+Grid check for VGND failed: PSM-0069
+Running 'Project.ExtendPowerStripes' at 'runs/wokwi/22-project-extendpowerstripes'…
+Logging subprocess to [repr.filename]'runs/wokwi/22-project-extendpowerstripes/project-extendpowerstripes.log'[/repr.filename]…
+Running 'Odb.RemovePDNObstructions' at 'runs/wokwi/23-odb-removepdnobstructions'…
+'PDN_OBSTRUCTIONS' is not defined. Skipping 'Odb.RemovePDNObstructions'…
+Running 'Odb.AddRoutingObstructions' at 'runs/wokwi/24-odb-addroutingobstructions'…
+'ROUTING_OBSTRUCTIONS' is not defined. Skipping 'Odb.AddRoutingObstructions'…
+Running 'Project.EngineRegions' at 'runs/wokwi/25-project-engineregions'…
+Logging subprocess to [repr.filename]'runs/wokwi/25-project-engineregions/project-engineregions.log'[/repr.filename]…
+Running 'OpenROAD.GlobalPlacementSkipIO' at 'runs/wokwi/26-openroad-globalplacementskipio'…
+I/O pins were loaded from /home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/tt/tech/ihp-sg13cmos5l/def/tt_block_8x4_pgvdd.def. Returning state unaltered…
+Running 'OpenROAD.IOPlacement' at 'runs/wokwi/27-openroad-ioplacement'…
+I/O pins were loaded from /home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/tt/tech/ihp-sg13cmos5l/def/tt_block_8x4_pgvdd.def. Skipping OpenROAD.IOPlacement…
+Running 'Odb.CustomIOPlacement' at 'runs/wokwi/28-odb-customioplacement'…
+No custom I/O placement file configured, skipping 'Odb.CustomIOPlacement'…
+Running 'Odb.ApplyDEFTemplate' at 'runs/wokwi/29-odb-applydeftemplate'…
+Logging subprocess to [repr.filename]'runs/wokwi/29-odb-applydeftemplate/odb-applydeftemplate.log'[/repr.filename]…
+Bterm VPWR is declared as a 'POWER' pin. It will be ignored.
+Bterm VGND is declared as a 'GROUND' pin. It will be ignored.
+Running 'OpenROAD.GlobalPlacement' at 'runs/wokwi/30-openroad-globalplacement'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/30-openroad-globalplacement/openroad-globalplacement.log'[/repr.filename]…
+[GRT-0281] Net clk has a large fanout of 2434 terminals.
+Running 'Project.ClearEngineRegions' at 'runs/wokwi/31-project-clearengineregions'…
+Logging subprocess to [repr.filename]'runs/wokwi/31-project-clearengineregions/project-clearengineregions.log'[/repr.filename]…
+Running 'Odb.WriteVerilogHeader' at 'runs/wokwi/32-odb-writeverilogheader'…
+Logging subprocess to [repr.filename]'runs/wokwi/32-odb-writeverilogheader/odb-writeverilogheader.log'[/repr.filename]…
+Running 'Checker.PowerGridViolations' at 'runs/wokwi/33-checker-powergridviolations'…
+17230 power grid violations (as reported by OpenROAD PSM- you may ignore these if LVS passes) found.
+Running 'OpenROAD.STAMidPNR' at 'runs/wokwi/34-openroad-stamidpnr'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/34-openroad-stamidpnr/openroad-stamidpnr.log'[/repr.filename]…
+Running 'OpenROAD.RepairDesignPostGPL' at 'runs/wokwi/35-openroad-repairdesignpostgpl'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/35-openroad-repairdesignpostgpl/openroad-repairdesignpostgpl.log'[/repr.filename]…
+Running 'Odb.ManualGlobalPlacement' at 'runs/wokwi/36-odb-manualglobalplacement'…
+'MANUAL_GLOBAL_PLACEMENTS' not set. Skipping 'Odb.ManualGlobalPlacement'…
+Running 'OpenROAD.DetailedPlacement' at 'runs/wokwi/37-openroad-detailedplacement'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/37-openroad-detailedplacement/openroad-detailedplacement.log'[/repr.filename]…
+Running 'OpenROAD.CTS' at 'runs/wokwi/38-openroad-cts'…
+OpenROAD will use 2 threads
+Logging subprocess to [repr.filename]'runs/wokwi/38-openroad-cts/openroad-cts.log'[/repr.filename]…
+== synthesis
+   Chip area for module '\tt_um_pemu_protocol_emulator': 337373.731800
+== floorplan utilisation
+[INFO IFP-0102] Core area:                      1208172.672 um^2
+[INFO IFP-0104] Effective utilization:                0.330
+== global placement overflow
+[INFO GPL-0041] Total routing overflow: 244.5234
+[INFO GPL-0042] Number of overflowed tiles: 2570 (10.97%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.2690
+[INFO GPL-0041] Total routing overflow: 250.9182
+[INFO GPL-0042] Number of overflowed tiles: 2654 (11.33%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.2819
+[INFO GPL-0041] Total routing overflow: 241.7174
+[INFO GPL-0042] Number of overflowed tiles: 2619 (11.18%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.2693
+[INFO GPL-0041] Total routing overflow: 250.3174
+[INFO GPL-0042] Number of overflowed tiles: 2688 (11.48%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.2848
+== global routing congestion
+== detailed routing violations per iteration
+== timing summaries
+-- runs/wokwi/12-openroad-staprepnr/summary.rpt
+┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┓
+┃                      ┃ Hold     ┃ Reg to   ┃          ┃          ┃ of which  ┃ Setup    ┃           ┃          ┃           ┃ of which ┃           ┃          ┃
+┃                      ┃ Worst    ┃ Reg      ┃          ┃ Hold Vio ┃ reg to    ┃ Worst    ┃ Reg to    ┃ Setup    ┃ Setup Vio ┃ reg to   ┃ Max Cap   ┃ Max Slew ┃
+┃ Corner/Group         ┃ Slack    ┃ Paths    ┃ Hold TNS ┃ Count    ┃ reg       ┃ Slack    ┃ Reg Paths ┃ TNS      ┃ Count     ┃ reg      ┃ Violatio… ┃ Violati… ┃
+┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━┩
+│ Overall              │ -0.6245  │ -0.6245  │ -81.9432 │ 2022     │ 2022      │ 5.6058   │ 12.7726   │ 0.0000   │ 0         │ 0        │ 21        │ 7395     │
+│ nom_fast_1p32V_m40C  │ -0.4410  │ -0.4410  │ -81.9432 │ 1893     │ 1893      │ 14.9677  │ 23.5022   │ 0.0000   │ 0         │ 0        │ 21        │ 2452     │
+│ nom_slow_1p08V_125C  │ -0.6245  │ -0.6245  │ -18.9015 │ 59       │ 59        │ 5.6058   │ 12.7726   │ 0.0000   │ 0         │ 0        │ 18        │ 7395     │
+│ nom_typ_1p20V_25C    │ -0.4977  │ -0.4977  │ -18.0566 │ 70       │ 70        │ 11.3506  │ 18.2916   │ 0.0000   │ 0         │ 0        │ 19        │ 3452     │
+└──────────────────────┴──────────┴──────────┴──────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┘
+== engine regions
+[INFO] 25209 movable cells, 25291 nets, 2369 nets labelled from their names
+[INFO] pass 0: 9888 cells labelled, 9888 changed
+[INFO] pass 1: 21007 cells labelled, 11119 changed
+[INFO] pass 2: 24346 cells labelled, 3347 changed
+[INFO] pass 3: 24679 cells labelled, 333 changed
+[INFO] pass 4: 24716 cells labelled, 37 changed
+[INFO] pass 5: 24716 cells labelled, 0 changed
+[INFO] engine 0: 6854 cells, 90061 um^2
+[INFO] engine 1: 5856 cells, 79311 um^2
+[INFO] engine 2: 5797 cells, 78224 um^2
+[INFO] engine 3: 5874 cells, 79115 um^2
+[INFO] top level and unassigned: 828 cells, 10719 um^2
+[INFO] engine 0: region x 2.88-436.32 um, y 3.78-559.44 um, utilisation 0.40
+[INFO] engine 1: region x 436.32-863.52 um, y 3.78-506.52 um, utilisation 0.40
+[INFO] engine 2: region x 863.52-1290.72 um, y 3.78-498.96 um, utilisation 0.40
+[INFO] engine 3: region x 1290.72-1721.28 um, y 3.78-498.96 um, utilisation 0.40
+[INFO] hub: 335 cells, 4679 um^2, region x 711.84-1011.84 um, y 665.28-706.86 um, utilisation 0.38
+[INFO] removed 5 groups and 5 regions after global placement
+== slow-corner setup violators
+== final metrics
