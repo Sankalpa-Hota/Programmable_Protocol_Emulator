@@ -1,6 +1,6 @@
 # Block-level bench: pemu_engine in lock step with the reference model
 TOPLEVEL    = tb_engine
-RTL_SOURCES = pemu_engine.v pemu_fifo.v pemu_imem.v
+RTL_SOURCES = pemu_engine.v pemu_fifo.v pemu_imem.v pemu_cg.v
 TB_SOURCES  = tb_engine.v
 MODULE      = test_engine
 TESTS       = test_uart_tx test_jmp_and_regs test_shift_justify test_side_set_delay test_wait_irq_timer test_crc16_usb test_wrap_restart_clkdiv test_event_vector test_osre_loop test_fifo_backpressure test_coder_usb_tx test_coder_manchester test_coder_usb_rx test_fractional_divider test_mov_counters test_coder_se0 test_random
