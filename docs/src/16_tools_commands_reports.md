@@ -142,10 +142,9 @@ gh run download <run-id> --name GDS_logs --dir <folder>
 python3 scripts/placement_analysis.py runs/wokwi/38-openroad-resizertimingpostcts/tt_um_pemu_protocol_emulator.def
 ```
 
-**Pictures in the README** (`docs/img/`): the block diagrams are drawn from the RTL structure by `scripts/block_diagrams.py`; the 3D view is made from the final GDS (artifact `tt_submission` of the design of record) by `scripts/gds_3d_view.py`; the top view is the flow's own render (artifact `gds_render`).
+**Pictures in the README** (`docs/img/`): the 3D view is made from the final GDS (artifact `tt_submission` of the design of record) by `scripts/gds_3d_view.py`; the top view is the flow's own render (artifact `gds_render`).
 
 ```bash
-python3 scripts/block_diagrams.py docs/img
 python3 scripts/gds_3d_view.py tt_um_pemu_protocol_emulator.gds docs/img/gds_3d_detail.png 700 300 22 12 28 -58 2.4
 ```
 
