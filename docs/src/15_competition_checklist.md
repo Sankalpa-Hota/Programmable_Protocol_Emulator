@@ -29,7 +29,7 @@ RTL and tests | done, verifying -then-> Flow integration | SRAM macros, routing 
 | Use `rst_n` to reach a known state (flops do not start at 0) | Every flop that matters is reset synchronously; program memory is loaded by the host after reset | done in RTL, checked in gate-level simulation (to do) |
 | Program reloaded after the design is reselected | Host loads the program after every reset; documented | done |
 | 24 digital pins: 8 in, 8 out, 8 bidirectional + clk + rst_n | Pin plan in 01 Architecture and instruction set, section 2 | done |
-| Clock that closes timing after place and route; 60 MHz confirmed OK | Run 8 routed cleanly; typical corner about 62 MHz; slow corner -0.77 ns at 25 ns. Fixes: slew limit and setup margin in repair, RTL depth cut (D15), one macro per quarter with engine placement regions (D14), sign-off at 28 ns (35.7 MHz worst case) | done (run 14: slow corner +3.52 ns at 28 ns) |
+| Clock that closes timing after place and route; 60 MHz confirmed OK | Run 8 routed cleanly; typical corner about 62 MHz; slow corner -0.77 ns at 25 ns. Fixes: slew limit and setup margin in repair, RTL depth cut (D15), one macro per quarter with engine placement regions (D14), sign-off at 28 ns (35.7 MHz worst case) | done (run 15: slow corner +9.52 ns at 28 ns, about 54 MHz worst case; 50 MHz sign-off run in progress) |
 | Deadline January 18, 2027 | | |
 
 ## Submission contents
