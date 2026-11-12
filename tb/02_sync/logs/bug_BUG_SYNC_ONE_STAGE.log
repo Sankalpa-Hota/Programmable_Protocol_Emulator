@@ -1,8 +1,8 @@
-     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ./.venv/bin/python
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ~/Documents/GIT/protocol_emulator_asic/.venv/bin/python
      -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
      0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
      0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
-     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ~/Documents/GIT/protocol_emulator_asic/.venv/lib/python3.11/site-packages/cocotb
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_sync.test_latency (1/2)
                                                             Directed: single bits, all bits, and one-cycle pulses travel with exactly 2 cycles of delay.
@@ -19,7 +19,7 @@
    640.00ns INFO     cocotb.pemu_sync                   checks=59 errors=9
    640.00ns WARNING  ..b.Test test_latency.test_latency 9 mismatches
                                                         assert 9 == 0
-                                                         +  where 9 = <pemu_tb.Checker object at 0x10737d310>.errors
+                                                         +  where 9 = <pemu_tb.Checker object at 0x10a1d4c50>.errors
                                                         Traceback (most recent call last):
                                                           File "./tb/02_sync/test_sync.py", line 61, in test_latency
                                                             chk.finish()
@@ -27,7 +27,7 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 9 mismatches
                                                         assert 9 == 0
-                                                         +  where 9 = <pemu_tb.Checker object at 0x10737d310>.errors
+                                                         +  where 9 = <pemu_tb.Checker object at 0x10a1d4c50>.errors
    640.00ns WARNING  cocotb.regression                  test_sync.test_latency failed
    640.00ns INFO     cocotb.regression                  running test_sync.test_random (2/2)
                                                             Random values changing at random times within the clock period.
@@ -45,7 +45,7 @@
  10690.00ns INFO     cocotb.pemu_sync                   checks=998 errors=899
  10690.00ns WARNING  ..otb.Test test_random.test_random 899 mismatches
                                                         assert 899 == 0
-                                                         +  where 899 = <pemu_tb.Checker object at 0x1073ccb10>.errors
+                                                         +  where 899 = <pemu_tb.Checker object at 0x10a214250>.errors
                                                         Traceback (most recent call last):
                                                           File "./tb/02_sync/test_sync.py", line 82, in test_random
                                                             chk.finish()
@@ -53,15 +53,15 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 899 mismatches
                                                         assert 899 == 0
-                                                         +  where 899 = <pemu_tb.Checker object at 0x1073ccb10>.errors
+                                                         +  where 899 = <pemu_tb.Checker object at 0x10a214250>.errors
  10690.00ns WARNING  cocotb.regression                  test_sync.test_random failed
  10690.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_sync.test_latency         FAIL         640.00           0.01      90767.38  **
-                                                        ** test_sync.test_random          FAIL       10050.00           0.07     138298.71  **
+                                                        ** test_sync.test_latency         FAIL         640.00           0.01      69609.59  **
+                                                        ** test_sync.test_random          FAIL       10050.00           0.10      99052.90  **
                                                         **************************************************************************************
-                                                        ** TESTS=2 PASS=0 FAIL=2 SKIP=0              10690.00           0.09     124580.76  **
+                                                        ** TESTS=2 PASS=0 FAIL=2 SKIP=0              10690.00           0.12      89627.08  **
                                                         **************************************************************************************
 make[2]: *** [results_bug.xml] Error 2
 make[1]: *** [sim] Error 2

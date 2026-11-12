@@ -8,7 +8,7 @@ from cocotb.triggers import Timer, ClockCycles
 
 from pemu_tb import setup, EventWave, Coverage, Checker, to_int
 from chip import Chip, REG_IRQ
-from protocols import (PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
+from protocols import (UsbLsMonitor, usb_crc16, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
                        ps2_device_send, Ws2812Monitor, JtagTap)
 from pemu.iss import Config
 from pemu.library import (load_example, clkdiv_for, clkdiv_frac_for, i2c_start, i2c_rstart, i2c_stop, i2c_write, i2c_read,
@@ -17,7 +17,7 @@ from pemu.library import (load_example, clkdiv_for, clkdiv_frac_for, i2c_start, 
 F_CLK = 50_000_000
 PERIOD_NS = 20
 
-BINS = ["uart_tx_115200", "uart_tx_1M", "uart_rx_115200", "uart_rx_1M", "uart_rx_framing_error",
+BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "uart_tx_115200", "uart_tx_1M", "uart_rx_115200", "uart_rx_1M", "uart_rx_framing_error",
         "uart_concurrent", "spi_mode0", "spi_mode1", "spi_mode2", "spi_mode3",
         "i2c_100k", "i2c_400k", "i2c_stretch", "i2c_nack_addr", "i2c_repeated_start",
         "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
@@ -378,5 +378,42 @@ async def test_jtag(dut):
     shifted = tdo[len(pairs) + first2: len(pairs) + first2 + len(pattern) + 1]
     chk.check("BYPASS: TDO is TDI delayed by one clock", shifted, [0] + pattern)
     cov.hit("jtag_bypass", shifted == [0] + pattern)
+    await end(chip, wave, chk, cov)
+
+
+USB_DP, USB_DM = 4, 5       # uio[4] = D+, uio[5] = D-
+
+
+@cocotb.test()
+async def test_usb_ls_tx(dut):
+    """Low-speed USB (1.5 Mbit/s) packets from engine 0: NRZI, bit stuffing, SYNC, PID, CRC16 computed
+    on the chip, end of packet. Decoded by an independent USB receiver model (UsbLsMonitor)."""
+    chip, bus, chk, cov = await start(dut)
+    e = dut.eng[0].u_slice.u_eng
+    wave = EventWave([("d+", lambda: bus.line(USB_DP)), ("d-", lambda: bus.line(USB_DM)),
+                      ("coder_owns_pins", lambda: to_int(e.coder_own))])
+    wave.start()
+    mon = UsbLsMonitor(bus, USB_DP, USB_DM)
+    prog = load_example("usb_ls_tx")
+    div, frac, _ = clkdiv_frac_for(F_CLK, 1.5e6)        # one bit per tick
+    await chip.load(0, prog, Config(out_right=1, autopull=1, out_base=USB_DP, set_base=USB_DP, set_count=2,
+                                    tx_mode=2, tx_diff=1, stuff_n=6, stuff_any=0, crc_on_out=1, poly=0xA001),
+                    own=(1 << USB_DP) | (1 << USB_DM), clkdiv=div, clkfrac=frac)
+    await chip.start(0b0001)
+    packets = [(0xC3, [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08]),     # DATA0
+               (0x4B, [0xFF, 0xFF, 0x7E, 0x3F, 0x00, 0xFF])]                  # DATA1: forces bit stuffing
+    for pid, data in packets:
+        padded = data + [0] * (len(data) % 2)
+        words = [len(data) - 1, (pid << 8) | 0x80] + [padded[i] | (padded[i + 1] << 8) for i in range(0, len(padded), 2)]
+        await chip.push_flow(0, words)
+        bits = 8 * (len(data) + 4) * 7 // 6 + 6                               # SYNC, PID, data, CRC, stuffing, EOP
+        await Timer(int(1e9 / 1.5e6 * bits) + 20_000, unit="ns")
+    chk.check("USB packets decoded", mon.packets, packets)
+    chk.check("USB receiver errors", mon.errors, [])
+    cov.hit("usb_ls_tx_data0", any(p == packets[0] for p in mon.packets))
+    cov.hit("usb_ls_tx_data1_stuffing", any(p == packets[1] for p in mon.packets))
+    cov.hit("usb_ls_tx_eop", len(mon.packets) == 2 and not mon.errors)
+    mon.task.cancel()
+    await chip.stop(0b0001)
     await end(chip, wave, chk, cov)
 

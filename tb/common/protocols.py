@@ -525,3 +525,109 @@ class JtagTap:
                 b.drive(self.tdo, self.dr & 1)
             elif self.state == "SIR":
                 b.drive(self.tdo, self.ir_sh & 1)
+
+
+def usb_crc16(data):
+    """USB CRC16 (USB 2.0 section 8.3.5): polynomial x^16 + x^15 + x^2 + 1, LSB first, initial value
+    all ones, result inverted. Written from the specification, independent of the chip's CRC unit."""
+    crc = 0xFFFF
+    for byte in data:
+        for k in range(8):
+            bit = (byte >> k) & 1
+            if (crc ^ bit) & 1:
+                crc = (crc >> 1) ^ 0xA001
+            else:
+                crc >>= 1
+    return crc ^ 0xFFFF
+
+
+class UsbLsMonitor:
+    """Low-speed USB receiver model (USB 2.0 chapter 7): watches D+ and D-, recovers the bits from the
+    times between transitions (NRZI: a transition is a 0, a bit cell without one is a 1), removes the
+    stuffed 0 after six 1s, checks SYNC, the PID check nibble, the CRC16 of data packets and the end of
+    packet (SE0 for about two bit times, then J). Low speed: J = D- high, K = D+ high."""
+
+    def __init__(self, bus, dp, dm, bitrate=1.5e6):
+        self.bus, self.dp, self.dm = bus, dp, dm
+        self.t_bit = 1e9 / bitrate
+        self.packets = []           # (pid, payload bytes) of packets that passed every check
+        self.errors = []
+        self.task = cocotb.start_soon(self._run())
+
+    def _state(self):
+        p, m = self.bus.line(self.dp), self.bus.line(self.dm)
+        if p and m:
+            return "SE1"
+        if not p and not m:
+            return "SE0"
+        return "K" if p else "J"
+
+    async def _run(self):
+        from cocotb.utils import get_sim_time
+        while True:
+            while self._state() != "K":                 # idle J until start of packet
+                await self.bus.wait_change()
+            edges = [(get_sim_time("ns"), "K")]
+            while True:
+                await self.bus.wait_change()
+                s = self._state()
+                if s == edges[-1][1]:
+                    continue
+                edges.append((get_sim_time("ns"), s))
+                if s == "SE1":
+                    self.errors.append("SE1 (D+ and D- both high)")
+                if s == "SE0":
+                    break
+            t_se0 = edges[-1][0]
+            while self._state() == "SE0":
+                await self.bus.wait_change()
+            se0_bits = (get_sim_time("ns") - t_se0) / self.t_bit
+            if not 1.5 <= se0_bits <= 2.5:
+                self.errors.append("end of packet SE0 lasted %.2f bit times" % se0_bits)
+            if self._state() != "J":
+                self.errors.append("line after SE0 is %s, not J" % self._state())
+            self._decode(edges, se0_bits)
+
+    def _decode(self, edges, se0_bits):
+        raw = []
+        for (t0, _), (t1, _) in zip(edges, edges[1:]):
+            n = round((t1 - t0) / self.t_bit)
+            if n < 1:
+                self.errors.append("pulse shorter than one bit (%.0f ns)" % (t1 - t0))
+                return
+            raw += [0] + [1] * (n - 1)
+        bits, ones, k = [], 0, 0
+        while k < len(raw):
+            b = raw[k]
+            bits.append(b)
+            ones = ones + 1 if b else 0
+            if ones == 6:                               # the next bit is a stuffed 0
+                k += 1
+                if k < len(raw) and raw[k] != 0:
+                    self.errors.append("missing stuffed 0 after six 1s")
+                ones = 0
+            k += 1
+        if bits[:8] != [0, 0, 0, 0, 0, 0, 0, 1]:
+            self.errors.append("bad SYNC %s" % bits[:8])
+            return
+        body = bits[8:]
+        nbytes = len(body) // 8
+        data = [sum(body[8 * i + j] << j for j in range(8)) for i in range(nbytes)]
+        if len(body) % 8:
+            self.errors.append("%d bits after the last whole byte" % (len(body) % 8))
+        if not data:
+            self.errors.append("no PID")
+            return
+        pid = data[0]
+        if (pid >> 4) != (~pid & 0xF):
+            self.errors.append("PID check nibble wrong: 0x%02X" % pid)
+        payload = data[1:]
+        if (pid & 0x3) == 0x3:                          # DATA0/DATA1/DATA2/MDATA: CRC16 on the payload
+            if len(payload) < 2:
+                self.errors.append("data packet without CRC16")
+                return
+            crc = payload[-2] | (payload[-1] << 8)
+            if crc != usb_crc16(payload[:-2]):
+                self.errors.append("CRC16 0x%04X, expected 0x%04X" % (crc, usb_crc16(payload[:-2])))
+            payload = payload[:-2]
+        self.packets.append((pid, payload))

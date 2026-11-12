@@ -1,4 +1,7 @@
 {
+ "usb_ls_tx_data0": 0,
+ "usb_ls_tx_data1_stuffing": 0,
+ "usb_ls_tx_eop": 0,
  "uart_tx_115200": 1,
  "uart_tx_1M": 1,
  "uart_rx_115200": 0,

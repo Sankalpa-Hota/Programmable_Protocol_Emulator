@@ -1,8 +1,8 @@
-     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ./.venv/bin/python
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ~/Documents/GIT/protocol_emulator_asic/.venv/bin/python
      -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
      0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
      0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
-     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ~/Documents/GIT/protocol_emulator_asic/.venv/lib/python3.11/site-packages/cocotb
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_host_spi.test_regs (1/6)
                                                             Single and burst register writes and reads, including address wrap past 0xff.
@@ -33,7 +33,7 @@
 809960.00ns INFO     cocotb.tb_host                     checks=3 errors=3
 809960.00ns WARNING  cocotb.Test test_abort.test_abort  3 mismatches
                                                         assert 3 == 0
-                                                         +  where 3 = <pemu_tb.Checker object at 0x107c92e50>.errors
+                                                         +  where 3 = <pemu_tb.Checker object at 0x108312d90>.errors
                                                         Traceback (most recent call last):
                                                           File "./tb/04_host_spi/test_host_spi.py", line 218, in test_abort
                                                             b.finish()
@@ -43,7 +43,7 @@
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 3 mismatches
                                                         assert 3 == 0
-                                                         +  where 3 = <pemu_tb.Checker object at 0x107c92e50>.errors
+                                                         +  where 3 = <pemu_tb.Checker object at 0x108312d90>.errors
 809960.00ns WARNING  cocotb.regression                  test_host_spi.test_abort failed
 809960.00ns INFO     cocotb.regression                  running test_host_spi.test_random (6/6)
                                                             Random command mix at random SCK speeds.
@@ -53,14 +53,14 @@
 1301830.00ns INFO     cocotb.regression                  ********************************************************************************************
                                                          ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                          ********************************************************************************************
-                                                         ** test_host_spi.test_regs              PASS       39670.00           0.28     141135.39  **
-                                                         ** test_host_spi.test_imem              PASS      677855.00           7.09      95592.36  **
-                                                         ** test_host_spi.test_fifos             PASS       58520.00           0.65      90261.15  **
-                                                         ** test_host_spi.test_pop_no_overread   PASS       13540.00           0.13     105198.49  **
-                                                         ** test_host_spi.test_abort             FAIL       20375.00           0.16     124848.53  **
-                                                         ** test_host_spi.test_random            PASS      491870.00           2.93     167675.61  **
+                                                         ** test_host_spi.test_regs              PASS       39670.00           0.23     170844.69  **
+                                                         ** test_host_spi.test_imem              PASS      677855.00           3.55     190846.91  **
+                                                         ** test_host_spi.test_fifos             PASS       58520.00           0.32     180294.43  **
+                                                         ** test_host_spi.test_pop_no_overread   PASS       13540.00           0.09     149806.45  **
+                                                         ** test_host_spi.test_abort             FAIL       20375.00           0.13     162097.51  **
+                                                         ** test_host_spi.test_random            PASS      491870.00           2.47     199065.92  **
                                                          ********************************************************************************************
-                                                         ** TESTS=6 PASS=5 FAIL=1 SKIP=0                  1301830.00          11.26     115644.11  **
+                                                         ** TESTS=6 PASS=5 FAIL=1 SKIP=0                  1301830.00           6.80     191348.34  **
                                                          ********************************************************************************************
 make[2]: *** [results_bug.xml] Error 1
 make[1]: *** [sim] Error 2
