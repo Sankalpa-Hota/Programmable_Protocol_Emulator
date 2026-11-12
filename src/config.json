@@ -71,6 +71,10 @@
   "//": "placement analysis of runs 8 and 12 (docs 14, section 13) showed the fences cost more Metal3 than",
   "//": "they save. Floorplan as in run 8 (macros side by side); the region steps stay in the repository.",
 
+  "//": "Timing-driven global placement (adopted after the exp-td run passed: slow-corner setup slack +9.52 ns",
+  "//": "at 28 ns against +3.52 ns without it; GDS, precheck and gate-level test pass; Metal3 64%, no overflow).",
+  "PL_TIMING_DRIVEN": 1,
+
   "meta": {
     "flow": "Classic",
     "substituting_steps": {
