@@ -321,7 +321,7 @@ With TX_DIFF on, the two pins are complementary while the coder sends bits. A ra
 | A separate oversampling receiver (sample every clock, vote) | more flops and a second timing base; the engine program would not be in step with the samples | rejected |
 | **Generic coder: NRZ, NRZI, Manchester, configurable stuffing, divider re-phase, edge-timed Manchester receive (chosen)** | about 9,800 um^2 per engine (measured before Manchester receive, which added no flip-flops) | adopted |
 
-Measured cost: synthesising the engine alone with the coder tied off gives 56,747 um^2 instead of 66,561 um^2 (`reports/synth/ablation/results.txt`), so the coder is about 15% of an engine. Area is not the constraint (cells and macros use about a third of the die, see 14 PPA and physical design), and the coder opens a whole class of protocols.
+Measured cost: synthesising the engine alone with the coder tied off gives 56,747 um^2 instead of 66,561 um^2 (`results/synth/ablation/results.txt`), so the coder is about 15% of an engine. Area is not the constraint (cells and macros use about a third of the die, see 14 PPA and physical design), and the coder opens a whole class of protocols.
 
 Design choices inside the coder:
 
@@ -354,4 +354,4 @@ Planted bugs (each compiled in with a define, the bench must fail):
 | `BUG_DESTUFF_KEEP` | the receiver keeps stuff bits | `test_coder_usb_rx` and `test_random` (mismatch on `rcnt`) |
 | `BUG_MANCH_RX_NO_WINDOW` | boundary edges are counted as mid-bit edges | `test_coder_manchester_rx` |
 
-All 18 engine bugs are caught (`reports/sim/03_engine_bugs.txt`). The chip-level USB and Ethernet tests are in 19.
+All 18 engine bugs are caught (`results/sim/03_engine_bugs.txt`). The chip-level USB and Ethernet tests are in 19.

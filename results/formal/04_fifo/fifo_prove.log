@@ -1,0 +1,11 @@
+check: fifo  mode: prove  depth: 20  top: fifo_props
+files: fifo_props.sv work/pemu_fifo_f.v ../../src/pemu_cg.v
+##   0:00:00  Solver: z3
+##   0:00:00  Trying induction in step 20..
+##   0:00:00  Trying induction in step 19..
+##   0:00:00  Trying induction in step 18..
+##   0:00:00  Trying induction in step 17..
+##   0:00:00  Temporal induction successful.
+##   0:00:00  Status: PASSED
+exit: 0
+time: 2 s

@@ -37,7 +37,7 @@ Because `A_REN` is tied to 1, every macro reads its addressed word on every cloc
 
 ## Why an SRAM macro (the measured case)
 
-The first version (v1) had one 64-word flip-flop memory shared by the four engines, with four read ports. Synthesis showed that the memory and its four 64-to-1 read multiplexers were the largest single cost of the whole chip (`reports/synth/area_flops64_v1.txt`, Yosys with the IHP `sg13cmos5l` library):
+The first version (v1) had one 64-word flip-flop memory shared by the four engines, with four read ports. Synthesis showed that the memory and its four 64-to-1 read multiplexers were the largest single cost of the whole chip (`results/synth/area_flops64_v1.txt`, Yosys with the IHP `sg13cmos5l` library):
 
 | Version | Standard cells (um^2) | Macros (um^2) | Total (um^2) | Program words |
 |---|---|---|---|---|

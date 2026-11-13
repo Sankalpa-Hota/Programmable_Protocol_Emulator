@@ -112,7 +112,7 @@ rx count    | =......................= | 0 1
 |---|---|
 | Host shifts every word | Every host driver must know the threshold and direction of every program; an easy source of bugs, and extra CPU work per byte. |
 | Program shifts the data (`mov`, extra `out null, 8`) | Extra instructions in the bit loop or per word; slower and longer programs. |
-| **Hardware moves the word by 16 - t (chosen)** | Two shifters by a configuration-dependent amount; in the shared datapath (section 6) the push side uses one shifter for both autopush and `PUSH`. The whole configurable shift feature (directions, thresholds, autopull, autopush, justification) costs 6,099 um^2 per engine (ablation `fixed_shift_cfg`: 60,462 against 66,561 um^2 in `reports/synth/ablation/results.txt`). |
+| **Hardware moves the word by 16 - t (chosen)** | Two shifters by a configuration-dependent amount; in the shared datapath (section 6) the push side uses one shifter for both autopush and `PUSH`. The whole configurable shift feature (directions, thresholds, autopull, autopush, justification) costs 6,099 um^2 per engine (ablation `fixed_shift_cfg`: 60,462 against 66,561 um^2 in `results/synth/ablation/results.txt`). |
 
 ## 5. PUSH, PULL and the underrun rule
 
@@ -208,8 +208,8 @@ Measured engine area with the same area-oriented synthesis script (Yosys, ABC sc
 
 | Version | Engine area | Report |
 |---|---|---|
-| separate shifters per opcode | 68,295 um^2 | `reports/synth/engine_area_baseline.txt` |
-| **shared datapath (current)** | **66,561 um^2** | `reports/synth/engine_area_shared_v1.txt` |
+| separate shifters per opcode | 68,295 um^2 | `results/synth/engine_area_baseline.txt` |
+| **shared datapath (current)** | **66,561 um^2** | `results/synth/engine_area_shared_v1.txt` |
 
 The saving is 1,734 um^2 per engine (2.5 %), about 6,900 um^2 for the four engines. The flip-flop area is identical in both (20,673 um^2): only combinational logic was removed. The engine lock-step regression (RTL compared with the reference model every clock, 14 tests with 3 seeds each) passed on the new RTL. Less logic also means fewer wires, which matters for this chip: the first full place-and-route run failed on routing congestion, and "less wide multiplexing logic inside each engine" is one of the fixes listed in 14 PPA and physical design.
 

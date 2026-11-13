@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Run every bench (all tests x seeds, then the planted-bug check) and write
-# reports/sim/summary.txt with the per-bench result table.
+# results/sim/summary.txt with the per-bench result table.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="$ROOT/reports/sim"
+OUT="$ROOT/results/sim"
 mkdir -p "$OUT"
 SUM="$OUT/summary.txt"
 echo "PEMU regression  $(date '+%Y-%m-%d %H:%M')" > "$SUM"

@@ -1,0 +1,17 @@
+check: clock_gate  mode: cover  depth: 24  top: cg_props
+files: cg_props.sv ../../src/pemu_cg.v
+Warning: Latch inferred for signal `\pemu_cg.\en_l' from process `\pemu_cg.$../../src/pemu_cg.v:30$proc$37': $auto$proc_dlatch.cc:649:proc_dlatch$75
+##   0:00:00  Solver: z3
+##   0:00:00  Checking cover reachability in step 0..
+##   0:00:00  Checking cover reachability in step 1..
+##   0:00:00  Reached cover statement in step 1 at cg_props: cg_props.sv:20.5-20.35 ($cg_props.sv:20$cover$23)
+##   0:00:00  Writing trace to VCD file: work/clock_gate_cov.vcd
+##   0:00:00  Checking cover reachability in step 1..
+##   0:00:00  Reached cover statement in step 1 at cg_props: cg_props.sv:21.5-21.41 ($cg_props.sv:21$cover$28)
+##   0:00:00  Writing trace to VCD file: work/clock_gate_cov.vcd
+##   0:00:00  Checking cover reachability in step 1..
+##   0:00:00  Reached cover statement in step 1 at cg_props: cg_props.sv:19.5-19.34 ($cg_props.sv:19$cover$19)
+##   0:00:00  Writing trace to VCD file: work/clock_gate_cov.vcd
+##   0:00:00  Status: PASSED
+exit: 0
+time: 2 s

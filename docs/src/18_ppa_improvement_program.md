@@ -132,7 +132,7 @@ The monitor ran every system test (each protocol talking to its independent devi
 
 On average only 210 to 390 of the 2,429 flip-flops are clocked in a cycle, and the four memories read 0.02 to 0.98 times per cycle instead of 4. Clock gating alone gives about 3x; SRAM gating then removes most of what is left. **The goal of at least 2x lower power is met with margin on every workload (4.4x to 8.1x).**
 
-Limits of the model: the logic's own power is kept at the run 16 value (gating also lowers it, so this is conservative); the clock tree is assumed to scale with the number of clocked sinks. The flow's own power report for the gated layouts is compared when the runs finish. Results: `reports/power/` on the `ppa-cg-sram` branch; model: `scripts/power_model.py`; monitor: `tb/common/activity.py`.
+Limits of the model: the logic's own power is kept at the run 16 value (gating also lowers it, so this is conservative); the clock tree is assumed to scale with the number of clocked sinks. The flow's own power report for the gated layouts is compared when the runs finish. Results: `results/power/` on the `ppa-cg-sram` branch; model: `scripts/power_model.py`; monitor: `tb/common/activity.py`.
 
 ### 5.4 Flow results (GitHub flow runs, all passed: GDS, precheck, gate-level test)
 

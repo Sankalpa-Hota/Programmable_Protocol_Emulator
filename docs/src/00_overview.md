@@ -66,7 +66,7 @@ Inside each engine (details in 01 Chip architecture and 03 Engine microarchitect
 
 ## What PEMU can do
 
-Every protocol below is a program in `sw/examples/`. Each passes in the system bench `tb/06_system`, where the whole chip, driven only through its pins at 50 MHz, talks to an independent model of the device written from the protocol standard (results in `reports/sim/06_system_regress.txt`).
+Every protocol below is a program in `sw/examples/`. Each passes in the system bench `tb/06_system`, where the whole chip, driven only through its pins at 50 MHz, talks to an independent model of the device written from the protocol standard (results in `results/sim/06_system_regress.txt`).
 
 | Protocol | Role | Settings checked | Program |
 |---|---|---|---|
@@ -143,7 +143,7 @@ The whole byte takes 10 bits x 8 ticks x 54 clocks = 4320 clocks (86.4 us), and 
 
 | Claim | Evidence |
 |---|---|
-| Every protocol in the table works | `tb/06_system/logs/*.log`, summary in `reports/sim/06_system_regress.txt` |
+| Every protocol in the table works | `tb/06_system/logs/*.log`, summary in `results/sim/06_system_regress.txt` |
 | Each engine matches its reference model on every register at every clock | `tb/03_engine`, against `sw/pemu/iss.py` (see 11 Verification) |
-| The checks really find bugs | 16 of 16 planted engine bugs caught (`reports/sim/03_engine_bugs.txt`) |
+| The checks really find bugs | 16 of 16 planted engine bugs caught (`results/sim/03_engine_bugs.txt`) |
 | The design fits and meets timing | 14 PPA and physical design |

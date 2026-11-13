@@ -2,13 +2,13 @@
 # Engine-only area measurement with the IHP sg13cmos5l liberty (area-oriented ABC script), used to
 # judge RTL optimisations quickly. Usage: scripts/synth_engine.sh <tag> [extra yosys defines]
 # ENGINE_SRC=<file> synthesises another version of the engine (default src/pemu_engine.v).
-# Also writes the mapped netlist reports/synth/engine_map_<tag>.v (input of scripts/path_depth.py).
+# Also writes the mapped netlist results/synth/engine_map_<tag>.v (input of scripts/path_depth.py).
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TAG="${1:-engine}"; shift || true
 LIB="../pdk/sg13cmos5l_stdcell_typ.lib"     # paths in the generated script are relative to src/,
-OUT="$ROOT/reports/synth"                   # so the committed .ys files hold no local paths
-ROUT="../reports/synth"
+OUT="$ROOT/results/synth"                   # so the committed .ys files hold no local paths
+ROUT="../results/synth"
 mkdir -p "$OUT"
 ENGINE_SRC="$(python3 -c 'import os, sys; print(os.path.relpath(os.path.abspath(sys.argv[1]), sys.argv[2]))' "${ENGINE_SRC:-$ROOT/src/pemu_engine.v}" "$ROOT/src")"
 cd "$ROOT/src"

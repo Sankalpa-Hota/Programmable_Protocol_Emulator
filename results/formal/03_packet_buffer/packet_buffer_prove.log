@@ -1,0 +1,9 @@
+check: packet_buffer  mode: prove  depth: 4  top: tt_um_pemu_protocol_emulator
+files: stubs.v work/project_f.v ../../src/pemu_sync.v ../../src/pemu_imem.v ../../src/pemu_cg.v
+##   0:00:00  Solver: z3
+##   0:00:00  Trying induction in step 4..
+##   0:00:00  Trying induction in step 3..
+##   0:00:00  Temporal induction successful.
+##   0:00:00  Status: PASSED
+exit: 0
+time: 8 s

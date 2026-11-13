@@ -3,7 +3,7 @@
 Charges every flop and clock buffer only while its clock gate is open, every program-memory read
 when its read enable is on, and compares with run 16 (every flop and buffer each cycle, every memory
 reading). Gate groups and the buffers below each gate come from the ppa-v2-r3 final netlist
-(scripts/clock_tree_analysis.py; reports/power/clock_gates_ppa-v2-r3.json). Energies are run 16's:
+(scripts/clock_tree_analysis.py; results/power/clock_gates_ppa-v2-r3.json). Energies are run 16's:
 flop 0.0532 pJ, clock buffer 0.143 pJ (2.66 mW / (372 buffers x 50 MHz), all tree energy charged
 to buffers), clock gate 0.05 pJ, SRAM read 11.0 pJ, combinational logic 0.28 mW (kept constant).
 

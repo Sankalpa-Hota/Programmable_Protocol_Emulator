@@ -1,0 +1,8 @@
+read_liberty -lib ../pdk/sg13cmos5l_stdcell_typ.lib
+read_verilog -lib sram_bb.v
+read_verilog -DSYNTHESIS  project.v pemu_slice.v pemu_engine.v pemu_fifo.v pemu_sync.v pemu_host_spi.v pemu_imem.v pemu_cg.v
+synth -flatten -top tt_um_pemu_protocol_emulator
+dfflibmap -liberty ../pdk/sg13cmos5l_stdcell_typ.lib
+abc -liberty ../pdk/sg13cmos5l_stdcell_typ.lib
+opt_clean
+tee -o ../results/synth/area_cgsram.txt stat -liberty ../pdk/sg13cmos5l_stdcell_typ.lib

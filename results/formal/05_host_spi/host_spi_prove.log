@@ -1,0 +1,11 @@
+check: host_spi  mode: prove  depth: 8  top: spi_props
+files: spi_props.sv work/pemu_host_spi_f.v
+##   0:00:00  Solver: z3
+##   0:00:00  Trying induction in step 8..
+##   0:00:00  Trying induction in step 7..
+##   0:00:00  Trying induction in step 6..
+##   0:00:00  Trying induction in step 5..
+##   0:00:00  Temporal induction successful.
+##   0:00:00  Status: PASSED
+exit: 0
+time: 2 s

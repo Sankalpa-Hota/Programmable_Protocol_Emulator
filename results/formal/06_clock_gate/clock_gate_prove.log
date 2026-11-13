@@ -1,0 +1,10 @@
+check: clock_gate  mode: prove  depth: 24  top: cg_props
+files: cg_props.sv ../../src/pemu_cg.v
+Warning: Latch inferred for signal `\pemu_cg.\en_l' from process `\pemu_cg.$../../src/pemu_cg.v:30$proc$37': $auto$proc_dlatch.cc:649:proc_dlatch$75
+##   0:00:00  Solver: z3
+##   0:00:00  Trying induction in step 24..
+##   0:00:00  Trying induction in step 23..
+##   0:00:00  Temporal induction successful.
+##   0:00:00  Status: PASSED
+exit: 0
+time: 2 s

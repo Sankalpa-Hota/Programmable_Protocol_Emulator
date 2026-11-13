@@ -9,7 +9,7 @@ Each decision has the same parts:
 - **What was decided**, in one or two sentences.
 - **A small diagram** where a picture makes the choice clearer.
 - **An options table**: every option that was considered, what it would cost or break, and the verdict. The chosen option is in bold.
-- **The evidence**: measured area numbers (from `reports/synth/`) or test results (from `tb/*/logs/`).
+- **The evidence**: measured area numbers (from `results/synth/`) or test results (from `tb/*/logs/`).
 
 The yardstick, from the competition rules and FAQ: flexibility first (protocols the chip was not designed for), then protocol coverage, unique capabilities, design and verification quality, and a clear write-up, inside 8x4 IHP CMOS5L tiles at a clock that closes timing (60 MHz is supported by the demo board).
 
@@ -50,12 +50,12 @@ tt_um_pemu_protocol_emulator | top: registers, pin crossbar, glue (56,823 um^2) 
   pemu_imem x 4 | one 64 x 16 SRAM macro each (15,240 um^2 each) | hw
 ```
 
-The numbers in the tree come from `reports/synth/area_hier_v3.txt` (the v3 design, see 14 PPA and physical design).
+The numbers in the tree come from `results/synth/area_hier_v3.txt` (the v3 design, see 14 PPA and physical design).
 
 | Option | What it would cost or break | Verdict |
 |---|---|---|
 | Two engines | Would make the concurrency demonstrations impossible (for example a two-direction protocol plus a second protocol). | Rejected |
-| **Four engines** | Measured (`reports/synth/area_sram_v2.txt`): the whole design with four engines, the host interface and the registers is 278,800 um^2 of standard cells plus 61,000 um^2 of SRAM macros, about a third of the 8x4 tile area, which leaves room for routing and for line-coding hardware. | **Chosen** |
+| **Four engines** | Measured (`results/synth/area_sram_v2.txt`): the whole design with four engines, the host interface and the registers is 278,800 um^2 of standard cells plus 61,000 um^2 of SRAM macros, about a third of the 8x4 tile area, which leaves room for routing and for line-coding hardware. | **Chosen** |
 | Eight engines | Would not fit with per-engine CRC units and FIFOs. | Rejected |
 
 A per-module area breakdown is in 14 PPA and physical design (section on area per block), and the commands that produced it are in 16 Tools, commands and reports.

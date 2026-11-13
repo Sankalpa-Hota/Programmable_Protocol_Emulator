@@ -60,7 +60,7 @@ All benches are cocotb (Python) testbenches on Icarus Verilog. They share `tb/co
 | `EventWave` | one row whenever a slow protocol pin changes, with the time in ns (system tests) |
 | `setup()` | starts the clock, applies reset, seeds Python's random generator from `PEMU_SEED` |
 
-The make rules are in `tb/common/cocotb.mk`: `make regress` runs every test with every seed, `make run TEST=name SEED=n` runs one, `make bugs` runs the planted-bug check (section 7). `scripts/regress_all.sh` runs all six benches and writes `reports/sim/summary.txt`.
+The make rules are in `tb/common/cocotb.mk`: `make regress` runs every test with every seed, `make run TEST=name SEED=n` runs one, `make bugs` runs the planted-bug check (section 7). `scripts/regress_all.sh` runs all six benches and writes `results/sim/summary.txt`.
 
 ## 3. The reference model in lock step, every clock
 
@@ -157,7 +157,7 @@ A test that passes proves nothing if it could never fail. A **planted bug** is a
 `endif
 ```
 
-`make bugs` rebuilds the bench once per bug (`-DBUG_...`) and runs every test. The bug must make at least one test fail. Every `ifdef BUG_` and `ifndef BUG_` in `src/` is listed below with what catches it; the first mismatch is copied from `reports/sim/*_bugs.txt`.
+`make bugs` rebuilds the bench once per bug (`-DBUG_...`) and runs every test. The bug must make at least one test fail. Every `ifdef BUG_` and `ifndef BUG_` in `src/` is listed below with what catches it; the first mismatch is copied from `results/sim/*_bugs.txt`.
 
 | Bug | Block | The mistake | Failing tests | First mismatch |
 |---|---|---|---|---|
@@ -203,7 +203,7 @@ Only CAUGHT passes. The printed first mismatch makes it easy to open the log and
 
 ## 8. Results
 
-From `reports/sim/summary.txt` (the latest full run of `scripts/regress_all.sh`, on the RTL after the timing optimisation of 14 PPA and physical design, section 10):
+From `results/sim/summary.txt` (the latest full run of `scripts/regress_all.sh`, on the RTL after the timing optimisation of 14 PPA and physical design, section 10):
 
 | Bench | Runs | Pass | Merged coverage | Planted bugs caught |
 |---|---|---|---|---|
@@ -217,7 +217,7 @@ From `reports/sim/summary.txt` (the latest full run of `scripts/regress_all.sh`,
 
 The optimised engine was also proven equal to the previous version by a formal equivalence check (1446 of 1446 points, `scripts/equiv_engine.sh`), so the simulation results and the proof cover the change from two independent directions.
 
-The per-bench pass lists are `reports/sim/NN_*_regress.txt` and the bug lists `reports/sim/NN_*_bugs.txt`.
+The per-bench pass lists are `results/sim/NN_*_regress.txt` and the bug lists `results/sim/NN_*_bugs.txt`.
 
 ## 9. Logs and text waveforms
 
@@ -275,7 +275,7 @@ A test written by the same hand as the RTL can agree with the RTL's own mistake.
 | Tests that cannot fail | 23 planted bugs, each of which must make a test fail; a strict runner that tells "failed" from "did not run" (T1) |
 | Tests that do not reach the hard cases | functional coverage with named bins, merged across runs, 100 percent required; boundary bins after T2 |
 | Errors hidden by optimism | every problem found is recorded in 13 Issue log with its cause and fix, **including mistakes in the testbenches themselves** (T1 to T11): the runner that counted unrun builds as passes, hand expectations off by one, monitors started too late, device models left driving a pin. Writing these down keeps them visible |
-| Unverifiable claims in documents | numbers in the documents come from logs and reports in the repository (`reports/`, `tb/*/logs/`), and each waveform figure names the log and time range it was drawn from |
+| Unverifiable claims in documents | numbers in the documents come from logs and reports in the repository (`results/`, `tb/*/logs/`), and each waveform figure names the log and time range it was drawn from |
 
 The rule throughout: nothing is trusted because of who wrote it, only because an independent check passed.
 

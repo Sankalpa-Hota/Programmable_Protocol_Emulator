@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Area study: synthesize the RTL to IHP sg13cmos5l standard cells with Yosys + ABC and
-# write reports/synth/area_<tag>.txt (cell counts and total cell area in um^2).
+# write results/synth/area_<tag>.txt (cell counts and total cell area in um^2).
 # The liberty file comes from the IHP Open PDK (dev branch):
 #   ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
 # This is an estimate for architecture decisions; the sign-off numbers come from the
@@ -9,8 +9,8 @@ set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TAG="${1:-current}"
 LIB="../pdk/sg13cmos5l_stdcell_typ.lib"     # paths in the generated script are relative to src/,
-OUT="$ROOT/reports/synth"                   # so the committed .ys files hold no local paths
-ROUT="../reports/synth"
+OUT="$ROOT/results/synth"                   # so the committed .ys files hold no local paths
+ROUT="../results/synth"
 mkdir -p "$OUT"
 cd "$ROOT/src"
 SRCS="project.v pemu_slice.v pemu_engine.v pemu_fifo.v pemu_sync.v pemu_host_spi.v pemu_imem.v $( [ -f pemu_cg.v ] && echo pemu_cg.v )"

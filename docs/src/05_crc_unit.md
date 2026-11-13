@@ -186,7 +186,7 @@ The planted bug `BUG_CRC_MSB_ORDER` feeds MSB-first OUT bits to the CRC in regis
 | CRC in software (a program loop per bit) | Several instructions per bit; most protocols could not keep their bit rate. |
 | A parallel CRC (n bits per clock) | With a programmable polynomial, n steps must be chained in one clock: about n copies of the 32-bit step logic and a long XOR path. |
 | A bit per tick instead of per clock | At slow tick rates the CRC would fall behind the data, and every program would have to wait n ticks after each OUT. |
-| **One bit per system clock, with a small buffer and a busy stall (chosen)** | One copy of the step logic. The unit finishes n bits in n clocks, which is invisible unless an engine ticks almost every clock. Measured cost of the whole unit: 4,622 um^2 per engine (ablation `no_crc`: 61,939 against 66,561 um^2, `reports/synth/ablation/results.txt`), about 7 % of an engine. |
+| **One bit per system clock, with a small buffer and a busy stall (chosen)** | One copy of the step logic. The unit finishes n bits in n clocks, which is invisible unless an engine ticks almost every clock. Measured cost of the whole unit: 4,622 um^2 per engine (ablation `no_crc`: 61,939 against 66,561 um^2, `results/synth/ablation/results.txt`), about 7 % of an engine. |
 
 The RP2040 PIO has no CRC hardware at all; PEMU's per-engine unit with a programmable polynomial is one of the features listed in 02 Design decisions, D12.
 

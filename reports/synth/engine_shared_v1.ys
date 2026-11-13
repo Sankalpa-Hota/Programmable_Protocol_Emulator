@@ -1,6 +1,0 @@
-read_verilog -DSYNTHESIS  pemu_engine.v pemu_fifo.v
-synth -flatten -top pemu_engine
-dfflibmap -liberty ../pdk/sg13cmos5l_stdcell_typ.lib
-abc -liberty ../pdk/sg13cmos5l_stdcell_typ.lib -script +strash;dch;map,-a;topo;dnsize
-opt_clean
-tee -o ../reports/synth/engine_area_shared_v1.txt stat -liberty ../pdk/sg13cmos5l_stdcell_typ.lib

@@ -27,7 +27,7 @@ jobs:
         with:
           name: regression
           path: |
-            reports/sim
+            results/sim
             tb/*/logs
   activity:
     # Gate activity for the power model (doc 18): every system test (UART, SPI, I2C, PS/2, WS2812, JTAG,
@@ -49,13 +49,13 @@ jobs:
           .venv/bin/pip install -r test/requirements.txt
       - name: System tests and the random chip test with activity recording
         run: |
-          export PEMU_ACTIVITY=$PWD/reports/power/activity
+          export PEMU_ACTIVITY=$PWD/results/power/activity
           (cd tb/06_system && make -s regress SEEDS=1)
           (cd tb/05_chip && make -s run TEST=test_four_engines_random SEED=1)
-          ls -la reports/power/activity
+          ls -la results/power/activity
       - name: Upload activity
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: activity
-          path: reports/power/activity
+          path: results/power/activity

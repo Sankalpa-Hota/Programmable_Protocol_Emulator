@@ -13,7 +13,7 @@ There are three tables: the hard rules (a design that breaks one is not eligible
 The documents are referred to by number and title (for example 12 Design decisions); all of them are built into PDFs from `docs/src/` (see 16 Tools, commands and reports).
 
 ```hflow
-RTL and tests | done -then-> Flow integration | done | you -then-> GDS and precheck | pass -then-> Gate-level test | pass -then-> UVM and formal | in progress -then-> Submission | by January 18, 2027
+RTL and tests | done -then-> Flow integration | done | you -then-> GDS and precheck | pass -then-> Gate-level test | pass -then-> UVM and formal | done -then-> Submission | by January 18, 2027
 ```
 
 ## Hard rules
@@ -26,7 +26,7 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 | Process: IHP 130nm CMOS5L via Tiny Tapeout, main branch of the IHP Verilog template | Repository created from `TinyTapeout/ttihp-verilog-template` main | done |
 | Tile size 8x4 in `info.yaml` | set in info.yaml | done |
 | Max area 8x4 tiles | final build passes the Tiny Tapeout flow at 8x4: 41.6% utilisation, 0 routing DRC, LVS match (14, section 14) | done |
-| Use `rst_n` to reach a known state (flops do not start at 0) | Every flop whose value can be observed is reset synchronously. The FIFO data words are not reset because a word is always written before it is read and an empty FIFO reads 0 to the host. Program memory is loaded by the host after reset. | done; gate-level test passes; a formal known-state proof is in progress |
+| Use `rst_n` to reach a known state (flops do not start at 0) | Every flop whose value can be observed is reset synchronously. The FIFO data words are not reset because a word is always written before it is read and an empty FIFO reads 0 to the host. Program memory is loaded by the host after reset. | done; gate-level test passes; formal proof: outputs known after reset (bounded, 11 clocks) |
 | Program reloaded after the design is reselected | Host loads the program after every reset; documented | done |
 | 24 digital pins: 8 in, 8 out, 8 bidirectional + clk + rst_n | Pin map in 01 Architecture | done |
 | Clock that closes timing after place and route; 60 MHz confirmed OK | Final build: 20 ns (50 MHz) met in every corner (setup +0.33 ns slow, +7.83 ns typical; hold +0.12 ns worst) | done |
@@ -38,8 +38,8 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 |---|---|---|
 | Public repo link | GitHub, public | done |
 | RTL | `src/` | done |
-| Tests | `tb/` (cocotb: block, engine, chip and system levels, 125 runs), `uvm/` (UVM benches), `formal/`, `test/` (template test, also used for gate level) | cocotb done; UVM and formal in progress |
-| Passing GDS / precheck from the Tiny Tapeout flow | Final build (GitHub run 43380493692): GDS, precheck (all checks), gate-level test and LVS pass; reports in `reports/` | done |
+| Tests | `tb/` (cocotb: block, engine, chip and system levels, 125 runs), `uvm/` (UVM benches), `formal/`, `test/` (template test, also used for gate level) | done: cocotb 125 runs, UVM 7 benches (167 of 168 runs pass, open issue I8), formal 8 items |
+| Passing GDS / precheck from the Tiny Tapeout flow | Final build (GitHub run 43380493692): GDS, precheck (all checks), gate-level test and LVS pass; reports in `results/` | done |
 | Architecture and instruction set documentation | 01 Architecture, 02 Instruction set and the per-block documents, built into PDFs | done |
 | Assembler or toolchain with example programs | `sw/pemu/asm.py`, reference model `sw/pemu/iss.py`, 20 example programs in `sw/examples/` | done |
 | Write-up of the verification approach | 11 Verification | in 11 |
@@ -56,9 +56,9 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 | Stretch: low-speed USB and 10 Mbit Ethernet, with line coding, CRC and clock recovery on chip | USB send and receive, 10BASE-T full frames both ways (packet buffer, Manchester receive), checked against independent models (19) | done |
 | Unique capabilities | Line coder in every engine, edge-timed Manchester receive, CRC width from the polynomial, packet buffer by SRAM lending, pin-event vector, cycle timer (01) | done |
 | What we do differently from RP2040 PIO, TI PRU, NXP FlexIO and XMOS | 01 Architecture, prior work | done |
-| Design and verification quality: formal, constrained random | Reference model compared every clock, constrained random, functional and code coverage, planted bugs, standards-based protocol models, formal equivalence; UVM benches and formal properties in progress (11) | in progress |
+| Design and verification quality: formal, constrained random | Reference model compared every clock, constrained random, functional and code coverage, planted bugs, standards-based protocol models, formal equivalence; UVM benches and formal properties in progress (11) | done: UVM with DPI-C reference model, functional and code coverage, 25 planted bugs caught, formal proofs |
 | Run synthesis early, check mapped cell area, leave room for clock tree and routing | Yosys area studies and the flow runs (14, 17) | done |
 | SRAM may be more area-efficient for instruction memory | Evaluated against flip-flops in the area study: four 64 x 16 SRAM macros, 27% smaller and 4x the memory (D4 in 12 Design decisions) | done |
-| Gate-level simulation strongly recommended | The `gl_test` job runs `test/` on the routed netlist: both tests pass (final build, `reports/gl/results.xml`) | done |
+| Gate-level simulation strongly recommended | The `gl_test` job runs `test/` on the routed netlist: both tests pass (final build, `results/gl/results.xml`) | done |
 | Write-up is weighted heavily: easy to read, explains new techniques | Per-block PDFs and the issue log (13), built from `docs/src/` | done |
 | Start by getting a UART transmitter out of a pin, then make it programmable | `test_uart_tx` (engine level) is the first passing program | done |
