@@ -179,6 +179,36 @@ Balancing the tree through 100 gates (CTS_BALANCE_LEVELS) nearly tripled the buf
 - **The `ppa-sram` flow-power question:** read the power report from the build logs.
 - **The packet-buffer timing fixes**, then a new flow run.
 
+### 5.5 Combined branch `ppa-v2`: first flow runs and routing analysis
+
+`ppa-v2` = `ppa-cg-sram` + packet buffer and 10BASE-T (from `eth-pbuf`) + one configuration clock gate per slice (60 gates instead of 100) + FIFO data words without reset. Its buffer reads memory only when the pointer moved, and buffer data reaches the borrowing engine through a capture register. The `eth-pbuf` timing report showed why that register is needed: the extra branch on memory 0's output, the owner's instruction bus, made the tool add a max-capacitance buffer and a long-wire buffer on the critical path, 0.55 ns together.
+
+Before the flow runs:
+- lint with the flow's settings: same warning types as `ppa-cg-sram`, no errors;
+- local synthesis: 326,162 um^2 of logic, 0.6% below run 16 with Ethernet included; 60 gates, no latches;
+- full regression on GitHub (branch `ppa-v2-regress`): passes, after two testbench fixes it found. The test filter was not anchored, so `test_eth10_tx` also ran `test_eth10_tx_buf`. The host bench converted all four FIFO outputs at once, and unreset words in empty FIFOs are unknown.
+
+Three flow runs with different clock-tree settings (current; level balancing off; larger sink clusters) **all failed in global routing, the same way**: 2,021 hold endpoints after clock-tree synthesis, then Metal3 overflow. Because the count is identical in all three, the cause is the design, not the clock-tree setting. (An earlier note blamed balancing for the second run; that was wrong.)
+
+| Build | global-routing demand | wirelength (mm) | overflow |
+|---|---|---|---|
+| run 16 | 39.3% | 2,290 | 0 |
+| `ppa-cg-sram` | 42.6% | 2,403 | 0 |
+| `eth-pbuf` | 46.7% | 2,673 | 0 |
+| `ppa-v2` | 52.5% | 3,008 | 119, nearly all Metal3 |
+
+Hold repair was not unusual: 2,541 buffers, against 3,097 in run 16. The placement (`scripts/placement_analysis.py`, RUDY on 20 um tiles) shows where the limit is. Horizontal demand averages 0.57 of capacity, with 186 tiles (5.9%) over it, the middle columns worst at 0.77 to 0.84. Vertical demand averages 0.18. The die is 1,724 x 711 um, with the engines in a row, and Metal3 is the only horizontal signal layer. The design runs out of horizontal tracks in hot spots, not routing as a whole.
+
+Next runs, same RTL, one or two settings each:
+
+| Branch | Change |
+|---|---|
+| `ppa-v2-r1` | `GRT_ADJUSTMENT` 0.3 -> 0.2 (the router suggested 18% for Metal3) |
+| `ppa-v2-r2` | r1 + `PL_RESIZER_HOLD_SLACK_MARGIN` 0.1 -> 0.05 (fewer hold buffers before routing) |
+| `ppa-v2-r3` | r1 + `PL_TARGET_DENSITY_PCT` 45 -> 40 (spread the hot spots) |
+
+If none routes cleanly through detailed routing, the next step is in the RTL: measure, then cut, the horizontal wiring that the configuration-gate change and the buffer buses add.
+
 ## 6. Parameterisation (next, on top of the chosen PPA design)
 
 Every size in the RTL becomes a Verilog parameter with today's value as the default, so the tape-out build does not change but a testbench can build and check other versions: number of engines, FIFO depth, program-memory depth and PC width, register and shift width, divider and timer width, CRC width, and switches for clock gating, SRAM read gating and the program-memory implementation (IHP SRAM or flip-flops). The top-level testbenches pass the parameters, and the reference model reads the same values, so any combination runs in lock step. A formal equivalence check proves the default build equal to the current design. Fixed limits are documented: the IHP SRAM macro is 64 x 16 and the Tiny Tapeout tile has 24 pins, so larger memories use the flip-flop memory and more pins need another tile. A FIFO-depth parameter is also the simplest form of the Ethernet buffer options in 19 Stretch goals.
