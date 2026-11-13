@@ -263,3 +263,18 @@ It runs in two ways. `make` in `test/` simulates the RTL (with the IHP SRAM func
 | I2C STOP after a NACK | done: the test waits for the STOP and checks the bus is released and the target saw it (bin `i2c_stop_after_nack`) | |
 | Behaviour on silicon | not possible before fabrication | bring-up plan with the demo board |
 | Metastability | the two-flop synchronizer is checked for latency, not for real metastability, which simulation cannot show | standard two-flop design; see 12 Design decisions |
+
+## 12. Guarding against shared mistakes
+
+A test written by the same hand as the RTL can agree with the RTL's own mistake. The method was built so that no single misunderstanding can pass unnoticed:
+
+| Risk | How the method guards against it |
+|---|---|
+| RTL and test share one misunderstanding | the reference model is a separate program (Python, written to the specification, not translated from the RTL) and is compared every clock; directed tests also check hand-computed values |
+| The specification itself is wrong | checks against outside standards that no part of the project wrote: the published CRC-16/USB check value, the USB 2.0 NRZI and stuffing rules, the IEEE 1149.1 TAP state table, UART framing, I2C, SPI, PS/2 and WS2812 timing in device models that never import PEMU code. I1 and I2 were found exactly this way |
+| Tests that cannot fail | 23 planted bugs, each of which must make a test fail; a strict runner that tells "failed" from "did not run" (T1) |
+| Tests that do not reach the hard cases | functional coverage with named bins, merged across runs, 100 percent required; boundary bins after T2 |
+| Errors hidden by optimism | every problem found is recorded in 13 Issue log with its cause and fix, **including mistakes in the testbenches themselves** (T1 to T11): the runner that counted unrun builds as passes, hand expectations off by one, monitors started too late, device models left driving a pin. Writing these down keeps them visible |
+| Unverifiable claims in documents | numbers in the documents come from logs and reports in the repository (`reports/`, `tb/*/logs/`), and each waveform figure names the log and time range it was drawn from |
+
+The rule throughout: nothing is trusted because of who wrote it, only because an independent check passed.
