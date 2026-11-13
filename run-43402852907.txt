@@ -1,0 +1,118 @@
+run 43402852907  commit c37efa181afb7485b50eed3a2f12d2b9be5cc9e9  Fri Nov 13 09:40:12 UTC 2026
+== flow steps present
+01-verilator-lint
+02-checker-linttimingconstructs
+03-checker-linterrors
+04-checker-lintwarnings
+05-yosys-jsonheader
+06-yosys-synthesis
+07-checker-yosysunmappedcells
+08-checker-yosyssynthchecks
+09-checker-netlistassignstatements
+10-openroad-checksdcfiles
+11-openroad-checkmacroinstances
+12-openroad-staprepnr
+13-openroad-floorplan
+14-openroad-dumprcvalues
+15-odb-checkmacroantennaproperties
+16-odb-setpowerconnections
+17-odb-manualmacroplacement
+18-openroad-cutrows
+19-openroad-tapendcapinsertion
+20-odb-addpdnobstructions
+21-openroad-generatepdn
+22-project-extendpowerstripes
+23-odb-removepdnobstructions
+24-odb-addroutingobstructions
+25-openroad-globalplacementskipio
+26-openroad-ioplacement
+27-odb-customioplacement
+28-odb-applydeftemplate
+29-openroad-globalplacement
+== error.log
+[PSM-0069] Check connectivity failed on VPWR.
+[PSM-0069] Check connectivity failed on VGND.
+== flow.log tail
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 158.615um) - (459.550um, 158.905um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 166.175um) - (459.550um, 166.465um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 173.735um) - (459.550um, 174.025um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 181.295um) - (459.550um, 181.585um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 188.855um) - (459.550um, 189.145um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 196.415um) - (459.550um, 196.705um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 203.975um) - (459.550um, 204.265um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 211.535um) - (459.550um, 211.825um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 219.095um) - (459.550um, 219.385um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 226.655um) - (459.550um, 226.945um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 234.215um) - (459.550um, 234.505um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 241.775um) - (459.550um, 242.065um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 249.335um) - (459.550um, 249.625um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 256.895um) - (459.550um, 257.185um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 264.455um) - (459.550um, 264.745um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 272.015um) - (459.550um, 272.305um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 279.575um) - (459.550um, 279.865um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 287.135um) - (459.550um, 287.425um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 294.695um) - (459.550um, 294.985um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 302.255um) - (459.550um, 302.545um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 309.815um) - (459.550um, 310.105um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 317.375um) - (459.550um, 317.665um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 324.935um) - (459.550um, 325.225um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 332.495um) - (459.550um, 332.785um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 340.055um) - (459.550um, 340.345um), layer: Metal2.
+[PSM-0038] Unconnected shape on net VPWR at (457.710um, 347.615um) - (459.550um, 347.905um), layer: Metal2.
+[PSM-0038] message limit (1000) reached. This message will no longer print.
+[PSM-0039] Unconnected instance imem0.u_sram/VDD! at location (121.760um, 46.174um).
+[PSM-0039] Unconnected instance imem1.u_sram/VDDARRAY! at location (391.520um, 13.227um).
+[PSM-0039] Unconnected instance imem1.u_sram/VDD! at location (391.520um, 46.174um).
+[PSM-0039] Unconnected instance imem2.u_sram/VDDARRAY! at location (661.280um, 13.227um).
+[PSM-0039] Unconnected instance imem2.u_sram/VDD! at location (661.280um, 46.174um).
+[PSM-0039] Unconnected instance imem3.u_sram/VDDARRAY! at location (931.040um, 13.227um).
+[PSM-0039] Unconnected instance imem3.u_sram/VDD! at location (931.040um, 46.174um).
+[PSM-0069] Check connectivity failed on VPWR.
+Grid check for VPWR failed: PSM-0069
+[PSM-0039] Unconnected instance imem1.u_sram/VSS! at location (391.520um, 35.960um).
+[PSM-0039] Unconnected instance imem2.u_sram/VSS! at location (661.280um, 35.960um).
+[PSM-0039] Unconnected instance imem3.u_sram/VSS! at location (931.040um, 35.960um).
+[PSM-0069] Check connectivity failed on VGND.
+Grid check for VGND failed: PSM-0069
+Running 'Project.ExtendPowerStripes' at 'runs/wokwi/22-project-extendpowerstripes'…
+Logging subprocess to [repr.filename]'runs/wokwi/22-project-extendpowerstripes/project-extendpowerstripes.log'[/repr.filename]…
+Running 'Odb.RemovePDNObstructions' at 'runs/wokwi/23-odb-removepdnobstructions'…
+'PDN_OBSTRUCTIONS' is not defined. Skipping 'Odb.RemovePDNObstructions'…
+Running 'Odb.AddRoutingObstructions' at 'runs/wokwi/24-odb-addroutingobstructions'…
+'ROUTING_OBSTRUCTIONS' is not defined. Skipping 'Odb.AddRoutingObstructions'…
+Running 'OpenROAD.GlobalPlacementSkipIO' at 'runs/wokwi/25-openroad-globalplacementskipio'…
+I/O pins were loaded from /home/runner/work/PEMU/PEMU/tt/tech/ihp-sg13cmos5l/def/tt_block_8x4_pgvdd.def. Returning state unaltered…
+Running 'OpenROAD.IOPlacement' at 'runs/wokwi/26-openroad-ioplacement'…
+I/O pins were loaded from /home/runner/work/PEMU/PEMU/tt/tech/ihp-sg13cmos5l/def/tt_block_8x4_pgvdd.def. Skipping OpenROAD.IOPlacement…
+Running 'Odb.CustomIOPlacement' at 'runs/wokwi/27-odb-customioplacement'…
+No custom I/O placement file configured, skipping 'Odb.CustomIOPlacement'…
+Running 'Odb.ApplyDEFTemplate' at 'runs/wokwi/28-odb-applydeftemplate'…
+Logging subprocess to [repr.filename]'runs/wokwi/28-odb-applydeftemplate/odb-applydeftemplate.log'[/repr.filename]…
+Bterm VPWR is declared as a 'POWER' pin. It will be ignored.
+Bterm VGND is declared as a 'GROUND' pin. It will be ignored.
+Running 'OpenROAD.GlobalPlacement' at 'runs/wokwi/29-openroad-globalplacement'…
+OpenROAD will use 4 threads
+Logging subprocess to [repr.filename]'runs/wokwi/29-openroad-globalplacement/openroad-globalplacement.log'[/repr.filename]…
+== synthesis
+   Chip area for module '\tt_um_pemu_protocol_emulator': 342623.320200
+== floorplan utilisation
+[INFO IFP-0102] Core area:                      1208172.672 um^2
+[INFO IFP-0104] Effective utilization:                0.334
+== global placement overflow
+== global routing congestion
+== detailed routing violations per iteration
+== timing summaries
+-- runs/wokwi/12-openroad-staprepnr/summary.rpt
+┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┓
+┃                      ┃ Hold     ┃ Reg to   ┃          ┃          ┃ of which ┃ Setup     ┃ Reg to   ┃           ┃ Setup    ┃ of which  ┃          ┃           ┃
+┃                      ┃ Worst    ┃ Reg      ┃          ┃ Hold Vio ┃ reg to   ┃ Worst     ┃ Reg      ┃           ┃ Vio      ┃ reg to    ┃ Max Cap  ┃ Max Slew  ┃
+┃ Corner/Group         ┃ Slack    ┃ Paths    ┃ Hold TNS ┃ Count    ┃ reg      ┃ Slack     ┃ Paths    ┃ Setup TNS ┃ Count    ┃ reg       ┃ Violati… ┃ Violatio… ┃
+┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━┩
+│ Overall              │ -0.5986  │ -0.5986  │ -82.0604 │ 1896     │ 1896     │ -7.1287   │ 4.4493   │ -1974.96… │ 368      │ 0         │ 23       │ 8958      │
+│ nom_fast_1p32V_m40C  │ -0.4307  │ -0.4307  │ -82.0604 │ 1692     │ 1692     │ 5.6536    │ 13.4270  │ 0.0000    │ 0        │ 0         │ 23       │ 2330      │
+│ nom_slow_1p08V_125C  │ -0.5986  │ -0.5986  │ -45.7747 │ 100      │ 100      │ -7.1287   │ 4.4493   │ -1974.96… │ 368      │ 0         │ 18       │ 8958      │
+│ nom_typ_1p20V_25C    │ -0.4836  │ -0.4836  │ -37.4065 │ 104      │ 104      │ 1.0352    │ 10.0936  │ 0.0000    │ 0        │ 0         │ 20       │ 4099      │
+└──────────────────────┴──────────┴──────────┴──────────┴──────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┘
+== engine regions
+== slow-corner setup violators
+== final metrics
