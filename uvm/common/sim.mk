@@ -1,0 +1,49 @@
+# Shared build and run rules for the PEMU UVM benches (Verilator + UVM).
+# Each bench Makefile sets MOD, RTL, TB_FILES, TESTS, SEEDS and includes this file.
+#   make regress        every test x every seed, logs in logs/, merged coverage in logs/coverage_merged.txt
+#   make bugs           rebuild with each planted BUG_* define; the named test must fail
+ROOT     := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)
+UVM_HOME ?= $(ROOT)/uvm/lib
+TEST     ?= $(firstword $(TESTS))
+SEED     ?= 1
+TIMEOUT  ?= 200000000
+DEFS     ?=
+LOGDIR   := logs
+OBJ      := obj_dir$(if $(BUG),_$(BUG))
+
+VFLAGS = --binary -j 8 --timing --assert --timescale 1ns/1ps -Wno-fatal -Wno-lint -Wno-style \
+         +define+UVM_NO_DPI +define+SIM +define+PEMU_IMEM_FLOPS $(DEFS) \
+         +incdir+$(UVM_HOME) +incdir+. +incdir+$(ROOT)/uvm/common +incdir+$(ROOT)/src \
+         --Mdir $(OBJ) --top-module tb_top -o vtb
+
+.PHONY: build run regress bug clean
+
+$(OBJ)/vtb: $(RTL) $(TB_FILES) $(wildcard *.sv) $(wildcard $(ROOT)/uvm/common/*.sv)
+	@echo "building $(MOD) $(DEFS)"; verilator $(VFLAGS) $(UVM_HOME)/uvm_pkg.sv $(RTL) $(TB_FILES) > build.log 2>&1 || (tail -40 build.log; exit 1)
+
+build: $(OBJ)/vtb
+
+run: build
+	@mkdir -p $(LOGDIR)
+	@./$(OBJ)/vtb +UVM_TESTNAME=$(TEST) +verilator+seed+$(SEED) +UVM_TIMEOUT=$(TIMEOUT),NO \
+	  > $(LOGDIR)/$(TEST)_s$(SEED).log 2>&1 ; \
+	perl -pi -e 's|\Q$(ROOT)\E|.|g' $(LOGDIR)/$(TEST)_s$(SEED).log ; \
+	$(ROOT)/uvm/common/check_log.sh $(LOGDIR)/$(TEST)_s$(SEED).log
+
+regress: build
+	@mkdir -p $(LOGDIR); rm -f $(LOGDIR)/regress.txt
+	@for t in $(TESTS); do for s in $(SEEDS); do \
+	  $(MAKE) -s run TEST=$$t SEED=$$s | tee -a $(LOGDIR)/regress.txt; done; done
+	@python3 $(ROOT)/uvm/common/merge_coverage.py $(LOGDIR) | tee -a $(LOGDIR)/regress.txt
+
+# Planted-bug run: rebuild with a define that plants a known RTL bug; the test must FAIL.
+bug:
+	@mkdir -p $(LOGDIR)
+	@$(MAKE) -s build DEFS=+define+$(BUG) BUG=$(BUG)
+	@./obj_dir_$(BUG)/vtb +UVM_TESTNAME=$(TEST) +verilator+seed+1 +UVM_TIMEOUT=$(TIMEOUT),NO \
+	  > $(LOGDIR)/bug_$(BUG).log 2>&1 ; \
+	perl -pi -e 's|\Q$(ROOT)\E|.|g' $(LOGDIR)/bug_$(BUG).log ; \
+	$(ROOT)/uvm/common/check_log.sh $(LOGDIR)/bug_$(BUG).log expect_fail | tee -a $(LOGDIR)/bugs.txt
+
+clean:
+	rm -rf obj_dir* build.log

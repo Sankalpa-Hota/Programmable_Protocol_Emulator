@@ -19,3 +19,5 @@ pdk/
 reports/synth/ablation/engine_*.v
 reports/synth/ablation/s_*.ys
 reports/synth/ablation/log_*.txt
+uvm/*/obj_dir*
+uvm/*/build.log

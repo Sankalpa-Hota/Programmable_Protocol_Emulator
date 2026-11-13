@@ -1,0 +1,7 @@
+PASS  logs/host_rand_test_s1.log (errors=0 fatals=0 coverage=78.3%)
+PASS  logs/host_rand_test_s2.log (errors=0 fatals=0 coverage=78.3%)
+PASS  logs/host_rand_test_s3.log (errors=0 fatals=0 coverage=73.9%)
+PASS  logs/host_error_test_s1.log (errors=0 fatals=0 coverage=95.7%)
+PASS  logs/host_error_test_s2.log (errors=0 fatals=0 coverage=95.7%)
+PASS  logs/host_error_test_s3.log (errors=0 fatals=0 coverage=91.3%)
+merged functional coverage = 100.0% (23/23 bins)

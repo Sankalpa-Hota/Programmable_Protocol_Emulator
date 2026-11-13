@@ -1,0 +1,7 @@
+merged functional coverage = 100.0% (6/6 bins)
+  rise                           1776
+  fall                           1779
+  pulse_1_clock                  122
+  pulse_2_3_clocks               254
+  steady_4_plus                  1424
+  all_bits_toggle                12030

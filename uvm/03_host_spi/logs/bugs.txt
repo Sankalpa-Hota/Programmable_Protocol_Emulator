@@ -1,0 +1,4 @@
+BUG CAUGHT  logs/bug_BUG_SPI_SHIFT_EVERY_FALL.log (errors=199)
+BUG CAUGHT  logs/bug_BUG_SPI_NO_AUTOINC.log (errors=19)
+BUG CAUGHT  logs/bug_BUG_SPI_CS_NORESET.log (errors=63)
+BUG CAUGHT  logs/bug_BUG_SPI_POP_ON_LOAD.log (errors=4)
