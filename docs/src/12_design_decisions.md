@@ -284,3 +284,32 @@ Final choice after static timing in the Tiny Tapeout flow (see 14 PPA and physic
 | Also a register-controlled shifter for the pushed word (F) | paths into ISR and OSR 17 to 19 cells deeper, area +2.4% | Rejected |
 | Fetch pipeline stage | removes the SRAM delay from every path, but every jump and event one clock later | Not needed now; documented as the next step for a faster worst-case clock |
 
+## D16. Packet buffer: lend a stopped engine's SRAM
+
+**Decision:** an engine can use its partner's program memory as a 128-byte data buffer through four MEM instructions (02, 08).
+
+| Option | Bytes for one engine | Minimum Ethernet frame (72 bytes on the wire) | Cost |
+|---|---|---|---|
+| FIFO join | 16 | no | a few multiplexers |
+| FIFO chaining | up to 64 | no | 16-bit paths from every FIFO to every engine |
+| **Lend a stopped engine's SRAM (chosen)** | 128 | yes | address and data path to the partner memory, a 6-bit pointer, 4 instructions, no new storage |
+| Faster host link | unchanged | no margin even at exactly 10 Mbit/s | host interface timing |
+
+Measured before the decision: with only FIFOs and the host link, at most 7 words (14 bytes on the wire) of a 10BASE-T frame leave without a gap. The partner must be stopped while its memory is lent, which leaves two engines for other protocols.
+
+## D17. Manchester receive: bit at the edge, not at a sample point
+
+**Decision:** each accepted mid-bit edge delivers its bit; a window of CLKDIV - CLKDIV/4 rejects boundary edges; receive runs at 5 or more clocks per bit (06, I6). The window uses a shift instead of the exact form with an incrementer, after a model sweep showed identical results from 5 to 10 clocks per bit.
+
+## D18. Clock gating by register group, not by register
+
+**Decision:** 64 latch-based clock gates, one per group of registers that change under the same condition (03), with a level-balanced clock tree.
+
+| Option | Measured | Verdict |
+|---|---|---|
+| One gate per configuration register (12 per engine, first version) | 200 clock buffers below the configuration gates | replaced |
+| **One configuration gate per engine (chosen)** | 224 buffers for the same 612 flip-flops: the tree re-forms, so no buffers saved, but 44 fewer gates and 0.7 mW less flow power | chosen |
+| Clock-tree level balancing off | the same hold and routing failure as with balancing (17) | rejected |
+
+The saving on protocol traffic is 3.4 to 6 times against run 16 (18). With every gate open, power is 37% above run 16 because of the larger clock tree, which is reported, not hidden.
+

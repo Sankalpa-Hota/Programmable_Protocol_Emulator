@@ -220,3 +220,7 @@ The overlap check looks for text boxes on the same page that overlap (for exampl
 ## Synthesis, place and route, timing, precheck
 
 The flow itself runs on GitHub Actions (see above). The place-and-route, timing and precheck reports of the final run will be copied to `reports/pnr/`, `reports/sta/` and `reports/precheck/`, with the exact configuration, at the hardening step; those folders do not exist yet.
+
+## Versions, UVM and formal
+
+The version of every tool, for the flow and for local work, is in `requirements.md` at the top of the repository. The UVM benches are in `uvm/` (Verilator with the UVM library in `uvm/lib`, `make regress` and `make bugs` in each bench, code coverage on by default). The DPI-C bridge `uvm/common/pemu_py_dpi.cc` runs the Python reference model and assembler inside the UVM simulation. Formal proofs are in `formal/`.

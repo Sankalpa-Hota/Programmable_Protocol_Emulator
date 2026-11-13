@@ -1,0 +1,10 @@
+check: engine  mode: prove  depth: 4  top: engine_props
+files: engine_props.sv work/pemu_engine_f.v ../../src/pemu_fifo.v ../../src/pemu_cg.v
+##   0:00:00  Solver: z3
+##   0:00:00  Trying induction in step 4..
+##   0:00:00  Trying induction in step 3..
+##   0:00:00  Trying induction in step 2..
+##   0:00:00  Temporal induction successful.
+##   0:00:00  Status: PASSED
+exit: 0
+time: 7 s

@@ -113,10 +113,35 @@ d += elm.Dot(open=True).label('instr', 'right')
 
 Two details make this safe:
 
-- After a host access the SRAM output shows the host's word, not the instruction at PC. Because `A_REN` is 1, the macro reads `fetch_pc` again on the next clock, so the output is correct one clock after the access ends, long before the host can finish another SPI command and enable the engine.
+- After a host access the SRAM output shows the host's word, not the instruction at PC. A `dirty` flag per memory forces one restore read of `fetch_pc` on the next clock, so the output is correct one clock after the access ends, long before the host can finish another SPI command and enable the engine.
 - A host read returns one clock after the address is presented; the host interface's extra pipeline step `ld2` and the registered engine select `imem_sel_q` handle this (see 07 Host interface).
 
 The alternative, letting the host steal cycles from a running engine, would make the engine's timing depend on host traffic and break the exact-timing promise. A dual-port memory would avoid the rule, but the macro used here is single-port, and the rule costs nothing in practice: programs are loaded before a protocol starts.
+
+### Read enable: a read only when the output must change
+
+Each SRAM read costs about 11 pJ (from the SRAM liberty file). In run 16 the read enable was tied to 1, so the four memories read every clock, about 2.2 mW at 50 MHz, which the flow's power estimate did not include. The read enable is now:
+
+| Case | Read when |
+|---|---|
+| owner engine running | its PC can change this clock (`fetch_en`: reset, restart, event or tick) |
+| host access | always |
+| after the host or a borrowing engine used the memory | once (the `dirty` flag), to restore the instruction at PC |
+| lent as packet buffer | on the first lent clock and in the clock after the borrower's pointer moved |
+
+Otherwise the output register still holds the word that is needed, so no read is made. On protocol traffic the memories read 0.02 to 0.98 times per clock in total instead of 4 (18).
+
+### Lending: the partner engine's packet buffer
+
+Engines are paired, 0 with 1 and 2 with 3. While engine n is stopped and the host is not using its memory, engine n^1 may use it as a 128-byte buffer with the MEM instructions (02). `lend[n]` switches the SRAM address to the borrower's pointer and the write enable to the borrower's MEM WRITE. Lending starts only after the borrower has tried a MEM instruction, so programs that never use the buffer see the original behaviour.
+
+| Rule | Why |
+|---|---|
+| the host has priority over the borrower | host loads and read-backs must never fail |
+| an engine whose memory was lent last clock waits one clock after it is enabled (`en_run`) | its memory output is a buffer word, not its instruction; the one-clock wait lets the restore read happen |
+| the buffer word reaches the borrower through a capture register (`g_bcap`, clocked only while lent) | the first version took it straight off the owner's instruction bus. In place and route the extra long branch to the other engine made the tool add a max-capacitance buffer and a long-wire buffer on the owner's critical fetch path, 0.55 ns together (14). The register costs one clock of read latency, which the MEM READ handshake absorbs (03). |
+
+This was chosen over FIFO chaining and a faster host link because it is the only option that holds a full minimum Ethernet frame (128 bytes against the 72 needed on the wire) and it adds no storage (19).
 
 ### The flip-flop fallback
 

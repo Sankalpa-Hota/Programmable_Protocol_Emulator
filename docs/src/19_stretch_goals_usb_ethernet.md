@@ -36,7 +36,52 @@ A minimum Ethernet frame is 64 bytes after the preamble (destination, source, ty
 | C. Packet buffer in a stopped engine's program memory | an engine reads and writes data words in another engine's 64 x 16 SRAM | 128 bytes | new instructions and a memory port path; enough for a full minimum frame each way |
 | D. Faster host link (clk / 4 for writes) | twice the host bandwidth | unchanged | the host must sample faster; with A, close to 10 Mbit/s but with no margin |
 
-The recommendation is made after the USB work, with area and timing measured for the chosen option on a branch, like every other change.
+### Decision: option C, packet buffer in a stopped engine's program memory
+
+Made after the step 3 measurement: with today's FIFOs and host link at most 7 words (14 bytes on the wire) leave without a gap, and a minimum frame is 72 bytes on the wire (preamble and delimiter 8, frame 64 including the 4-byte checksum).
+
+| Option | Bytes one engine can hold | Minimum frame (72 bytes on the wire) | New storage | Main cost |
+|---|---|---|---|---|
+| A. FIFO join | 16 | no | none | two FIFOs read as one: small, but far too little |
+| B. FIFO chaining | 64 with all eight FIFOs | no (and leaves no FIFO for the other direction or other engines) | none | 16-bit paths from every FIFO to every engine: the widest new wiring of all options |
+| **C. packet buffer** | **128 (64 x 16 SRAM)** | **yes, with 56 bytes to spare** | **none: the memory macro already exists** | an address and data path from each engine to its partner's memory, a 6-bit pointer and four instructions |
+| D. faster host link | unchanged (16) | no: even at exactly 10 Mbit/s there is no margin, and the host must sample faster | none | the host interface's timing changes |
+
+Why C:
+
+- **Enough room.** It is the only option that holds a whole minimum frame (128 > 72 bytes).
+- **No new storage.** The SRAM bits already exist, and a stopped engine's memory is idle. SRAM bits are much smaller than flip-flops (a FIFO word is 16 flip-flops).
+- **No new host path.** The host already writes and reads the memory of a stopped engine (07 Host interface). It fills the frame at its own speed before the start and reads a received frame after the end, so the slow host link no longer matters.
+- **Short new wiring.** Engines are paired (0 with 1, 2 with 3), so each memory gets only one extra user.
+
+The cost is that the partner engine must be stopped while its memory is borrowed. With four engines that still leaves two engines running other protocols.
+
+How it works (branch `eth-pbuf`, built on `demo-usb`; results in section 5):
+
+- **Ownership.** While engine e^1 is stopped and the host is not using its memory, engine e may use that memory through a 6-bit pointer.
+- **Four instructions** (opcode 11):
+
+| Instruction | Effect |
+|---|---|
+| `mem read` | OSR = word at the pointer, pointer + 1 |
+| `mem write` | word at the pointer = ISR, ISR cleared, pointer + 1 |
+| `mem seek n` | pointer = n |
+| `mem tell` | X = pointer, so a receive program can report the length |
+
+- **Stalls.** An instruction stalls while the memory is not free. A read also stalls for the one clock after the pointer moves, because the SRAM answers one clock after its address.
+
+### Alternatives kept for later optimisation
+
+| Idea | What it would give | When it is worth it |
+|---|---|---|
+| Ring buffer on C (the host refills one half while the engine sends the other) | frames longer than 128 bytes: up to about 2 x 128 bytes, because the line drains twice as fast as the host fills | frames of more than 128 bytes |
+| C over two or three stopped memories | 256 or 384 bytes | when more engines can be stopped |
+| D together with C | a faster host link raises the ring-buffer limit | if the host interface timing has margin |
+| A (FIFO join) | double FIFO depth for every one-direction protocol, at little cost | jitter-sensitive protocols at high rates |
+| Read enable only while a buffer instruction is near (as on branch `ppa-sram`) | no SRAM read power while nothing is borrowed | when merged with the PPA work |
+| Hardware preamble and checksum (CRC32) append in the line coder | frees 4 words of the buffer and the host's CRC32 work | full MAC behaviour |
+| Manchester receive in the line coder | 10BASE-T receive (today the coder decodes NRZ and NRZI only) | needed for Ethernet receive, see step 5 |
+
 
 ## 4. Plan
 
@@ -45,8 +90,71 @@ The recommendation is made after the USB work, with area and timing measured for
 | 1 | USB low-speed **send**: a program that sends SYNC, a token packet with CRC5 and a data packet with CRC16, then end of packet; an independent USB receiver model (NRZI decode, de-stuffing, SYNC, PID check, CRC5 and CRC16 check, end of packet) | none |
 | 2 | USB low-speed **receive**: the model sends data packets, including bytes that force bit stuffing; the chip decodes them with clock recovery and checks the CRC16 residue | none |
 | 3 | 10BASE-T **link pulses and a short burst**: Manchester at 40 MHz, preamble and start delimiter, checked by an independent Manchester decoder | none |
-| 4 | 10BASE-T **full frames** both ways, with the CRC32 checked by the model | the option chosen in section 3 |
+| 4 | 10BASE-T **full frames** sent from the packet buffer, with the CRC32 checked by the model; a receive program that stores words in the buffer (tested with USB) | option C (section 3) |
+| 5 | 10BASE-T **receive** | Manchester decoding in the line coder |
 
 ## 5. Results
 
-To be filled in as each step is completed.
+All results are on branch `demo-usb`. The chip's hardware is unchanged; the branch adds programs and test models, and fixes the host driver (`tb/common/chip.py`). That driver never wrote the line coder fields of SETCFG, so earlier chip-level tests always ran with the coder off. With the fix the full regression still passes (112 of 112 runs, 23 of 23 planted bugs found).
+
+| Step | Program | Test | Independent model checks | Result |
+|---|---|---|---|---|
+| 1 USB send | `usb_ls_tx.pasm` | `test_usb_ls_tx`: DATA0 with 8 bytes, DATA1 with bytes that force bit stuffing | NRZI, de-stuffing, SYNC, PID check nibble, CRC16, end of packet (SE0 for 1.5 to 2.5 bit times, then J) | pass |
+| 2 USB receive | `usb_ls_rx.pasm` | `test_usb_ls_rx`: even and odd lengths with stuffing, a handshake (PID only), a bad CRC16, the bit rate 1.5% fast and 1.5% slow (the USB limit) | the sender model drives SYNC, NRZI, stuffing, CRC16, SE0 and J; the host checks the PID, the bytes and the CRC16 residue reported by the chip (0xB001 for a good packet) | pass, 13 checks; the bad CRC16 is reported |
+| 3 10BASE-T frame burst | `eth10_tx.pasm` | `test_eth10_tx` at 40 MHz: preamble, start frame delimiter and 6 data bytes | Manchester decode by following mid-bit transitions, preamble and delimiter, whole bytes, start of idle (TP_IDL) 2.5 to 4.5 bit times | pass; TP_IDL measured 300 ns |
+| 3 10BASE-T link pulses | `eth10_nlp.pasm` | `test_eth10_link_pulses` | pulse width, period | pass: width 100 ns, period exactly 3 + 8 x (G + 1) ticks |
+
+How the receive program finds the end of a USB packet: `IN PINS` reads decoded bits, but `MOV` reads the raw pins. After every byte the program copies D+ and D- into the OSR, shifts the 2 bits into X, and `JMP !X` jumps when both lines are low (SE0). This happens in the bit time after the byte, while SE0 lasts two bit times. Two bytes go into each FIFO word, so the host needs one word every 10.7 us. One status read plus one pop takes about 9 us at the fastest host link.
+
+Link pulse timing: the UNH-IOL 10BASE-T MAU test suite (test 14.1.1, from IEEE 802.3 clause 14) requires a link pulse every 16 ms +- 8 ms. With G = 19999 the program gives 160,003 ticks = 16.0003 ms at 40 MHz. The test runs G = 99 (80.3 us) to stay short. The timing is cycle exact, so the formula holds for every G.
+
+**Measured host-link limit for Ethernet** (section 2 predicted it):
+
+- **Before the start:** the program takes the word count and the first word, so 5 words wait (OSR and FIFO). The host then sets IRQ flag 1 and streams the rest.
+- **Sweep:**
+  - 7 words (preamble, delimiter and 6 data bytes, 14 bytes on the wire) stream without a gap;
+  - with 8 or more words the line stops in the same place, and the model reports it.
+- **Conclusion:** the minimum frame of 72 bytes on the wire (preamble, delimiter, 64 bytes) needs one of the section 3 options. This is step 4.
+
+**Step 4, full frames from the packet buffer (option C, branch `eth-pbuf`):**
+
+| Check | Result |
+|---|---|
+| `test_eth10_tx_buf` (chip, 40 MHz) | engine 0 sends, engine 1 is stopped and lends its memory. A minimum frame (64 bytes, 36 words with the preamble) and the largest that fits (120 bytes, all 64 words) both decode without a gap; the frame check sequence (CRC32) is correct. Per frame the host writes the memory, then pushes one word. |
+| `test_mem_buffer` (engine, lock step with the instruction-set model every clock) | writes wait while the memory is not lent; a read right after a pointer move waits one clock (memory latency); words read back; MEM TELL gives the pointer. 2,863 checks. |
+| `test_random` (engine) | random programs now include MEM instructions, with the memory randomly not lent 10% of the time. 335,313 checks, all MEM coverage bins hit. |
+| planted bug `BUG_MEM_READ_EARLY` (a read that ignores the latency) | found: the model sees the stale word at cycle 29 |
+
+Correction: the GitHub `test` workflow runs only the two smoke tests in `test/test.py`, not the full regression. For this branch the selected engine and chip tests above were run locally. The full regression of the combined design runs on GitHub on branch `ppa-v2-regress` (see 18). Area and timing: from the flow runs (18, section 5.4).
+
+**Step 5, 10BASE-T receive (branch `eth-pbuf`):** Manchester decoding in the line coder (TX_MODE = 3 with RX_CODE).
+
+The first design sampled each bit a quarter bit after its mid-bit edge, like the NRZ receiver samples at mid-bit. At 40 MHz a half bit is only 2 clocks. With a stream 1% slow, the sample point slid until a boundary edge was taken for a mid-bit edge, and a bit was inserted (engine test, trace in the model). The adopted design has no sample point:
+
+| Part | How it works | Cost |
+|---|---|---|
+| Bit | each accepted mid-bit edge delivers its bit at once: the new line level is the bit value | none |
+| Window | an edge counts once about 3/4 of a bit has passed since the last one (a boundary edge comes after 1/2), or after a whole bit without one, or when it starts a frame (the pin event). The divider restarts at every accepted edge. | one compare with `CLKDIV - CLKDIV/4` (a shift and a subtractor; see 18, section 8) |
+| End of frame | after two bit times without a mid-bit edge, a word in progress (bits waiting, or bits already in the ISR) is completed with zeros, so the program never waits for bits that will not come | the de-stuffing run counter is reused as the bit-time counter (no stuffing in Manchester): no new flip-flops |
+| First bit | the frame-start event is the first mid-bit edge; it is kept as bit 1 | none |
+
+The program (`eth10_rx_buf.pasm`) reads 8 bits at a time. That leaves 8 bits of slack in the 16-bit deserializer for bit times in which a fast sender gives no tick. Reading 16 at a time failed at 1% fast: the buffer was full when a tick was missing. After each word it checks for silence (RD+ = RD- = 0, after the start of idle) and then pushes the word count.
+
+How many clocks per bit receive needs (model sweep, 66 words, 5 phases of the stream against the clock, 2 data seeds):
+
+| Clocks per bit | Exact rate | +-0.1% | +-1% |
+|---|---|---|---|
+| 4 (40 MHz) | decodes | fails at some phases | fails |
+| 5 (50 MHz) and 6, 8, 10 | decodes | decodes | decodes |
+
+With 4 clocks a boundary edge one clock late and a mid-bit edge one clock early land on the same clock, so no window can separate them. From 5 clocks on there is a one-clock guard band. **Receive therefore runs at 50 MHz**, the clock the design closes timing at. IEEE 802.3 allows +-0.01%, so 50 MHz has a margin of 100 times. Send works at 40 MHz (exact 2-clock halves) and at 50 MHz (halves of 2 and 3 clocks, 40 and 60 ns), which the loopback test uses.
+
+| Check | Result |
+|---|---|
+| `test_coder_manchester_rx` (engine, lock step with the model every clock) | 5 and 8 clocks per bit at +-1% and several phases, 4 at the exact rate; a frame ending in the middle of a word; 541,858 checks |
+| `test_eth10_rx_buf` (chip, 50 MHz) | an independent 10BASE-T sender model; the host reads each frame from the partner's memory and checks bytes and frame check sequence: minimum frame, odd length (47 data bytes), the largest frame that fits (120 bytes; the 6-bit pointer wraps, so a count of 0 means 64 words), and frames 1% fast and 1% slow: all pass |
+| `test_eth10_loopback` (chip, 50 MHz) | engine 0 sends a frame from engine 1's memory, the pair is wired outside the chip to engine 2, which receives it into engine 3's memory: pass |
+| `test_random`, `test_coder_usb_rx` (engine) | unchanged behaviour for the other modes: pass |
+| planted bug `BUG_MANCH_RX_NO_WINDOW` (boundary edges accepted) | found |
+
+Limits, for later work: a frame longer than 128 bytes overwrites the buffer from word 0 (the ring buffer in the alternatives table). The length of an odd frame is told by its frame check sequence, because the program stores whole words. A receive bit counter readable by `MOV` would remove both.

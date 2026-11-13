@@ -1,4 +1,4 @@
-%Warning: System has stack size 65520 kb which may be too small; failed to request more using 'ulimit -s 176359741'
+%Warning: System has stack size 65520 kb which may be too small; failed to request more using 'ulimit -s 177051465'
 UVM_INFO ./uvm/lib/base/uvm_root.svh(457) @ 0: reporter [UVM/RELNOTES] 
   ***********       IMPORTANT RELEASE NOTES         ************
 
@@ -20,24 +20,26 @@ UVM_INFO ./uvm/lib/base/uvm_test_runner.svh(210) @ 0: reporter [NO_DPI_TSTNAME] 
 UVM_INFO @ 0: reporter [RNTST] Running test fifo_error_test...
 UVM_INFO ./uvm/lib/base/uvm_traversal.svh(345) @ 0: reporter [UVM/COMP/NAMECHECK] This implementation of the component name checks requires DPI to be enabled
 UVM_WARNING ./uvm/lib/base/uvm_traversal.svh(314) @ 0: reporter [NO_VISIT_CHECK] Because UVM_REGEX_NO_DPI is defined, no uvm component name constraints will be checked
-UVM_INFO fifo_pkg.sv(164) @ 10960000: uvm_test_top.env.sb [SB] clocks checked=543 mismatches=0
-UVM_INFO fifo_pkg.sv(165) @ 10960000: uvm_test_top.env.sb [COV] functional coverage = 100.0%
-    push_ok                      221
-    push_dropped_full            36
-    pop_ok                       138
-    pop_ignored_empty            92
-    push_pop_same_clock          110
-    push_pop_while_full          12
-    push_pop_while_empty         34
-    clear_with_data              43
-    clear_when_empty             38
-    level_0                      192
-    level_1                      137
-    level_2                      82
-    level_3                      85
-    level_4                      47
-    pointer_wrap                 55
-UVM_INFO ./uvm/lib/base/uvm_report_server.svh(1009) @ 10960000: reporter [UVM/REPORT/SERVER] 
+UVM_INFO fifo_pkg.sv(170) @ 11560000: uvm_test_top.env.sb [SB] clocks checked=573 mismatches=0
+UVM_INFO fifo_pkg.sv(171) @ 11560000: uvm_test_top.env.sb [COV] functional coverage = 100.0%
+    push_ok                      202
+    push_dropped_full            25
+    pop_ok                       90
+    pop_ignored_empty            99
+    push_pop_same_clock          92
+    push_pop_while_full          6
+    push_pop_while_empty         38
+    clear_with_data              73
+    clear_when_empty             114
+    level_0                      314
+    level_1                      144
+    level_2                      48
+    level_3                      40
+    level_4                      27
+    pointer_wrap                 50
+    clear_with_push              64
+    clear_with_push_and_pop      55
+UVM_INFO ./uvm/lib/base/uvm_report_server.svh(1009) @ 11560000: reporter [UVM/REPORT/SERVER] 
 --- UVM Report Summary ---
 
 ** Report counts by severity
@@ -57,5 +59,5 @@ UVM_FATAL :    0
 
 - ./uvm/lib/base/uvm_test_runner.svh:297: Verilog $finish
 - S i m u l a t i o n   R e p o r t: Verilator 5.052 2026-09-05
-- Verilator: $finish at 11us; walltime 1.309 s; speed 8.374 us/s
-- Verilator: cpu 0.093 s on 1 threads; allocated 14 MB
+- Verilator: $finish at 12us; walltime 13.114 s; speed 881.497 ns/s
+- Verilator: cpu 0.445 s on 1 threads; allocated 37 MB

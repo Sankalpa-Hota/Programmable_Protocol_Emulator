@@ -1,0 +1,18 @@
+# Reports
+
+Flow reports below are from the final build of this branch: GitHub run 43380493692, commit 99e385a, LibreLane 3.1.0.dev4, IHP sg13cmos5l, 50 MHz.
+
+| Folder | Content | Result |
+|---|---|---|
+| `sta/` | Static timing after routing: summary, and per corner the clock, top 10 setup and hold paths, skew, power, worst slack and violators | Setup slack +0.33 ns (slow), +7.83 ns (typical), +12.04 ns (fast). Hold slack +0.64, +0.31, +0.12 ns. No setup or hold violations. |
+| `pnr/` | Flow metrics, synthesis statistics, global-routing congestion, detailed-routing DRC, LVS, layout render | 0 routing DRC violations, 0 global-routing overflow, LVS: circuits match uniquely |
+| `precheck/` | Tiny Tapeout precheck: KLayout DRC, pin, boundary, layer, cell name and Verilog checks | All checks pass |
+| `gl/` | Gate-level simulation of the routed netlist | 2 of 2 tests pass |
+| `lint/` | Verilator lint from the flow | No errors |
+| `synth/` | Local Yosys area studies and equivalence proofs | see the files |
+| `power/` | Gate activity per protocol and the activity-based power model | 1.9 to 3.4 mW on protocol traffic |
+| `sim/` | cocotb regression summaries | see `summary.txt` |
+| `../uvm/*/logs` | UVM logs, merged functional coverage, code coverage with annotated RTL, planted-bug runs | all pass except engine run I8 (see docs 13) |
+| `../formal/` | Formal properties, logs and `SUMMARY.md` | all pass; 5 proven, 2 bounded |
+
+The max-slew and max-capacitance counts in the timing summary are flow warnings. The previous design of record has them too, and they do not fail any check.

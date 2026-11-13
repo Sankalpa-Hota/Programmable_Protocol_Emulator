@@ -23,7 +23,11 @@ DPI_SRC  = $(if $(USE_PY),$(ROOT)/uvm/common/pemu_py_dpi.cc)
 DPI_FLAGS = $(if $(USE_PY),-CFLAGS "$(PY_CFLAGS)" -LDFLAGS "$(PY_LDFLAGS)")
 export PEMU_ROOT := $(ROOT)
 
-VFLAGS = --binary -j 8 --timing --assert --timescale 1ns/1ps -Wno-fatal -Wno-lint -Wno-style $(DPI_FLAGS) \
+# Code coverage of the RTL (line, branch, toggle): on by default, CODE_COV=0 to switch off.
+CODE_COV ?= 1
+COV_FLAGS = $(if $(filter 1,$(CODE_COV)),--coverage-line --coverage-toggle --coverage-max-width 64)
+
+VFLAGS = --binary -j 8 --timing --assert --timescale 1ns/1ps -Wno-fatal -Wno-lint -Wno-style $(DPI_FLAGS) $(COV_FLAGS) \
          +define+UVM_NO_DPI +define+SIM +define+PEMU_IMEM_FLOPS $(DEFS) \
          +incdir+$(UVM_HOME) +incdir+. +incdir+$(ROOT)/uvm/common +incdir+$(ROOT)/src \
          --Mdir $(OBJ) --top-module tb_top -o vtb
@@ -38,6 +42,7 @@ build: $(OBJ)/vtb
 run: build
 	@mkdir -p $(LOGDIR)
 	@./$(OBJ)/vtb +UVM_TESTNAME=$(TEST) +verilator+seed+$(SEED) +UVM_TIMEOUT=$(TIMEOUT),NO \
+	  +verilator+coverage+file+$(LOGDIR)/$(TEST)_s$(SEED).cov.dat \
 	  > $(LOGDIR)/$(TEST)_s$(SEED).log 2>&1 ; \
 	perl -pi -e 's|\Q$(ROOT)\E|.|g' $(LOGDIR)/$(TEST)_s$(SEED).log ; \
 	$(ROOT)/uvm/common/check_log.sh $(LOGDIR)/$(TEST)_s$(SEED).log
@@ -47,6 +52,7 @@ regress: build
 	@for t in $(TESTS); do for s in $(SEEDS); do \
 	  $(MAKE) -s run TEST=$$t SEED=$$s | tee -a $(LOGDIR)/regress.txt; done; done
 	@python3 $(ROOT)/uvm/common/merge_coverage.py $(LOGDIR) | tee -a $(LOGDIR)/regress.txt
+	@if ls $(LOGDIR)/*.cov.dat >/dev/null 2>&1; then python3 $(ROOT)/uvm/common/code_coverage.py $(LOGDIR) $(ROOT) | tee -a $(LOGDIR)/regress.txt; fi
 
 # Planted-bug run: rebuild with a define that plants a known RTL bug; the test must FAIL.
 bug:

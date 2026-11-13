@@ -1,4 +1,4 @@
-%Warning: System has stack size 65520 kb which may be too small; failed to request more using 'ulimit -s 176359741'
+%Warning: System has stack size 65520 kb which may be too small; failed to request more using 'ulimit -s 177051459'
 UVM_INFO ./uvm/lib/base/uvm_root.svh(457) @ 0: reporter [UVM/RELNOTES] 
   ***********       IMPORTANT RELEASE NOTES         ************
 
@@ -20,144 +20,113 @@ UVM_INFO ./uvm/lib/base/uvm_test_runner.svh(210) @ 0: reporter [NO_DPI_TSTNAME] 
 UVM_INFO @ 0: reporter [RNTST] Running test fifo_error_test...
 UVM_INFO ./uvm/lib/base/uvm_traversal.svh(345) @ 0: reporter [UVM/COMP/NAMECHECK] This implementation of the component name checks requires DPI to be enabled
 UVM_WARNING ./uvm/lib/base/uvm_traversal.svh(314) @ 0: reporter [NO_VISIT_CHECK] Because UVM_REGEX_NO_DPI is defined, no uvm component name constraints will be checked
-UVM_ERROR fifo_pkg.sv(136) @ 230000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 230000: uvm_test_top.env.sb [SB] head word 8400, model expects d100
-UVM_ERROR fifo_pkg.sv(136) @ 250000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 250000: uvm_test_top.env.sb [SB] head word 8400, model expects d100
-UVM_ERROR fifo_pkg.sv(136) @ 270000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 270000: uvm_test_top.env.sb [SB] head word 8400, model expects d100
-UVM_ERROR fifo_pkg.sv(140) @ 290000: uvm_test_top.env.sb [SB] head word b421, model expects c7b9
-UVM_ERROR fifo_pkg.sv(140) @ 310000: uvm_test_top.env.sb [SB] head word 6ec0, model expects 0474
-UVM_ERROR fifo_pkg.sv(140) @ 330000: uvm_test_top.env.sb [SB] head word 4ff9, model expects fa2e
-UVM_ERROR fifo_pkg.sv(136) @ 390000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 410000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 430000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 450000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 690000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 690000: uvm_test_top.env.sb [SB] head word 979a, model expects 7633
-UVM_ERROR fifo_pkg.sv(136) @ 710000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 710000: uvm_test_top.env.sb [SB] head word 979a, model expects 7633
-UVM_ERROR fifo_pkg.sv(136) @ 730000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 730000: uvm_test_top.env.sb [SB] head word 979a, model expects 7633
-UVM_ERROR fifo_pkg.sv(140) @ 750000: uvm_test_top.env.sb [SB] head word 6f24, model expects 35de
-UVM_ERROR fifo_pkg.sv(140) @ 770000: uvm_test_top.env.sb [SB] head word 4f23, model expects caf2
-UVM_ERROR fifo_pkg.sv(140) @ 790000: uvm_test_top.env.sb [SB] head word e5c0, model expects 2b6a
-UVM_ERROR fifo_pkg.sv(136) @ 850000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 870000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 890000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 910000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 1150000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 1150000: uvm_test_top.env.sb [SB] head word c316, model expects 365e
-UVM_ERROR fifo_pkg.sv(136) @ 1170000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 1170000: uvm_test_top.env.sb [SB] head word c316, model expects 365e
-UVM_ERROR fifo_pkg.sv(136) @ 1190000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 1190000: uvm_test_top.env.sb [SB] head word c316, model expects 365e
-UVM_ERROR fifo_pkg.sv(140) @ 1210000: uvm_test_top.env.sb [SB] head word c5f3, model expects 89e3
-UVM_ERROR fifo_pkg.sv(140) @ 1230000: uvm_test_top.env.sb [SB] head word 9ede, model expects 26d8
-UVM_ERROR fifo_pkg.sv(140) @ 1250000: uvm_test_top.env.sb [SB] head word 1019, model expects 2570
-UVM_ERROR fifo_pkg.sv(136) @ 1310000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 1330000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 1350000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 1370000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 1610000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 1610000: uvm_test_top.env.sb [SB] head word f0bd, model expects 860b
-UVM_ERROR fifo_pkg.sv(136) @ 1630000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 1630000: uvm_test_top.env.sb [SB] head word f0bd, model expects 860b
-UVM_ERROR fifo_pkg.sv(136) @ 1650000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 1650000: uvm_test_top.env.sb [SB] head word f0bd, model expects 860b
-UVM_ERROR fifo_pkg.sv(140) @ 1670000: uvm_test_top.env.sb [SB] head word 9573, model expects a115
-UVM_ERROR fifo_pkg.sv(140) @ 1690000: uvm_test_top.env.sb [SB] head word 73f8, model expects b6ea
-UVM_ERROR fifo_pkg.sv(140) @ 1710000: uvm_test_top.env.sb [SB] head word 7a79, model expects 3232
-UVM_ERROR fifo_pkg.sv(136) @ 1770000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 1790000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 1810000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 1830000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 2070000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 2070000: uvm_test_top.env.sb [SB] head word 44d1, model expects bc8d
-UVM_ERROR fifo_pkg.sv(136) @ 2090000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 2090000: uvm_test_top.env.sb [SB] head word 44d1, model expects bc8d
-UVM_ERROR fifo_pkg.sv(136) @ 2110000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 2110000: uvm_test_top.env.sb [SB] head word 44d1, model expects bc8d
-UVM_ERROR fifo_pkg.sv(140) @ 2130000: uvm_test_top.env.sb [SB] head word ceee, model expects 364d
-UVM_ERROR fifo_pkg.sv(140) @ 2150000: uvm_test_top.env.sb [SB] head word b09d, model expects 69a6
-UVM_ERROR fifo_pkg.sv(140) @ 2170000: uvm_test_top.env.sb [SB] head word 9fde, model expects 9934
-UVM_ERROR fifo_pkg.sv(136) @ 2230000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 2250000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 2270000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 2290000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 2530000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 2530000: uvm_test_top.env.sb [SB] head word 39fc, model expects 68ad
-UVM_ERROR fifo_pkg.sv(136) @ 2550000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 2550000: uvm_test_top.env.sb [SB] head word 39fc, model expects 68ad
-UVM_ERROR fifo_pkg.sv(136) @ 2570000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 2570000: uvm_test_top.env.sb [SB] head word 39fc, model expects 68ad
-UVM_ERROR fifo_pkg.sv(140) @ 2590000: uvm_test_top.env.sb [SB] head word c23c, model expects e5e4
-UVM_ERROR fifo_pkg.sv(140) @ 2610000: uvm_test_top.env.sb [SB] head word de3a, model expects 082d
-UVM_ERROR fifo_pkg.sv(140) @ 2630000: uvm_test_top.env.sb [SB] head word c7d9, model expects 7241
-UVM_ERROR fifo_pkg.sv(136) @ 2690000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 2710000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 2730000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 2750000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
-UVM_ERROR fifo_pkg.sv(136) @ 4050000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=0 (level 3)
-UVM_ERROR fifo_pkg.sv(136) @ 4070000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=0 (level 3)
-UVM_ERROR fifo_pkg.sv(136) @ 6150000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 6150000: uvm_test_top.env.sb [SB] head word 713b, model expects 1a11
-UVM_ERROR fifo_pkg.sv(140) @ 6170000: uvm_test_top.env.sb [SB] head word 9fcc, model expects 1a85
-UVM_ERROR fifo_pkg.sv(136) @ 6190000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=0 (level 2)
-UVM_ERROR fifo_pkg.sv(136) @ 6210000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=0 (level 2)
-UVM_ERROR fifo_pkg.sv(140) @ 6290000: uvm_test_top.env.sb [SB] head word 713b, model expects bb22
-UVM_ERROR fifo_pkg.sv(140) @ 6310000: uvm_test_top.env.sb [SB] head word 713b, model expects bb22
-UVM_ERROR fifo_pkg.sv(140) @ 6330000: uvm_test_top.env.sb [SB] head word 9fcc, model expects a18c
-UVM_ERROR fifo_pkg.sv(136) @ 6350000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=0 (level 2)
-UVM_ERROR fifo_pkg.sv(140) @ 6350000: uvm_test_top.env.sb [SB] head word 9fcc, model expects a18c
-UVM_ERROR fifo_pkg.sv(136) @ 8350000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 8350000: uvm_test_top.env.sb [SB] head word afc4, model expects 1266
-UVM_ERROR fifo_pkg.sv(136) @ 9150000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 9150000: uvm_test_top.env.sb [SB] head word ee64, model expects e659
-UVM_ERROR fifo_pkg.sv(140) @ 9170000: uvm_test_top.env.sb [SB] head word b6ff, model expects bf4b
-UVM_ERROR fifo_pkg.sv(140) @ 9190000: uvm_test_top.env.sb [SB] head word b6ff, model expects bf4b
-UVM_ERROR fifo_pkg.sv(136) @ 9210000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=0 (level 2)
-UVM_ERROR fifo_pkg.sv(136) @ 9550000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 9550000: uvm_test_top.env.sb [SB] head word 063c, model expects f1b6
-UVM_ERROR fifo_pkg.sv(140) @ 9570000: uvm_test_top.env.sb [SB] head word 8a4c, model expects 24b8
-UVM_ERROR fifo_pkg.sv(136) @ 9590000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 9590000: uvm_test_top.env.sb [SB] head word 8a4c, model expects 24b8
-UVM_ERROR fifo_pkg.sv(140) @ 9610000: uvm_test_top.env.sb [SB] head word e168, model expects f58b
-UVM_ERROR fifo_pkg.sv(140) @ 9630000: uvm_test_top.env.sb [SB] head word e168, model expects f58b
-UVM_ERROR fifo_pkg.sv(136) @ 9650000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 9650000: uvm_test_top.env.sb [SB] head word e168, model expects f58b
-UVM_ERROR fifo_pkg.sv(136) @ 9670000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 9670000: uvm_test_top.env.sb [SB] head word e168, model expects f58b
-UVM_ERROR fifo_pkg.sv(136) @ 10630000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=0 (level 3)
-UVM_ERROR fifo_pkg.sv(136) @ 10650000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=0 (level 3)
-UVM_ERROR fifo_pkg.sv(140) @ 10730000: uvm_test_top.env.sb [SB] head word daf2, model expects 6e72
-UVM_ERROR fifo_pkg.sv(140) @ 10750000: uvm_test_top.env.sb [SB] head word 6e72, model expects 537a
-UVM_ERROR fifo_pkg.sv(136) @ 10950000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
-UVM_ERROR fifo_pkg.sv(140) @ 10950000: uvm_test_top.env.sb [SB] head word 7d0d, model expects f27d
-UVM_INFO fifo_pkg.sv(164) @ 10960000: uvm_test_top.env.sb [SB] clocks checked=543 mismatches=114
-UVM_INFO fifo_pkg.sv(165) @ 10960000: uvm_test_top.env.sb [COV] functional coverage = 100.0%
-    push_ok                      221
-    push_dropped_full            36
-    pop_ok                       138
-    pop_ignored_empty            92
-    push_pop_same_clock          110
-    push_pop_while_full          12
-    push_pop_while_empty         34
-    clear_with_data              43
-    clear_when_empty             38
-    level_0                      192
-    level_1                      137
-    level_2                      82
-    level_3                      85
-    level_4                      47
-    pointer_wrap                 55
-UVM_INFO ./uvm/lib/base/uvm_report_server.svh(1009) @ 10960000: reporter [UVM/REPORT/SERVER] 
+UVM_ERROR fifo_pkg.sv(141) @ 230000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 230000: uvm_test_top.env.sb [SB] head word 8400, model expects d100
+UVM_ERROR fifo_pkg.sv(141) @ 250000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 250000: uvm_test_top.env.sb [SB] head word 8400, model expects d100
+UVM_ERROR fifo_pkg.sv(141) @ 270000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 270000: uvm_test_top.env.sb [SB] head word 8400, model expects d100
+UVM_ERROR fifo_pkg.sv(145) @ 290000: uvm_test_top.env.sb [SB] head word b421, model expects c7b9
+UVM_ERROR fifo_pkg.sv(145) @ 310000: uvm_test_top.env.sb [SB] head word 6ec0, model expects 0474
+UVM_ERROR fifo_pkg.sv(145) @ 330000: uvm_test_top.env.sb [SB] head word 4ff9, model expects fa2e
+UVM_ERROR fifo_pkg.sv(141) @ 390000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 410000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 430000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 450000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 790000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 790000: uvm_test_top.env.sb [SB] head word bdc8, model expects 6f24
+UVM_ERROR fifo_pkg.sv(141) @ 810000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 810000: uvm_test_top.env.sb [SB] head word bdc8, model expects 6f24
+UVM_ERROR fifo_pkg.sv(141) @ 830000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 830000: uvm_test_top.env.sb [SB] head word bdc8, model expects 6f24
+UVM_ERROR fifo_pkg.sv(145) @ 850000: uvm_test_top.env.sb [SB] head word 0d52, model expects 4f23
+UVM_ERROR fifo_pkg.sv(145) @ 870000: uvm_test_top.env.sb [SB] head word 7118, model expects e5c0
+UVM_ERROR fifo_pkg.sv(145) @ 890000: uvm_test_top.env.sb [SB] head word 8350, model expects e4b7
+UVM_ERROR fifo_pkg.sv(141) @ 950000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 970000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 990000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 1010000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 1350000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 1350000: uvm_test_top.env.sb [SB] head word 06cd, model expects c10f
+UVM_ERROR fifo_pkg.sv(141) @ 1370000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 1370000: uvm_test_top.env.sb [SB] head word 06cd, model expects c10f
+UVM_ERROR fifo_pkg.sv(141) @ 1390000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 1390000: uvm_test_top.env.sb [SB] head word 06cd, model expects c10f
+UVM_ERROR fifo_pkg.sv(145) @ 1410000: uvm_test_top.env.sb [SB] head word f76a, model expects c8dd
+UVM_ERROR fifo_pkg.sv(145) @ 1430000: uvm_test_top.env.sb [SB] head word 1a80, model expects d816
+UVM_ERROR fifo_pkg.sv(145) @ 1450000: uvm_test_top.env.sb [SB] head word 63b5, model expects c3d1
+UVM_ERROR fifo_pkg.sv(141) @ 1510000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 1530000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 1550000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 1570000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 1910000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 1910000: uvm_test_top.env.sb [SB] head word c4a4, model expects 5559
+UVM_ERROR fifo_pkg.sv(141) @ 1930000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 1930000: uvm_test_top.env.sb [SB] head word c4a4, model expects 5559
+UVM_ERROR fifo_pkg.sv(141) @ 1950000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 1950000: uvm_test_top.env.sb [SB] head word c4a4, model expects 5559
+UVM_ERROR fifo_pkg.sv(145) @ 1970000: uvm_test_top.env.sb [SB] head word 5182, model expects 2c70
+UVM_ERROR fifo_pkg.sv(145) @ 1990000: uvm_test_top.env.sb [SB] head word 9b6f, model expects 7168
+UVM_ERROR fifo_pkg.sv(145) @ 2010000: uvm_test_top.env.sb [SB] head word 6a8a, model expects 38bd
+UVM_ERROR fifo_pkg.sv(141) @ 2070000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 2090000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 2110000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 2130000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 2470000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 2470000: uvm_test_top.env.sb [SB] head word e5e4, model expects 9492
+UVM_ERROR fifo_pkg.sv(141) @ 2490000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 2490000: uvm_test_top.env.sb [SB] head word e5e4, model expects 9492
+UVM_ERROR fifo_pkg.sv(141) @ 2510000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 2510000: uvm_test_top.env.sb [SB] head word e5e4, model expects 9492
+UVM_ERROR fifo_pkg.sv(145) @ 2530000: uvm_test_top.env.sb [SB] head word 082d, model expects c786
+UVM_ERROR fifo_pkg.sv(145) @ 2550000: uvm_test_top.env.sb [SB] head word 7241, model expects 1f39
+UVM_ERROR fifo_pkg.sv(145) @ 2570000: uvm_test_top.env.sb [SB] head word 39fc, model expects 68ad
+UVM_ERROR fifo_pkg.sv(141) @ 2630000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 2650000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 2670000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 2690000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 3030000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 3030000: uvm_test_top.env.sb [SB] head word 4a82, model expects d1c0
+UVM_ERROR fifo_pkg.sv(141) @ 3050000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 3050000: uvm_test_top.env.sb [SB] head word 4a82, model expects d1c0
+UVM_ERROR fifo_pkg.sv(141) @ 3070000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 3070000: uvm_test_top.env.sb [SB] head word 4a82, model expects d1c0
+UVM_ERROR fifo_pkg.sv(145) @ 3090000: uvm_test_top.env.sb [SB] head word 8df1, model expects 0903
+UVM_ERROR fifo_pkg.sv(145) @ 3110000: uvm_test_top.env.sb [SB] head word 0f57, model expects f26f
+UVM_ERROR fifo_pkg.sv(145) @ 3130000: uvm_test_top.env.sb [SB] head word 2121, model expects d3c8
+UVM_ERROR fifo_pkg.sv(141) @ 3190000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 3210000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 3230000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 3250000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=0 empty=1 (level 0)
+UVM_ERROR fifo_pkg.sv(141) @ 11230000: uvm_test_top.env.sb [SB] flags: full=0 empty=0, model expects full=1 empty=0 (level 4)
+UVM_ERROR fifo_pkg.sv(145) @ 11230000: uvm_test_top.env.sb [SB] head word daf2, model expects f921
+UVM_ERROR fifo_pkg.sv(141) @ 11250000: uvm_test_top.env.sb [SB] flags: full=1 empty=0, model expects full=0 empty=0 (level 3)
+UVM_INFO fifo_pkg.sv(170) @ 11560000: uvm_test_top.env.sb [SB] clocks checked=573 mismatches=81
+UVM_INFO fifo_pkg.sv(171) @ 11560000: uvm_test_top.env.sb [COV] functional coverage = 100.0%
+    push_ok                      202
+    push_dropped_full            25
+    pop_ok                       90
+    pop_ignored_empty            99
+    push_pop_same_clock          92
+    push_pop_while_full          6
+    push_pop_while_empty         38
+    clear_with_data              73
+    clear_when_empty             114
+    level_0                      314
+    level_1                      144
+    level_2                      48
+    level_3                      40
+    level_4                      27
+    pointer_wrap                 50
+    clear_with_push              64
+    clear_with_push_and_pop      55
+UVM_INFO ./uvm/lib/base/uvm_report_server.svh(1009) @ 11560000: reporter [UVM/REPORT/SERVER] 
 --- UVM Report Summary ---
 
 ** Report counts by severity
 UVM_INFO :    6
 UVM_WARNING :    2
-UVM_ERROR :  114
+UVM_ERROR :   81
 UVM_FATAL :    0
 ** Report counts by id
 [COV]     1
@@ -165,11 +134,11 @@ UVM_FATAL :    0
 [NO_DPI_USED]     1
 [NO_VISIT_CHECK]     1
 [RNTST]     1
-[SB]   115
+[SB]    82
 [UVM/COMP/NAMECHECK]     1
 [UVM/RELNOTES]     1
 
 - ./uvm/lib/base/uvm_test_runner.svh:297: Verilog $finish
 - S i m u l a t i o n   R e p o r t: Verilator 5.052 2026-09-05
-- Verilator: $finish at 11us; walltime 2.637 s; speed 4.157 us/s
-- Verilator: cpu 0.237 s on 1 threads; allocated 14 MB
+- Verilator: $finish at 12us; walltime 9.757 s; speed 1.185 us/s
+- Verilator: cpu 0.424 s on 1 threads; allocated 37 MB

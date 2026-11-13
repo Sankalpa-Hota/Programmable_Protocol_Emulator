@@ -262,6 +262,31 @@ d += elm.Dot(open=True).label('rx_d (1 = no change)', 'right')
 
 A note for receive-only engines: NRZI decoding is selected by TX_MODE = 2, which also switches on the serializer for pin OUT_BASE. A receive-only engine should therefore set OUT_BASE to a pin it does not own.
 
+### Manchester receive: bits taken at mid-bit edges
+
+With TX_MODE = 3 and RX_CODE = 1 the deserializer decodes Manchester (10BASE-T). It has no sample point. Every mid-bit edge delivers its bit at once: the new line level is the bit value.
+
+| Part | How it works | Cost |
+|---|---|---|
+| Window | an edge counts once about 3/4 of a bit has passed since the last counted edge (a boundary edge comes after 1/2), or after a whole bit without one, or when it starts a frame (the pin event). The divider restarts at every counted edge. | one compare with `CLKDIV - CLKDIV/4` |
+| End of frame | after two bit times without a mid-bit edge, a word in progress (bits waiting, or bits already in the ISR) is completed with zeros, so the program never waits for bits that will not come | the de-stuffing run counter is reused as the bit-time counter (no stuffing in Manchester) |
+| First bit | the frame-start event is the first mid-bit edge and is kept as bit 1 | none |
+
+No flip-flops were added. The window uses the shift-only form `CLKDIV - CLKDIV/4`. The exact form `CLKDIV - (CLKDIV+1)/4` needs an incrementer as well. A model sweep (66 words, 1% rate error, 5 phases, 2 data seeds) gave identical results for both from 5 to 10 clocks per bit, so the cheaper form was kept.
+
+**Why not a sample point.** The first design sampled a quarter bit after each mid-bit edge, as the NRZ receiver samples at mid-bit. At 40 MHz a half bit is 2 clocks. With a stream 1% slow, the sample slid until a boundary edge was taken for a mid-bit edge and a bit was inserted (engine test trace).
+
+**How many clocks per bit.** Model sweep, 66 words, 5 phases of the stream against the clock, 2 data seeds:
+
+| Clocks per bit | Exact rate | 0.1% off | 1% off |
+|---|---|---|---|
+| 4 (40 MHz) | decodes | fails at some phases | fails |
+| 5 to 10 (50 MHz and up) | decodes | decodes | decodes |
+
+At 4 clocks a boundary edge one clock late and a mid-bit edge one clock early fall on the same clock, so no window can separate them. From 5 clocks there is a one-clock guard band. Ethernet receive therefore runs at 50 MHz. IEEE 802.3 allows 0.01%, so that is a margin of 100 times.
+
+**Reads of 8 bits.** A receive program must read 8 bits at a time (`in pins, 8` twice per word), not 16. A fast sender gives bit times without a tick, and with 16-bit reads the 16-bit buffer was already full when a tick was missing, so a bit was lost at 1% fast. 8-bit reads leave 8 bits of slack.
+
 ### Event-started reception
 
 A packet starts at an unknown moment. PEMU combines the coder with the pin-event vector (see 12 Design decisions, D11): the event is set to the first edge of a packet (for USB, the idle J level changing to K). When the event fires, the engine jumps to the receive code, the deserializer is cleared, `rprev` is set to the level before the edge (so the first NRZI bit decodes correctly), and, because the edge also re-phases the divider, the very first sample lands in the middle of the first bit. No instruction time is lost hunting for the start.
@@ -281,11 +306,11 @@ stall   | 000000000111111111111111111111
 |---|---|---|---|---|---|
 | USB (D+ and D-) | 2 NRZI | 1 | 6, 0 (a 0 after six 1s) | RX_SYNC, RX_CODE, event on the first K | CLKDIV = 3 gives 4 clocks per bit, that is 12 Mbit/s at a 48 MHz clock |
 | CAN (to a transceiver) | 1 serial | 0 | 5, 1 (opposite bit after five equal bits) | RX_SYNC, RX_CODE, event on the start-of-frame edge | plain NRZ to an external CAN transceiver |
-| 10BASE-T Ethernet transmit | 3 Manchester | 1 | 0 | not in hardware | CLKDIV = 5 gives 6 clocks per bit, 10 Mbit/s at 60 MHz |
+| 10BASE-T Ethernet | 3 Manchester | 1 | 0 | RX_SYNC, RX_CODE, event on the first rising edge of RD+ | transmit at 40 MHz (CLKDIV = 3, 2-clock halves) or 50 MHz; receive at 50 MHz (CLKDIV = 4) |
 
 Only the USB and Manchester configurations have standards-based directed tests; CAN-style settings (STUFF_ANY = 1, plain serial) are exercised by the random lock-step test.
 
-One limitation: with TX_DIFF on, the two pins are always complementary, so the USB end-of-packet state SE0 (both lines low) cannot be produced through the coder. This is open work.
+With TX_DIFF on, the two pins are complementary while the coder sends bits. A raw write (`SET PINS` or `MOV PINS`) sets both pins directly after the coder drains, so `set pins, 0` with SET_COUNT = 2 gives the USB end-of-packet state SE0 (both lines low) and the 10BASE-T silence. `test_usb_ls_tx` and `test_eth10_tx` (19 Stretch goals) check both.
 
 ## Why it is built this way
 
@@ -294,7 +319,7 @@ One limitation: with TX_DIFF on, the two pins are always complementary, so the U
 | Software coding (no coder) | about 5 instructions per bit; USB and 10BASE-T rates impossible, slow links get uneven bit times | rejected |
 | Fixed protocol blocks (a USB PHY, an Ethernet MAC) | one protocol each, against the competition's flexibility goal | rejected |
 | A separate oversampling receiver (sample every clock, vote) | more flops and a second timing base; the engine program would not be in step with the samples | rejected |
-| **Generic coder: NRZ, NRZI, Manchester, configurable stuffing, divider re-phase (chosen)** | about 9,800 um^2 per engine | adopted |
+| **Generic coder: NRZ, NRZI, Manchester, configurable stuffing, divider re-phase, edge-timed Manchester receive (chosen)** | about 9,800 um^2 per engine (measured before Manchester receive, which added no flip-flops) | adopted |
 
 Measured cost: synthesising the engine alone with the coder tied off gives 56,747 um^2 instead of 66,561 um^2 (`reports/synth/ablation/results.txt`), so the coder is about 15% of an engine. Area is not the constraint (cells and macros use about a third of the die, see 14 PPA and physical design), and the coder opens a whole class of protocols.
 
@@ -315,6 +340,7 @@ The engine bench `tb/03_engine` runs the RTL and the reference model `sw/pemu/is
 | `test_coder_usb_tx` | line levels built from the USB 2.0 NRZI and stuffing rules by a separate Python function; runs of 6, 7 and 13 ones; raw SET after the packet | pass, 16,858 checks |
 | `test_coder_manchester` | IEEE 802.3 (1 = low then high): each half constant, halves different, 0xA6 decoded; the pair always complementary | pass, 5,830 checks |
 | `test_coder_usb_rx` | SYNC plus three words NRZI-coded and stuffed by the same USB function, sent 1% slower than the receiver's rate; decoded words must equal the sent ones | pass, 21,267 checks |
+| `test_coder_manchester_rx` | Manchester streams at 5 and 8 clocks per bit, 1% fast and slow, several phases, and 4 clocks per bit at the exact rate; a frame ending in the middle of a word | pass, 541,858 checks |
 
 `test_random` also runs random programs with random coder settings (all TX modes, STUFF_N of 1, 2, 5, 6, both stuffing rules, RX_SYNC and RX_CODE on and off). Coverage bins include stuff bits sent and removed, serializer full, drain waits and each TX mode.
 
@@ -326,5 +352,6 @@ Planted bugs (each compiled in with a define, the bench must fail):
 | `BUG_STUFF_LATE` | stuffs after N + 1 bits | `test_coder_usb_tx` (first mismatch on `ccnt`) |
 | `BUG_MANCH_PHASE` | Manchester halves swapped | `test_coder_manchester` (first mismatch on `coder_lvl`) |
 | `BUG_DESTUFF_KEEP` | the receiver keeps stuff bits | `test_coder_usb_rx` and `test_random` (mismatch on `rcnt`) |
+| `BUG_MANCH_RX_NO_WINDOW` | boundary edges are counted as mid-bit edges | `test_coder_manchester_rx` |
 
-All 16 engine bugs are caught (`reports/sim/03_engine_bugs.txt`).
+All 18 engine bugs are caught (`reports/sim/03_engine_bugs.txt`). The chip-level USB and Ethernet tests are in 19.

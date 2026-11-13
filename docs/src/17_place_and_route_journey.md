@@ -154,7 +154,7 @@ Every x position is 3.36 + k x 44.96 um (k = 5, 9, 27, 21), so each macro's powe
 
 **What runs 14, 15 and 17 separate.** At the same 28 ns: moving the SRAMs to the engines' natural places gains about 2 ns; timing-driven placement gains about 6 ns. **The two do not add up (run 18):** timing-driven placement already pulls the critical cells together, so the SRAM move brought no further gain and its extra Metal3 traffic left one wiring error. Run 16 stays the design of record.
 
-## 6. The design of record (run 16)
+## 6. Run 16, the first design of record
 
 | Check | Result |
 |---|---|
@@ -164,7 +164,19 @@ Every x position is 3.36 + k x 44.96 um (k = 5, 9, 27, 21), so each macro's powe
 | Routing | no global overflow (Metal3 57%), 0 detailed-routing violations, LVS match |
 | Size, power | 36.5% utilisation, 106,520 instances, 1.78 m of routed wire, about 9.4 mW at 50 MHz (typical corner, flow estimate) |
 
-The reports are in `reports/pnr`, `reports/sta`, `reports/precheck` and `reports/gl`; the layout is published by the `viewer` job on the project's GitHub Pages site.
+Run 16 stayed the design of record until the final design below.
+
+## 6a. Stage 5: the final design (clock gating, packet buffer, Ethernet receive)
+
+Combining the PPA work of 18 with the packet buffer and Manchester receive of 19 raised global-routing demand from 39.3% (run 16) to 52.5%, and the first three builds failed with 119 overflows on Metal3 (14, section 14 has the table and the RUDY analysis). Three routing variants were run in parallel:
+
+| Run | Change | Result |
+|---|---|---|
+| r1 | global-routing derate 0.3 to 0.2 | routed, setup violation, slow corner |
+| r2 | r1 and hold margin 0.05 ns | routed, setup violation, slow corner |
+| r3 | r1 and placement density 45 to 40 | passed |
+
+The final build with the r3 settings (GitHub run 43380493692) passes everything: GDS, precheck, gate-level test, LVS, 0 routing DRC. Setup slack is +0.33 / +7.83 / +12.04 ns and hold slack +0.64 / +0.31 / +0.12 ns (slow, typical, fast). It has 32,390 standard cells (441,859 um^2), 2,525 flip-flops and 2,206 mm of wire. Lowering density spread the Metal3 hot spots without losing timing, where lowering only the derate or the hold margin did not. The reports are in `reports/`, and the layout is published by the `viewer` job on the project's GitHub Pages site.
 
 ## 7. Everything we tried, in one table
 
@@ -192,6 +204,9 @@ The reports are in `reports/pnr`, `reports/sta`, `reports/precheck` and `reports
 | 20 | Timing-driven global placement | shorten the critical wires softly | +6 ns in the slow corner | yes |
 | 21 | SRAMs at the engines' natural places (2 x 2) | shorter SRAM-to-engine wires without fences | +2 ns on its own (run 17); combined with timing-driven placement (run 18) it left one wiring error and less slack | no |
 | 22 | GitHub Pages for the layout viewer | the `viewer` job publishes the layout | enabled; viewer passes | yes |
+| 23 | Clock-tree level balancing off (final design) | fewer clock buffers in front of the SRAMs | same 2,021 hold endpoints and Metal3 overflow as with balancing: the overflow came from the design | no |
+| 24 | Global-route derate 0.2 (final design) | more Metal3 tracks | removed the overflow, setup violation in the slow corner | only with 25 |
+| 25 | Placement density 40 (final design) | spread the Metal3 hot spots | passes with the derate at 0.2 | yes |
 
 ## 8. What we learned
 

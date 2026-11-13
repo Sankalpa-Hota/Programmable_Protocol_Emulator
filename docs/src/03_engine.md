@@ -536,13 +536,40 @@ The planted bugs prove each property: `BUG_EVENT_LEVEL` (level instead of edge) 
 
 Restart **keeps** the pin output values (`pins_out_r`) and the CRC register, so a line does not glitch when an engine is restarted, and FIFOs are only emptied if the host also sets the FIFO-clear bit in the same CMD write. Restart has the highest priority in the clocked block (even over `enable` and the event vector). The waveform in section 4 shows restart followed by the first instruction one clock later. The planted bug `BUG_WRAP_IGNORED` (the free `.wrap` loop is ignored) is caught by `test_wrap_restart_clkdiv` and `test_random` (first mismatch: cycle 10, `pc` got 0x3 expected 0x1).
 
-## 14. How the engine is verified
+## 14. Clock-gate groups
+
+The engine's registers are split into groups that each change only under a known condition. Each group has its own latch-based clock gate (`pemu_cg`, the IHP cell `sg13cmos5l_lgcp_1`), and its clock runs only in cycles where that condition holds.
+
+| Group | Flip-flops per engine | Clock enable | Open on UART TX (engine 0, measured) |
+|---|---|---|---|
+| Instruction registers (PC, X, Y, OSR, ISR, delay, pins, directions, IRQ wait, stall) | 133 | reset, restart, event, tick | 3.4% of cycles |
+| Timer and divider | 38 | reset, restart, engine enabled | 86% |
+| CRC unit | 53 | reset, restart, tick, CRC load, CRC busy | |
+| Transmit line coder | 30 | reset, restart, event, coder on, pending raw write, line level change | |
+| Receive line coder | 26 | reset, restart, event, receive decoding on | |
+| Packet-buffer pointer | 9 | reset, restart, MEM instruction, pointer moved in the last two clocks | |
+| Event state, synchronizer copies | not gated | every clock | |
+
+Each enable is exactly the set of conditions under which the group's next state can differ from its present state, so the gated engine behaves like the ungated one. Under the define `CG_AS_ENABLE` each gate becomes an ordinary enable (`if (en)`), which is how the equivalence proof compares the two (11). The groups are coarse on purpose: a gate per register would cost more in clock-tree buffers than it saves (14). Per-protocol savings by group are in 18. The timer group is the one that stays open most of the time, and it is the first candidate for finer gating.
+
+## 15. Packet-buffer pointer and read timing
+
+The MEM instructions (02) use a 6-bit pointer `bptr` and two flags:
+
+| State | Meaning |
+|---|---|
+| `buf_act` | a MEM instruction has been tried since restart, so the engine asks the top level for its partner's memory |
+| `bmoved`, `bmoved2` | the pointer changed one or two clocks ago, so the buffered word is not yet the word at the pointer |
+
+A `mem read` completes when the top level reports the partner memory lent for the last two clocks (`buf_rvalid`) and neither flag is set. Two clocks are needed because the memory output first goes through a capture register in the top level (08): the long wire to the partner engine then starts at a flip-flop and not at the owner's instruction bus, which removed 0.55 ns of repair buffering from the most critical path in place and route (14). A `mem write` completes on any clock in which the memory is lent and writes the ISR word at the pointer.
+
+## 16. How the engine is verified
 
 **Bench:** `tb/03_engine` runs `pemu_engine` with its two FIFOs and a program memory with the same one-clock read timing (`tb_engine.v`), in **lock step** with the Python reference model `sw/pemu/iss.py`. The model was written from the specification, separately from the RTL. Every clock the bench drives the same inputs into both and then compares 35 state values (pc, x, y, OSR, ISR and counts, delay, timer, CRC, divider, pins, directions, line-coder state, ...), plus the IRQ flags and both FIFO counts and head words. Because the comparison is every clock, the model must match the timing exactly, not just the results.
 
 **Directed tests** add expectations that do not come from the model, so the model is checked too: decoded UART bytes (`test_uart_tx`), every jump condition (`test_jmp_and_regs`), SCK edges and spacing (`test_side_set_delay`), a 30-clock pulse width and the IRQ handshake (`test_wait_irq_timer`), toggle spacing for CLKDIV 2 and the PC after restart (`test_wrap_restart_clkdiv`), event vector behaviour (`test_event_vector`), back-pressure without data loss (`test_fifo_backpressure`), and the published CRC-16/USB check value (`test_crc16_usb`). **Random test:** `test_random` loads 16 random programs with random configurations and drives random pins, FIFO traffic, IRQ flags, restarts and FIFO clears for 400 clocks each.
 
-**Results** (`reports/sim/03_engine_regress.txt`): 14 tests, each run with 3 seeds, all pass; merged functional coverage 106 of 106 bins (every opcode, every jump condition taken and not taken, every WAIT source done and stalled, delays, wrap, side-set counts, stalls of every kind, events, the `jmp !osre` boundary).
+**Results** (`reports/sim/03_engine_regress.txt`): 19 tests, each run with 3 seeds, 57 of 57 runs pass; merged functional coverage 110 of 110 bins (every opcode including MEM, every jump condition taken and not taken, every WAIT source done and stalled, delays, wrap, side-set counts, stalls of every kind, events, the `jmp !osre` boundary, every MEM mode done and stalled). The engine tests added for the packet buffer are `test_mem_buffer` (writes stall while the memory is not lent, reads wait for the memory latency) and random programs that include MEM with the memory randomly not lent.
 
 **Planted bugs** (`reports/sim/03_engine_bugs.txt` and `tb/03_engine/logs/bug_*.log`): each bug is a real mistake that could have been made, enabled by a define; the regression proves that some test fails for each one.
 
@@ -557,5 +584,6 @@ Restart **keeps** the pin output values (`pins_out_r`) and the CRC register, so 
 | `BUG_DELAY_EXTRA` | delay one tick too long | `test_side_set_delay`, `test_event_vector`, `test_random` |
 | `BUG_EVENT_LEVEL` | event on level, not edge | `test_event_vector`, `test_random` |
 | `BUG_EVENT_NO_ONESHOT` | event never disarms | `test_event_vector`, `test_coder_usb_rx`, `test_random` |
+| `BUG_MEM_READ_EARLY` | MEM READ ignores the memory latency and takes a stale word | `test_mem_buffer` |
 
 The shift, FIFO and CRC bugs are listed in 04 and 05, and the line-coder bugs in 06.

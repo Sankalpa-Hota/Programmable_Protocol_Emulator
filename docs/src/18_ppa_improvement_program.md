@@ -134,7 +134,134 @@ On average only 210 to 390 of the 2,429 flip-flops are clocked in a cycle, and t
 
 Limits of the model: the logic's own power is kept at the run 16 value (gating also lowers it, so this is conservative); the clock tree is assumed to scale with the number of clocked sinks. The flow's own power report for the gated layouts is compared when the runs finish. Results: `reports/power/` on the `ppa-cg-sram` branch; model: `scripts/power_model.py`; monitor: `tb/common/activity.py`.
 
-## 6. Architecture review
+### 5.4 Flow results (GitHub flow runs, all passed: GDS, precheck, gate-level test)
+
+| Metric | run 16 (`main`) | `pd-dens55` | `ppa-cg` | `ppa-sram` | `ppa-cg-sram` | `eth-pbuf` |
+|---|---|---|---|---|---|---|
+| setup slack, slow corner (ns) | 0.915 | 0.511 | **1.701** | **1.439** | 0.650 | 0.120 |
+| hold slack, all corners (ns) | 0.113 | 0.110 | 0.089 | 0.105 | 0.106 | 0.120 |
+| clock skew, worst (ns) | 0.41 | 0.42 | 0.75 | 0.45 | 0.71 | 0.47 |
+| standard-cell area (um^2) | 419,200 | 419,900 | **405,900 (-3.2%)** | 418,400 | **405,400 (-3.3%)** | 430,400 (+2.7%) |
+| standard cells | 31,810 | 31,890 | **28,570 (-10%)** | 31,840 | **28,590 (-10%)** | 33,460 |
+| timing-repair buffers | 6,035 | 6,079 | **4,462** | 5,957 | **4,498** | 6,161 |
+| clock buffers (flow count) | 271 | 266 | 765 | 274 | 755 | 255 |
+| flow power, no activity data (mW) | 9.41 | 9.38 | 10.49 | 10.71 | 10.50 | 9.54 |
+| wirelength (mm) | 1,784 | 1,837 | 1,790 | 1,796 | 1,878 | 2,092 |
+| route DRC, antenna nets | 0, 1 | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 0, 0 |
+
+**The clock tree** (`scripts/clock_tree_analysis.py` on the final netlists, branch `ppa-cg-sram`):
+
+| | run 16 | `ppa-cg-sram` |
+|---|---|---|
+| buffers before any clock gate (clocked every cycle) | 372 | **132** |
+| buffers below a clock gate (clocked only when it is open) | - | 734 |
+| flops on the plain clock | 2,429 | 173 |
+| deepest buffer chain to a flop | 5 | 10 |
+
+Balancing the tree through 100 gates (CTS_BALANCE_LEVELS) nearly tripled the buffers, but 85% of them sit below a gate. The largest gate (`u_cg_ins`, 133 flops per engine) drives 55 buffers per engine. The 48 configuration-register gates drive 200 buffers for 584 flops that change only when the host writes.
+
+**Power with the real tree.** The activity model now charges each buffer the run 16 cost: 2.66 mW / (372 buffers x 50 MHz) = 0.143 pJ per clock. That is cautious, because all tree energy goes to buffers. A gated buffer is charged only while its gate is open. On the measured traffic the gated design with memory read gating draws **2.12 to 3.61 mW against 11.60 mW: 3.2x to 5.5x lower** (the earlier per-flop tree model said 4.4x to 8.1x). With every gate open and every memory reading, the peak case is **15.35 mW, 32% above run 16**. The flow's own power, which has no activity data and treats every gated clock as running, shows the same direction: +11.5%.
+
+**Status against the rule "better in every aspect" (no merge to `main` yet):**
+
+| Branch | Better | Worse |
+|---|---|---|
+| `ppa-cg` | setup slack +0.79 ns, area -3.2%, 10% fewer cells, traffic power about 5x lower | skew 0.75 ns (hold still met, 0.089 ns), peak power +32%, flow power +11.5% |
+| `ppa-sram` | setup slack +0.52 ns, memory read power | flow power +1.3 mW (internal power 8.86 against 7.59 mW; the cause is not yet explained and needs the power report from the build logs), skew 0.45 ns |
+| `ppa-cg-sram` | area -3.3%, lowest traffic power | setup slack 0.65 ns (less than run 16), skew 0.71 ns, peak power +32% |
+| `pd-dens55` | none measurable | setup slack 0.51 ns: dropped |
+| `eth-pbuf` | new function (Ethernet) | setup slack 0.12 ns, area +2.7%, wirelength +17%: the PPA fixes in section 8 come first |
+
+**Next experiments:**
+
+- **Fewer, coarser configuration gates:** one gate per engine for all its configuration registers instead of 12. Configuration writes are rare, so the saving per gate is the same, and it removes 44 gates and their tree branches.
+- **Clock-tree settings that cut buffer levels:** larger sink clusters, longer wire limits.
+- **The `ppa-sram` flow-power question:** read the power report from the build logs.
+- **The packet-buffer timing fixes**, then a new flow run.
+
+### 5.5 Combined branch `ppa-v2`: first flow runs and routing analysis
+
+`ppa-v2` = `ppa-cg-sram` + packet buffer and 10BASE-T (from `eth-pbuf`) + one configuration clock gate per slice (60 gates instead of 100) + FIFO data words without reset. Its buffer reads memory only when the pointer moved, and buffer data reaches the borrowing engine through a capture register. The `eth-pbuf` timing report showed why that register is needed: the extra branch on memory 0's output, the owner's instruction bus, made the tool add a max-capacitance buffer and a long-wire buffer on the critical path, 0.55 ns together.
+
+Before the flow runs:
+- lint with the flow's settings: same warning types as `ppa-cg-sram`, no errors;
+- local synthesis: 326,162 um^2 of logic, 0.6% below run 16 with Ethernet included; 60 gates, no latches;
+- full regression on GitHub (branch `ppa-v2-regress`): passes, after two testbench fixes it found. The test filter was not anchored, so `test_eth10_tx` also ran `test_eth10_tx_buf`. The host bench converted all four FIFO outputs at once, and unreset words in empty FIFOs are unknown.
+
+Three flow runs with different clock-tree settings (current; level balancing off; larger sink clusters) **all failed in global routing, the same way**: 2,021 hold endpoints after clock-tree synthesis, then Metal3 overflow. Because the count is identical in all three, the cause is the design, not the clock-tree setting. (An earlier note blamed balancing for the second run; that was wrong.)
+
+| Build | global-routing demand | wirelength (mm) | overflow |
+|---|---|---|---|
+| run 16 | 39.3% | 2,290 | 0 |
+| `ppa-cg-sram` | 42.6% | 2,403 | 0 |
+| `eth-pbuf` | 46.7% | 2,673 | 0 |
+| `ppa-v2` | 52.5% | 3,008 | 119, nearly all Metal3 |
+
+Hold repair was not unusual: 2,541 buffers, against 3,097 in run 16. The placement (`scripts/placement_analysis.py`, RUDY on 20 um tiles) shows where the limit is. Horizontal demand averages 0.57 of capacity, with 186 tiles (5.9%) over it, the middle columns worst at 0.77 to 0.84. Vertical demand averages 0.18. The die is 1,724 x 711 um, with the engines in a row, and Metal3 is the only horizontal signal layer. The design runs out of horizontal tracks in hot spots, not routing as a whole.
+
+Next runs, same RTL, one or two settings each:
+
+| Branch | Change |
+|---|---|
+| `ppa-v2-r1` | `GRT_ADJUSTMENT` 0.3 -> 0.2 (the router suggested 18% for Metal3) |
+| `ppa-v2-r2` | r1 + `PL_RESIZER_HOLD_SLACK_MARGIN` 0.1 -> 0.05 (fewer hold buffers before routing) |
+| `ppa-v2-r3` | r1 + `PL_TARGET_DENSITY_PCT` 45 -> 40 (spread the hot spots) |
+
+If none routes cleanly through detailed routing, the next step is in the RTL: measure, then cut, the horizontal wiring that the configuration-gate change and the buffer buses add.
+
+### 5.6 Routing variants and per-protocol power (`ppa-v2`)
+
+| Branch | Change | Result |
+|---|---|---|
+| `ppa-v2-r1` | `GRT_ADJUSTMENT` 0.2 | routes; setup violation at the slow corner |
+| `ppa-v2-r2` | r1 + hold margin 0.05 | routes; setup violation at the slow corner |
+| `ppa-v2-r3` | r1 + `PL_TARGET_DENSITY_PCT` 40 | **completes the flow**: setup slack 0.326 ns (slow corner), hold 0.115 ns, route DRC 0, 2 antenna nets |
+
+Lowering the routing derate removed the Metal3 overflow in all three runs, so congestion was the blocker. Only the spread placement (r3) also kept timing. Precheck and the gate-level test of r3 did not run: the CI jobs were not started.
+
+`ppa-v2-r3` against run 16: setup slack 0.326 against 0.915 ns, skew 0.71 against 0.41 ns, standard-cell area 441,900 against 419,200 um^2 (+5.4%), wirelength 2,206 against 1,784 mm. Flow power without activity data is 9.78 mW (`ppa-cg-sram`: 10.50 mW). The flow's max-slew and max-cap counts (2,165 and 21) are warnings that run 16 also has (1,296 and 12).
+
+Clock tree of r3 (`scripts/clock_tree_analysis.py`): 64 gates, 117 buffers before any gate (run 16: 372), 800 below gates, 10 levels. The single configuration gate per slice drives 224 buffers for 612 flops: the tree re-forms, and no buffers are saved against 12 smaller gates (200 buffers). Its gain is 44 fewer gates and lower flow power.
+
+**Power per protocol** (`scripts/power_model_v2.py`, activity of every system test from the GitHub activity job, r3 tree, 50 MHz):
+
+| Workload | run 16 (mW) | `ppa-v2` (mW) | Saving |
+|---|---|---|---|
+| I2C EEPROM | 11.60 | 1.94 | 6.0x |
+| SPI (4 modes), UART RX, UART TX | 11.60 | 1.96-1.98 | 5.9x |
+| JTAG | 11.60 | 2.00 | 5.8x |
+| USB low speed send / receive | 11.60 | 2.07 / 2.20 | 5.6x / 5.3x |
+| 10BASE-T burst / from buffer | 11.60 | 2.09 / 2.42 | 5.6x / 4.8x |
+| 10BASE-T link pulses / receive / loopback | 11.60 | 2.20 / 2.53 / 2.81 | 5.3x / 4.6x / 4.1x |
+| four engines, random programs | 11.60 | 2.13 | 5.5x |
+| SPI target | 11.60 | 2.96 | 3.9x |
+| PS/2 receive | 11.60 | 3.42 | 3.4x |
+| every gate open, every memory reading | 11.60 | 15.91 | +37% |
+
+The saving by gate group, averaged over the 18 workloads:
+
+| Gate group | Share |
+|---|---|
+| configuration registers | 23.7% |
+| instruction registers | 20.6% |
+| FIFO data words | 18.4% |
+| SRAM read gating | 15.3% |
+| CRC | 6.3% |
+| TX coder | 4.3% |
+| timer | 4.3% |
+| RX coder | 3.4% |
+| buffer capture | 2.2% |
+| buffer pointer | 1.5% |
+
+The timer and divider group is open 65% to 90% of cycles on most protocols, because it runs whenever its engine is enabled. It is the clearest target for module-level gating in the next round: it could run only when the program uses the timer or the divider is above 0.
+
+**Status:** r3 routes and meets timing. It is 5.4% larger than run 16, which was accepted because it adds USB, Ethernet and the packet buffer and draws 3.4 to 6 times less power. The final build `ppa-v2-final` uses the r3 settings, is identical to r3 in every metric, and passes GDS, precheck, gate-level test and LVS (14, section 14; 17).
+
+## 6. Parameterisation (next, on top of the chosen PPA design)
+
+Every size in the RTL becomes a Verilog parameter with today's value as the default, so the tape-out build does not change but a testbench can build and check other versions: number of engines, FIFO depth, program-memory depth and PC width, register and shift width, divider and timer width, CRC width, and switches for clock gating, SRAM read gating and the program-memory implementation (IHP SRAM or flip-flops). The top-level testbenches pass the parameters, and the reference model reads the same values, so any combination runs in lock step. A formal equivalence check proves the default build equal to the current design. Fixed limits are documented: the IHP SRAM macro is 64 x 16 and the Tiny Tapeout tile has 24 pins, so larger memories use the flip-flop memory and more pins need another tile. A FIFO-depth parameter is also the simplest form of the Ethernet buffer options in 19 Stretch goals.
+
+## 7. Architecture review
 
 | Observation | Data | Proposal |
 |---|---|---|
@@ -144,3 +271,32 @@ Limits of the model: the logic's own power is kept at the run 16 value (gating a
 | 64 words of program per engine | the largest example uses 44 | enough |
 
 Feature changes alter what the chip does, so they are proposals for approval, not experiments run on their own.
+
+## 8. RTL review: loops, arithmetic and approximations
+
+**Loops.** A `for` loop in Verilog is not executed by the chip: synthesis unrolls it into copies of the logic in its body. The cost is that logic, not the loop. All six loops were checked:
+
+| Where | What it builds | Verdict |
+|---|---|---|
+| `pemu_engine.v` `rev16` | bit reversal | wires only |
+| `pemu_engine.v` `nmask`, `lowmask` | thermometer mask, bit k = (n > k) | 16 compares with constants; chosen earlier instead of a shifter and a subtractor |
+| `pemu_engine.v` `crc_mask` (generate) | OR chain over the polynomial | 31 gates on a configuration value: its depth does not matter |
+| `project.v` engines (generate) | the four engine instances | structure only |
+| `project.v` pin crossbar (nested loop with `if`) | per pin, "last owner wins" | measured, see below |
+
+The crossbar was the only loop whose form could matter: a priority chain (4 levels per pin) against a one-hot AND-OR mux. Both forms were synthesised with Yosys and the IHP typical library, and a SAT miter proved them equal. The loop form is **1,632 um^2** and the hand-written one-hot form **1,770 um^2** (8% larger). ABC already maps the chain to AND-OR-invert cells (`a22oi`, `o21ai`), so the loop form stays.
+
+**Arithmetic.** The RTL has no divider, multiplier or modulo operator. The engine's "clock divider" is a counter compared with CLKDIV. Divisions by constants are powers of two (shifts, which are wires). The only real division, baud rate to CLKDIV and CLKFRAC, is done once by the host in software (`clkdiv_frac_for`), never in hardware. Iterative methods such as Newton-Raphson pay off when hardware must divide at run time; this design never does, by choice.
+
+**Approximation adopted.** The Manchester receive window (19, step 5) needs the divider value at 3/4 of a bit. The exact `CLKDIV - (CLKDIV + 1)/4` needs an incrementer and a subtractor. The approximation `CLKDIV - CLKDIV/4` needs only a shift and the subtractor, and it takes one adder off the divider's loop. Model sweep (66 words, +-1%, 5 phases, 2 seeds): identical results at 5, 6, 8 and 10 clocks per bit. It differs only at 4 clocks per bit, which receive does not support either way. Adopted.
+
+**PPA gaps in the packet buffer (branch `eth-pbuf`), to fix next:**
+
+| Gap | Fix | Effect |
+|---|---|---|
+| a lent memory is read every clock (read enable tied to 1 on this branch) | read only after the pointer moves or while a MEM READ waits; join the read-enable gating of `ppa-sram` | buffer read power about one read per word instead of one per clock |
+| MEM WRITE's write enable is combinational from instruction decode to the SRAM pin | register the write (address and data one clock later) | removes a long path into the macro; one clock of latency, hidden at 4 or more clocks per bit |
+| the address mux sits on the instruction-fetch path | select from registered state (`lend_q`, host select) | keeps the fetch timing of run 16 |
+| 8 new flip-flops per engine on the plain clock | a gated group enabled by MEM instructions and restart (on the gated design) | no toggling unless the buffer is used |
+| the feature is always built | parameter `HAS_PBUF` (default 1) | exact cost measurable; part of the parameterisation work (section 6) |
+

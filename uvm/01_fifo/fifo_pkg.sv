@@ -3,7 +3,7 @@ package fifo_pkg;
   `include "uvm_macros.svh"
   `include "pemu_coverage.sv"
 
-  typedef enum {IDLE, PUSH, POP, PUSHPOP, CLEAR} fifo_op_e;
+  typedef enum {IDLE, PUSH, POP, PUSHPOP, CLEAR, CLEAR_PUSH, CLEAR_PUSHPOP} fifo_op_e;
 
   // One clock of stimulus.
   class fifo_item extends uvm_sequence_item;
@@ -31,7 +31,7 @@ package fifo_pkg;
       repeat (n) begin
         fifo_item it = fifo_item::type_id::create("it");
         start_item(it);
-        if (!it.randomize() with { op dist {IDLE := 10, PUSH := 35, POP := 30, PUSHPOP := 20, CLEAR := 2}; })
+        if (!it.randomize() with { op dist {IDLE := 10, PUSH := 35, POP := 30, PUSHPOP := 20, CLEAR := 2, CLEAR_PUSH := 1, CLEAR_PUSHPOP := 1}; })
           `uvm_fatal("SEQ", "randomize failed")
         finish_item(it);
       end
@@ -60,6 +60,10 @@ package fifo_pkg;
         send(PUSH, 2);
         send(CLEAR, 1);      // clear with data inside
         send(POP, 1);
+        send(PUSH, 2);
+        send(CLEAR_PUSH, 1); // clear and push in the same clock: clear wins, the word is not stored
+        send(PUSH, 1);
+        send(CLEAR_PUSHPOP, 1);
       end
     endtask
   endclass
@@ -79,9 +83,9 @@ package fifo_pkg;
         fifo_item it;
         seq_item_port.get_next_item(it);
         @(negedge vif.clk);
-        vif.clear <= (it.op == CLEAR);
-        vif.push  <= (it.op == PUSH || it.op == PUSHPOP);
-        vif.pop   <= (it.op == POP  || it.op == PUSHPOP);
+        vif.clear <= (it.op == CLEAR || it.op == CLEAR_PUSH || it.op == CLEAR_PUSHPOP);
+        vif.push  <= (it.op == PUSH || it.op == PUSHPOP || it.op == CLEAR_PUSH || it.op == CLEAR_PUSHPOP);
+        vif.pop   <= (it.op == POP  || it.op == PUSHPOP || it.op == CLEAR_PUSHPOP);
         vif.din   <= it.data;
         seq_item_port.item_done();
       end
@@ -125,7 +129,7 @@ package fifo_pkg;
       cov.add_bin("pop_ignored_empty"); cov.add_bin("push_pop_same_clock"); cov.add_bin("push_pop_while_full");
       cov.add_bin("push_pop_while_empty"); cov.add_bin("clear_with_data"); cov.add_bin("clear_when_empty");
       for (int l = 0; l <= 4; l++) cov.add_bin($sformatf("level_%0d", l));
-      cov.add_bin("pointer_wrap");
+      cov.add_bin("pointer_wrap"); cov.add_bin("clear_with_push"); cov.add_bin("clear_with_push_and_pop");
     endfunction
     int pushes;
     function void write(fifo_obs o);
@@ -143,6 +147,7 @@ package fifo_pkg;
       cov.sample($sformatf("level_%0d", q.size()));
       if (o.clear) begin
         cov.sample(m_empty ? "clear_when_empty" : "clear_with_data");
+        if (o.push) cov.sample(o.pop ? "clear_with_push_and_pop" : "clear_with_push");
         q.delete();
         return;
       end

@@ -1,0 +1,37 @@
+// Stubs for the top-level glue proofs: every output of an engine slice and of the host SPI interface is a
+// free value at every clock ((* anyseq *)), so the properties hold for any engine program and host action.
+module pemu_slice (
+    input wire clk, input wire rst_n, input wire enable, input wire restart, input wire fifo_clear,
+    input wire cfg_we, input wire [3:0] cfg_addr, input wire [15:0] cfg_wdata, output wire [15:0] cfg_rdata,
+    output wire [5:0] fetch_pc, output wire fetch_en, input wire [15:0] instr,
+    output wire [5:0] buf_addr, output wire buf_we, output wire [15:0] buf_wdata, output wire buf_act, output wire buf_rd,
+    input wire buf_ok, input wire buf_rvalid, input wire [15:0] buf_q,
+    input wire [15:0] pins_in, output wire [15:0] pins_out, output wire [15:0] pins_dir, output wire [15:0] own,
+    input wire [7:0] irq_in, output wire [7:0] irq_set, output wire [7:0] irq_clr,
+    input wire tx_push, input wire [15:0] tx_wdata, output wire tx_full,
+    input wire rx_pop, output wire [15:0] rx_rdata, output wire rx_empty, output wire stalled);
+  (* anyseq *) wire [15:0] a_cfg_rdata, a_buf_wdata, a_pins_out, a_pins_dir, a_own, a_rx_rdata;
+  (* anyseq *) wire [5:0]  a_fetch_pc, a_buf_addr;
+  (* anyseq *) wire [7:0]  a_irq_set, a_irq_clr;
+  (* anyseq *) wire        a_fetch_en, a_buf_we, a_buf_act, a_buf_rd, a_tx_full, a_rx_empty, a_stalled;
+  assign cfg_rdata = a_cfg_rdata; assign fetch_pc = a_fetch_pc; assign fetch_en = a_fetch_en;
+  assign buf_addr = a_buf_addr; assign buf_we = a_buf_we; assign buf_wdata = a_buf_wdata; assign buf_act = a_buf_act;
+  assign buf_rd = a_buf_rd; assign pins_out = a_pins_out; assign pins_dir = a_pins_dir; assign own = a_own;
+  assign irq_set = a_irq_set; assign irq_clr = a_irq_clr; assign tx_full = a_tx_full; assign rx_rdata = a_rx_rdata;
+  assign rx_empty = a_rx_empty; assign stalled = a_stalled;
+endmodule
+
+module pemu_host_spi (
+    input wire clk, input wire rst_n, input wire sck, input wire csn, input wire mosi, output wire miso,
+    output wire reg_we, output wire [7:0] reg_addr, output wire [15:0] reg_wdata, input wire [15:0] reg_rdata,
+    output wire imem_we, output wire [7:0] imem_addr, output wire imem_re, output wire [15:0] imem_wdata,
+    input wire [15:0] imem_rdata, output wire [3:0] tx_push, output wire [15:0] tx_wdata, input wire [3:0] tx_full,
+    output wire [3:0] rx_pop, input wire [63:0] rx_rdata, input wire [3:0] rx_empty, output wire err_set);
+  (* anyseq *) wire a_miso, a_reg_we, a_imem_we, a_imem_re, a_err;
+  (* anyseq *) wire [7:0] a_reg_addr, a_imem_addr;
+  (* anyseq *) wire [15:0] a_reg_wdata, a_imem_wdata, a_tx_wdata;
+  (* anyseq *) wire [3:0] a_tx_push, a_rx_pop;
+  assign miso = a_miso; assign reg_we = a_reg_we; assign reg_addr = a_reg_addr; assign reg_wdata = a_reg_wdata;
+  assign imem_we = a_imem_we; assign imem_addr = a_imem_addr; assign imem_re = a_imem_re; assign imem_wdata = a_imem_wdata;
+  assign tx_push = a_tx_push; assign tx_wdata = a_tx_wdata; assign rx_pop = a_rx_pop; assign err_set = a_err;
+endmodule

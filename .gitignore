@@ -21,3 +21,5 @@ reports/synth/ablation/s_*.ys
 reports/synth/ablation/log_*.txt
 uvm/*/obj_dir*
 uvm/*/build.log
+uvm/*/logs/*.cov.dat
+uvm/*/coverage.dat

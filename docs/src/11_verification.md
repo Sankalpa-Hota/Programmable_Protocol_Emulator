@@ -263,3 +263,43 @@ It runs in two ways. `make` in `test/` simulates the RTL (with the IHP SRAM func
 | I2C STOP after a NACK | done: the test waits for the STOP and checks the bus is released and the target saw it (bin `i2c_stop_after_nack`) | |
 | Behaviour on silicon | not possible before fabrication | bring-up plan with the demo board |
 | Metastability | the two-flop synchronizer is checked for latency, not for real metastability, which simulation cannot show | standard two-flop design; see 12 Design decisions |
+
+## 12. Guarding against shared mistakes
+
+A test written by the same hand as the RTL can agree with the RTL's own mistake. The method was built so that no single misunderstanding can pass unnoticed:
+
+| Risk | How the method guards against it |
+|---|---|
+| RTL and test share one misunderstanding | the reference model is a separate program (Python, written to the specification, not translated from the RTL) and is compared every clock; directed tests also check hand-computed values |
+| The specification itself is wrong | checks against outside standards that no part of the project wrote: the published CRC-16/USB check value, the USB 2.0 NRZI and stuffing rules, the IEEE 1149.1 TAP state table, UART framing, I2C, SPI, PS/2 and WS2812 timing in device models that never import PEMU code. I1 and I2 were found exactly this way |
+| Tests that cannot fail | 23 planted bugs, each of which must make a test fail; a strict runner that tells "failed" from "did not run" (T1) |
+| Tests that do not reach the hard cases | functional coverage with named bins, merged across runs, 100 percent required; boundary bins after T2 |
+| Errors hidden by optimism | every problem found is recorded in 13 Issue log with its cause and fix, **including mistakes in the testbenches themselves** (T1 to T11): the runner that counted unrun builds as passes, hand expectations off by one, monitors started too late, device models left driving a pin. Writing these down keeps them visible |
+| Unverifiable claims in documents | numbers in the documents come from logs and reports in the repository (`reports/`, `tb/*/logs/`), and each waveform figure names the log and time range it was drawn from |
+
+The rule throughout: nothing is trusted because of who wrote it, only because an independent check passed.
+
+## 13. UVM and formal results
+
+| Bench | Tests x seeds | Pass | Functional coverage | Code coverage (line / branch / toggle) | Planted bugs |
+|---|---|---|---|---|---|
+| 01 FIFO | 2 x 3 | 6/6 | 100% (17 bins) | 100% / 93.8% / 99.7% | 2/2 |
+| 02 Synchronizer | 1 x 3 | 3/3 | 100% (8 bins) | 100% / 100% / 99.0% | 1/1 |
+| 03 Host SPI | 2 x 3 | 6/6 | 100% (23 bins) | 96.2% / 98.3% / 99.0% | 4/4 |
+| 04 Memory + clock gate | 1 x 3 | 3/3 | 100% (9 bins) | 100% / 100% / 100% | none planted |
+| 05 Engine | 24 tests, up to 8 seeds | 82/83 (1 = issue I8) | 100% (128 bins) | 100% / 94.7% / 92.6% | 18/18 |
+| 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 96.1% / 79.9% / 85.6% | none planted |
+| 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 88.3% / 91.6% / 67.2% | none planted |
+
+Every cocotb test, coverage bin and planted bug has a UVM counterpart of the same name; the UVM benches add error cases (UART break, Ethernet bad frame check and runt frame, USB bad PID, FIFO overflow and underflow through the pins, restart during a byte, packet-buffer lending with host access). Engine and chip checks run the Python reference model every clock through a DPI-C bridge: 7.1 million checks in the engine bench and 6.0 million in the chip bench, with no mismatch other than issue I8.
+
+| Formal check | Method | Result |
+|---|---|---|
+| Clock gating equals the ungated RTL (slice) | two-copy miter | pass, bounded (8 steps) |
+| Outputs known after reset, FIFO words unreset | two-copy miter | pass, bounded (11 clocks after reset) |
+| Packet buffer and pins at the top (28 properties) | BMC and k-induction | proven |
+| FIFO: count, overflow, order | BMC and k-induction | proven |
+| Host SPI: writes only on complete words, error pulses, abort | BMC and k-induction | proven |
+| Clock gate glitch-free | BMC and k-induction | proven |
+| Engine for any program: event, restart, buffer rules | BMC and k-induction | proven |
+| Reachability | 39 covers including every opcode | all reached |

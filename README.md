@@ -74,8 +74,34 @@ Four independent engines share 16 pins. Each engine runs up to 64 instructions o
 | Independent checks | Protocol devices are modelled from their standards: UART, SPI, I2C EEPROM, JTAG TAP, PS/2, WS2812, USB and 10BASE-T. CRCs are checked against published values. |
 | Error cases | UART framing errors, USB packets with a bad CRC, Ethernet frames with a bad frame check, I2C NACK, aborted SPI frames, FIFO overflow and underflow |
 | Planted bugs | 25 deliberate bugs. Each one must make a test fail, and all are caught. |
-| Formal | Equivalence proofs with Yosys for the engine depth work and for the clock gating as first added (1,955 of 1,955 points) |
+| UVM (SystemVerilog, Verilator) | Seven benches from FIFO to the whole chip, a superset of the cocotb flow. The reference model runs inside UVM through a DPI-C bridge. Functional and code coverage per bench. Logs in `uvm/*/logs`. |
+| Formal (Yosys, SMT) | FIFO, host SPI, clock gate, packet buffer and engine properties proven by induction; clock gating and known state after reset checked with bounded miters; 39 reachability covers |
 | Gate level | The routed netlist is simulated on every build |
+
+## Verification results
+
+| Bench | Tests x seeds | Pass | Functional coverage | Code coverage (line / branch / toggle) | Planted bugs |
+|---|---|---|---|---|---|
+| 01 FIFO | 2 x 3 | 6/6 | 100% (17 bins) | 100% / 93.8% / 99.7% | 2/2 |
+| 02 Synchronizer | 1 x 3 | 3/3 | 100% (8 bins) | 100% / 100% / 99.0% | 1/1 |
+| 03 Host SPI | 2 x 3 | 6/6 | 100% (23 bins) | 96.2% / 98.3% / 99.0% | 4/4 |
+| 04 Memory + clock gate | 1 x 3 | 3/3 | 100% (9 bins) | 100% / 100% / 100% | none planted |
+| 05 Engine | 24 tests, up to 8 seeds | 82/83 (1 = issue I8) | 100% (128 bins) | 100% / 94.7% / 92.6% | 18/18 |
+| 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 96.1% / 79.9% / 85.6% | none planted |
+| 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 88.3% / 91.6% / 67.2% | none planted |
+
+Every cocotb test, coverage bin and planted bug has a UVM counterpart of the same name; the UVM benches add error cases (UART break, Ethernet bad frame check and runt frame, USB bad PID, FIFO overflow and underflow through the pins, restart during a byte, packet-buffer lending with host access). Engine and chip checks run the Python reference model every clock through a DPI-C bridge: 7.1 million checks in the engine bench and 6.0 million in the chip bench, with no mismatch other than issue I8.
+
+| Formal check | Method | Result |
+|---|---|---|
+| Clock gating equals the ungated RTL (slice) | two-copy miter | pass, bounded (8 steps) |
+| Outputs known after reset, FIFO words unreset | two-copy miter | pass, bounded (11 clocks after reset) |
+| Packet buffer and pins at the top (28 properties) | BMC and k-induction | proven |
+| FIFO: count, overflow, order | BMC and k-induction | proven |
+| Host SPI: writes only on complete words, error pulses, abort | BMC and k-induction | proven |
+| Clock gate glitch-free | BMC and k-induction | proven |
+| Engine for any program: event, restart, buffer rules | BMC and k-induction | proven |
+| Reachability | 39 covers including every opcode | all reached |
 
 ## Physical design
 
