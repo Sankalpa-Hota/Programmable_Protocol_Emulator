@@ -1,43 +1,43 @@
-%Warning-PINMISSING: /home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/src/pemu_cg.v:33:21: Instance has missing pin: 'VDD'
+%Warning-PINMISSING: /home/runner/work/PEMU/PEMU/src/pemu_cg.v:33:21: Instance has missing pin: 'VDD'
    33 |   sg13cmos5l_lgcp_1 u_icg (.CLK(clk), .GATE(en), .GCLK(gclk));
       |                     ^~~~~
-                     /home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/runs/wokwi/tmp/f5ce025dd1a44f579c1118d59af6e040.bb.v:602:43: ... Location of port declaration
+                     /home/runner/work/PEMU/PEMU/runs/wokwi/tmp/2875f98653e446a299b916e360d00778.bb.v:602:43: ... Location of port declaration
   602 | module sg13cmos5l_lgcp_1(GCLK, CLK, GATE, VDD, VSS);
       |                                           ^~~
                      ... For warning description see https://verilator.org/warn/PINMISSING?v=5.046
                      ... Use "/* verilator lint_off PINMISSING */" and lint_on around source to disable this message.
-%Warning-PINMISSING: /home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/src/pemu_cg.v:33:21: Instance has missing pin: 'VSS'
+%Warning-PINMISSING: /home/runner/work/PEMU/PEMU/src/pemu_cg.v:33:21: Instance has missing pin: 'VSS'
    33 |   sg13cmos5l_lgcp_1 u_icg (.CLK(clk), .GATE(en), .GCLK(gclk));
       |                     ^~~~~
-                     /home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/runs/wokwi/tmp/f5ce025dd1a44f579c1118d59af6e040.bb.v:602:48: ... Location of port declaration
+                     /home/runner/work/PEMU/PEMU/runs/wokwi/tmp/2875f98653e446a299b916e360d00778.bb.v:602:48: ... Location of port declaration
   602 | module sg13cmos5l_lgcp_1(GCLK, CLK, GATE, VDD, VSS);
       |                                                ^~~
-%Warning-WIDTHEXPAND: /home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/src/pemu_engine.v:123:70: Operator GTE expects 32 bits on the LHS, but LHS's SEL generates 4 bits.
-                                                                                                                                      : ... note: In instance 'tt_um_pemu_protocol_emulator.eng[3].u_slice.u_eng'
-  123 |   always @* for (nk = 0; nk < 16; nk = nk + 1) nmask[nk] = (arg[3:0] >= nk);
+%Warning-WIDTHEXPAND: /home/runner/work/PEMU/PEMU/src/pemu_engine.v:135:70: Operator GTE expects 32 bits on the LHS, but LHS's SEL generates 4 bits.
+                                                                          : ... note: In instance 'tt_um_pemu_protocol_emulator.eng[3].u_slice.u_eng'
+  135 |   always @* for (nk = 0; nk < 16; nk = nk + 1) nmask[nk] = (arg[3:0] >= nk);
       |                                                                      ^~
                       ... For warning description see https://verilator.org/warn/WIDTHEXPAND?v=5.046
                       ... Use "/* verilator lint_off WIDTHEXPAND */" and lint_on around source to disable this message.
-%Warning-WIDTHEXPAND: /home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/src/pemu_engine.v:220:54: Operator GT expects 32 bits on the LHS, but LHS's VARREF 'n' generates 5 bits.
-                                                                                                                                      : ... note: In instance 'tt_um_pemu_protocol_emulator.eng[3].u_slice.u_eng'
-  220 |       for (k = 0; k < 16; k = k + 1) lowmask[k] = (n > k);
+%Warning-WIDTHEXPAND: /home/runner/work/PEMU/PEMU/src/pemu_engine.v:233:54: Operator GT expects 32 bits on the LHS, but LHS's VARREF 'n' generates 5 bits.
+                                                                          : ... note: In instance 'tt_um_pemu_protocol_emulator.eng[3].u_slice.u_eng'
+  233 |       for (k = 0; k < 16; k = k + 1) lowmask[k] = (n > k);
       |                                                      ^
-%Warning-WIDTHTRUNC: /home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/src/pemu_engine.v:456:15: Operator ASSIGN expects 32 bits on the Assign RHS, but Assign RHS's SHIFTR generates 33 bits.
-                                                                                                                                     : ... note: In instance 'tt_um_pemu_protocol_emulator.eng[3].u_slice.u_eng'
-  456 |     shr32     = {1'b0, ((op == OP_OUT) ? {16'd0, osr_in} : {in_val, isr}) >> 1} >> arg[3:0];
+%Warning-WIDTHTRUNC: /home/runner/work/PEMU/PEMU/src/pemu_engine.v:476:15: Operator ASSIGN expects 32 bits on the Assign RHS, but Assign RHS's SHIFTR generates 33 bits.
+                                                                         : ... note: In instance 'tt_um_pemu_protocol_emulator.eng[3].u_slice.u_eng'
+  476 |     shr32     = {1'b0, ((op == OP_OUT) ? {16'd0, osr_in} : {in_val, isr}) >> 1} >> arg[3:0];
       |               ^
                      ... For warning description see https://verilator.org/warn/WIDTHTRUNC?v=5.046
                      ... Use "/* verilator lint_off WIDTHTRUNC */" and lint_on around source to disable this message.
-%Warning-UNUSEDSIGNAL: /home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/src/pemu_engine.v:228:18: Bits of function variable are not used: 'd'[15:0]
-                                                                                                                                       : ... note: In instance 'tt_um_pemu_protocol_emulator.eng[3].u_slice.u_eng'
-  228 |     reg   [31:0] d;
+%Warning-UNUSEDSIGNAL: /home/runner/work/PEMU/PEMU/src/pemu_engine.v:241:18: Bits of function variable are not used: 'd'[15:0]
+                                                                           : ... note: In instance 'tt_um_pemu_protocol_emulator.eng[3].u_slice.u_eng'
+  241 |     reg   [31:0] d;
       |                  ^
                        ... For warning description see https://verilator.org/warn/UNUSEDSIGNAL?v=5.046
                        ... Use "/* verilator lint_off UNUSEDSIGNAL */" and lint_on around source to disable this message.
-%Warning-UNUSEDSIGNAL: /home/runner/work/Jane_Street_Protocol_Emulator_ASIC/Jane_Street_Protocol_Emulator_ASIC/src/pemu_engine.v:799:15: Signal is not used: 'lvl_e'
-                                                                                                                                       : ... note: In instance 'tt_um_pemu_protocol_emulator.eng[3].u_slice.u_eng'
-  799 |   wire        lvl_e     = line_pend ? pins_out_r[out_base] : coder_lvl;    
+%Warning-UNUSEDSIGNAL: /home/runner/work/PEMU/PEMU/src/pemu_engine.v:835:15: Signal is not used: 'lvl_e'
+                                                                           : ... note: In instance 'tt_um_pemu_protocol_emulator.eng[3].u_slice.u_eng'
+  835 |   wire        lvl_e     = line_pend ? pins_out_r[ob_q] : coder_lvl;    
       |               ^~~~~
 - V e r i l a t i o n   R e p o r t: Verilator 5.046 2026-02-28 rev v5.046
-- Verilator: Built from 1.125 MB sources in 116 modules, into 1.510 MB in 6 C++ files needing 0.000 MB
-- Verilator: Walltime 0.180 s (elab=0.011, cvt=0.137, bld=0.000); cpu 0.180 s on 1 threads; allocated 36.496 MB
+- Verilator: Built from 0.994 MB sources in 116 modules, into 1.570 MB in 6 C++ files needing 0.000 MB
+- Verilator: Walltime 0.254 s (elab=0.015, cvt=0.197, bld=0.000); cpu 0.254 s on 1 threads; allocated 37.016 MB

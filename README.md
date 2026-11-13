@@ -92,10 +92,11 @@ python -m pemu sim examples/tutorial_pulse_tx.pasm --cfg set_base=0,set_count=1,
 | Fan-in | Removed the adders and subtractors that sat in front of shifter and mask select lines. Wide functions such as the 8-way source mux and the 16-bit compares synthesise to balanced trees. | Shallower select paths into the shifters |
 | Fan-out and buffering | Fan-out limited to 10 and transition time to 1.0 ns, with slew and capacitance repair after global routing. The buffer data for a second engine goes through a capture register so it does not load the critical instruction net. | The capture register removed 0.55 ns of repair buffering from the most critical SRAM output net |
 | Resource sharing and merging | One shift datapath serves both IN and OUT, one rotate-and-mask unit does every pin write (seven 16-bit crossbars became two), one right-justification shifter serves push. The 12 configuration clock gates of each engine were merged into one. | Fewer cells on the critical paths, and 44 fewer clock gates |
-| Clock gating | 64 latch-based clock gates cover 2,344 of the 2,525 flip-flops, grouped by function (instruction registers, timer, CRC, transmit coder, receive coder, configuration, FIFO words, buffer). The clock tree is level balanced through the gates. | 3.4 to 6 times lower power on every protocol |
+| Clock gating | 64 latch-based clock gates cover 2,344 of the 2,541 flip-flops, grouped by function (instruction registers, timer, CRC, transmit coder, receive coder, configuration, FIFO words, buffer). The clock tree is level balanced through the gates. | 3.4 to 6 times lower power on every protocol |
 | SRAM read gating | A memory reads only when the PC or the buffer pointer can change | No read energy while an engine waits |
 | Reset only where needed | FIFO data words carry no reset because a word is always written before it is read | Their clock gates open only on writes |
 | Shift-only arithmetic | The receive window is CLKDIV minus CLKDIV/4, a shift and one subtractor, instead of the exact form that also needs an incrementer | Same results from 5 to 10 clocks per bit with one adder less |
+| Stall checks on registers | The IN and OUT stall checks used to add the instruction's bit count to a counter and then compare. Each threshold is now worked out from registers ahead of time, so after the SRAM only one small compare is left. Pin writes are decoded beside the stall logic instead of after it. Proven equivalent with Yosys. | 10 fewer logic levels from the SRAM output to the pin registers, slow-corner setup slack from +0.33 to +1.15 ns, 1% less engine area |
 | Pipelining (evaluated) | A fetch register between SRAM and decode would remove the 5.4 ns SRAM delay from every path | Not used. It delays every jump, wait and pin event by one clock and adds about 64 flip-flops, and timing closed without it. |
 | One-hot encoding (evaluated) | Measured on the pin crossbar: a one-hot AND-OR form against the priority form, both synthesised and proven equal | Not used. The one-hot form came out 8% larger, and the only state machine has three shallow states. |
 | Timing-driven placement | Placement weighted by timing at a 20 ns clock, with a 0.5 ns setup margin for routing | 50 MHz met in every corner |
@@ -122,9 +123,9 @@ python -m pemu sim examples/tutorial_pulse_tx.pasm --cfg set_base=0,set_count=1,
 | 02 Synchronizer | 1 x 3 | 3/3 | 100% (8 bins) | 100% / 100% / 99.0% | 1/1 |
 | 03 Host SPI | 2 x 3 | 6/6 | 100% (23 bins) | 96.2% / 98.1% / 99.0% | 4/4 |
 | 04 Memory + clock gate | 1 x 3 | 3/3 | 100% (9 bins) | 100% / 100% / 100% | none planted |
-| 05 Engine | 24 tests, up to 8 seeds | 118/118 | 100% (128 bins) | 100% / 92.4% / 92.7% | 18/18 |
-| 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 96.1% / 78.1% / 85.3% | none planted |
-| 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 88.4% / 89.9% / 66.4% | none planted |
+| 05 Engine | 24 tests, up to 8 seeds | 82/82 | 100% (128 bins) | 99.2% / 93.0% / 91.3% | 18/18 |
+| 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 96.2% / 78.8% / 85.4% | none planted |
+| 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 89.6% / 90.2% / 66.7% | none planted |
 
 Every cocotb test, coverage bin and planted bug has a UVM counterpart of the same name; the UVM benches add error cases (UART break, Ethernet bad frame check and runt frame, USB bad PID, FIFO overflow and underflow through the pins, restart during a byte, packet-buffer lending with host access). Engine and chip checks run the Python reference model every clock through a DPI-C bridge: 7.1 million checks in the engine bench and 6.0 million in the chip bench, with no mismatch.
 
@@ -153,11 +154,11 @@ Every cocotb test, coverage bin and planted bug has a UVM counterpart of the sam
 | Number | Value |
 |---|---|
 | Die | 1,724 x 711 um (8x4 tiles) |
-| Standard cells | 32,390 cells, 441,900 um^2 |
-| Flip-flops | 2,525, of which 2,344 sit behind 64 clock gates |
+| Standard cells | 32,355 cells, 441,445 um^2 |
+| Flip-flops | 2,541, of which 2,344 sit behind 64 clock gates |
 | Program memory | 4 SRAM macros of 64 x 16 |
 | Utilisation | 41.6% |
-| Wire length | 2,206 mm |
+| Wire length | 2,193 mm |
 | Routing DRC errors | 0 |
 | Power on protocol traffic | 1.9 to 3.4 mW from the activity model (11.6 mW without gating) |
 
@@ -165,8 +166,8 @@ Every cocotb test, coverage bin and planted bug has a UVM counterpart of the sam
 
 | Corner | Setup slack | Hold slack |
 |---|---|---|
-| Slow (1.08 V, 125 C) | +0.33 ns | +0.64 ns |
-| Typical (1.20 V, 25 C) | +7.83 ns | +0.31 ns |
-| Fast (1.32 V, -40 C) | +12.04 ns | +0.12 ns |
+| Slow (1.08 V, 125 C) | +1.15 ns | +0.62 ns |
+| Typical (1.20 V, 25 C) | +8.28 ns | +0.27 ns |
+| Fast (1.32 V, -40 C) | +12.44 ns | +0.08 ns |
 
 All corners meet timing.

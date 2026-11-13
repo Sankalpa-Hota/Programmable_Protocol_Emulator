@@ -6,4 +6,4 @@ files: stubs.v work/project_f.v ../../src/pemu_sync.v ../../src/pemu_imem.v ../.
 ##   0:00:00  Temporal induction successful.
 ##   0:00:00  Status: PASSED
 exit: 0
-time: 8 s
+time: 2 s

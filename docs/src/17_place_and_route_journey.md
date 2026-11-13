@@ -178,6 +178,8 @@ Combining the PPA work of 18 with the packet buffer and Manchester receive of 19
 
 The final build with the r3 settings (GitHub run 43380493692) passes everything: GDS, precheck, gate-level test, LVS, 0 routing DRC. Setup slack is +0.33 / +7.83 / +12.04 ns and hold slack +0.64 / +0.31 / +0.12 ns (slow, typical, fast). It has 32,390 standard cells (441,859 um^2), 2,525 flip-flops and 2,206 mm of wire. Lowering density spread the Metal3 hot spots without losing timing, where lowering only the derate or the hold margin did not. The reports are in `results/`, and the layout is published by the `viewer` job on the project's GitHub Pages site.
 
+The parameterised RTL with the I8 fix (branch `param`) then failed the slow corner twice, by 1.49 and 0.69 ns, on the SRAM-to-pin-register path. Raising the placement setup margin from 0.5 to 0.9 ns changed nothing, so the fix went into the RTL: the stall thresholds were moved onto registers, 10 logic levels shorter. GitHub run 43494829944 passes everything with setup slack +1.15 / +8.28 / +12.44 ns, 441,445 um^2 and 2,193 mm of wire, and it is the design of record.
+
 ## 7. Everything we tried, in one table
 
 | # | What | Why we tried it | Result | Kept? |

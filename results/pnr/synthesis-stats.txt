@@ -5,46 +5,45 @@
         +----------Local Count, excluding submodules.
         |        +-Local Area, excluding submodules.
         |        | 
-    25689        - wires
-    25724        - wire bits
-     2882        - public wires
-     2917        - public wire bits
+    25620        - wires
+    25655        - wire bits
+     2898        - public wires
+     2933        - public wire bits
         8        - ports
        43        - port bits
-    25645 3.43E+05 cells
+    25576 3.43E+05 cells
         4        -   RM_IHPSG13_1P_64x16_c2
-      415 5.27E+03   sg13cmos5l_a21o_1
-     3400  30844.8   sg13cmos5l_a21oi_1
-      500   7257.6   sg13cmos5l_a221oi_1
-     1507 1.63E+04   sg13cmos5l_a22oi_1
-      607 5.51E+03   sg13cmos5l_and2_1
-      101 1.28E+03   sg13cmos5l_and3_1
-       64  928.973   sg13cmos5l_and4_1
+      398 5.05E+03   sg13cmos5l_a21o_1
+     3374 3.06E+04   sg13cmos5l_a21oi_1
+      483 7.01E+03   sg13cmos5l_a221oi_1
+     1831 1.99E+04   sg13cmos5l_a22oi_1
+      688 6.24E+03   sg13cmos5l_and2_1
+      110  1.4E+03   sg13cmos5l_and3_1
+       56  812.851   sg13cmos5l_and4_1
         1    7.258   sg13cmos5l_buf_1
-     2525 1.24E+05   sg13cmos5l_dfrbpq_1
-      937  5.1E+03   sg13cmos5l_inv_1
+     2541 1.24E+05   sg13cmos5l_dfrbpq_1
+      833 4.53E+03   sg13cmos5l_inv_1
        64 1.74E+03   sg13cmos5l_lgcp_1
-      793 1.44E+04   sg13cmos5l_mux2_1
-      178 6.78E+03   sg13cmos5l_mux4_1
-     2139 1.55E+04   sg13cmos5l_nand2_1
-      677 6.14E+03   sg13cmos5l_nand2b_1
-      583 5.29E+03   sg13cmos5l_nand3_1
-       51  647.741   sg13cmos5l_nand3b_1
-      251 2.73E+03   sg13cmos5l_nand4_1
-     3164  2.3E+04   sg13cmos5l_nor2_1
-      374 3.39E+03   sg13cmos5l_nor2b_1
-      547 4.96E+03   sg13cmos5l_nor3_1
-      122 1.33E+03   sg13cmos5l_nor4_1
-     2972  2.7E+04   sg13cmos5l_o21ai_1
-      234 2.12E+03   sg13cmos5l_or2_1
-       58  736.646   sg13cmos5l_or3_1
-       19  275.789   sg13cmos5l_or4_1
-     2529 1.84E+04   sg13cmos5l_tiehi
-      494 7.17E+03   sg13cmos5l_xnor2_1
-      335 4.86E+03   sg13cmos5l_xor2_1
+      824  1.5E+04   sg13cmos5l_mux2_1
+      142 5.41E+03   sg13cmos5l_mux4_1
+     2019 1.47E+04   sg13cmos5l_nand2_1
+      606  5.5E+03   sg13cmos5l_nand2b_1
+      562  5.1E+03   sg13cmos5l_nand3_1
+       63   800.15   sg13cmos5l_nand3b_1
+      216 2.35E+03   sg13cmos5l_nand4_1
+     3209 2.33E+04   sg13cmos5l_nor2_1
+      406 3.68E+03   sg13cmos5l_nor2b_1
+      587 5.33E+03   sg13cmos5l_nor3_1
+      128 1.39E+03   sg13cmos5l_nor4_1
+     2765 2.51E+04   sg13cmos5l_o21ai_1
+      222 2.01E+03   sg13cmos5l_or2_1
+       38   482.63   sg13cmos5l_or3_1
+       10  145.152   sg13cmos5l_or4_1
+     2545 1.85E+04   sg13cmos5l_tiehi
+      551    8E+03   sg13cmos5l_xnor2_1
+      300  4354.56   sg13cmos5l_xor2_1
 
    Area for cell type \RM_IHPSG13_1P_64x16_c2 is unknown!
 
-   Chip area for module '\tt_um_pemu_protocol_emulator': 342623.320200
-     of which used for sequential elements: 123696.720000 (36.10%)
-
+   Chip area for module '\tt_um_pemu_protocol_emulator': 342756.225000
+     of which used for sequential elements: 124480.540800 (36.32%)

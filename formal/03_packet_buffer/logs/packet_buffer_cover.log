@@ -4,22 +4,24 @@ files: stubs.v work/project_f.v ../../src/pemu_sync.v ../../src/pemu_imem.v ../.
 ##   0:00:00  Checking cover reachability in step 0..
 ##   0:00:00  Checking cover reachability in step 1..
 ##   0:00:00  Checking cover reachability in step 2..
-##   0:00:00  Reached cover statement in step 2 at tt_um_pemu_protocol_emulator: top_internal.vh:21.9-21.42 ($top_internal.vh:21$cover$842)
-##   0:00:00  Reached cover statement in step 2 at tt_um_pemu_protocol_emulator: top_internal.vh:21.9-21.42 ($top_internal.vh:21$cover$861)
-##   0:00:00  Reached cover statement in step 2 at tt_um_pemu_protocol_emulator: top_internal.vh:21.9-21.42 ($top_internal.vh:21$cover$880)
-##   0:00:00  Reached cover statement in step 2 at tt_um_pemu_protocol_emulator: top_internal.vh:21.9-21.42 ($top_internal.vh:21$cover$899)
+##   0:00:00  Reached cover statement in step 2 at tt_um_pemu_protocol_emulator: top_internal.vh:21.9-21.42 ($top_internal.vh:21$cover$729)
+##   0:00:00  Reached cover statement in step 2 at tt_um_pemu_protocol_emulator: top_internal.vh:21.9-21.42 ($top_internal.vh:21$cover$748)
+##   0:00:00  Reached cover statement in step 2 at tt_um_pemu_protocol_emulator: top_internal.vh:21.9-21.42 ($top_internal.vh:21$cover$767)
+##   0:00:00  Reached cover statement in step 2 at tt_um_pemu_protocol_emulator: top_internal.vh:21.9-21.42 ($top_internal.vh:21$cover$786)
 ##   0:00:00  Writing trace to VCD file: work/packet_buffer_cov.vcd
 ##   0:00:00  Checking cover reachability in step 2..
 ##   0:00:00  Checking cover reachability in step 3..
-##   0:00:00  Reached cover statement in step 3 at tt_um_pemu_protocol_emulator: top_internal.vh:22.9-22.37 ($top_internal.vh:22$cover$863)
-##   0:00:00  Reached cover statement in step 3 at tt_um_pemu_protocol_emulator: top_internal.vh:22.9-22.37 ($top_internal.vh:22$cover$901)
+##   0:00:00  Reached cover statement in step 3 at tt_um_pemu_protocol_emulator: top_internal.vh:22.9-22.37 ($top_internal.vh:22$cover$769)
 ##   0:00:00  Writing trace to VCD file: work/packet_buffer_cov.vcd
 ##   0:00:00  Checking cover reachability in step 3..
-##   0:00:00  Reached cover statement in step 3 at tt_um_pemu_protocol_emulator: top_internal.vh:22.9-22.37 ($top_internal.vh:22$cover$844)
+##   0:00:00  Reached cover statement in step 3 at tt_um_pemu_protocol_emulator: top_internal.vh:22.9-22.37 ($top_internal.vh:22$cover$731)
 ##   0:00:00  Writing trace to VCD file: work/packet_buffer_cov.vcd
 ##   0:00:00  Checking cover reachability in step 3..
-##   0:00:00  Reached cover statement in step 3 at tt_um_pemu_protocol_emulator: top_internal.vh:22.9-22.37 ($top_internal.vh:22$cover$882)
+##   0:00:00  Reached cover statement in step 3 at tt_um_pemu_protocol_emulator: top_internal.vh:22.9-22.37 ($top_internal.vh:22$cover$750)
+##   0:00:00  Writing trace to VCD file: work/packet_buffer_cov.vcd
+##   0:00:00  Checking cover reachability in step 3..
+##   0:00:00  Reached cover statement in step 3 at tt_um_pemu_protocol_emulator: top_internal.vh:22.9-22.37 ($top_internal.vh:22$cover$788)
 ##   0:00:00  Writing trace to VCD file: work/packet_buffer_cov.vcd
 ##   0:00:00  Status: PASSED
 exit: 0
-time: 5 s
+time: 3 s

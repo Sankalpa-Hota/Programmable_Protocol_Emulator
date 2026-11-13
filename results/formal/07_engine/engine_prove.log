@@ -7,4 +7,4 @@ files: engine_props.sv work/pemu_engine_f.v ../../src/pemu_fifo.v ../../src/pemu
 ##   0:00:00  Temporal induction successful.
 ##   0:00:00  Status: PASSED
 exit: 0
-time: 7 s
+time: 3 s

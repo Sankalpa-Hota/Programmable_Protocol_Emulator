@@ -27,7 +27,7 @@ Two words used below: the **reference model** (`sw/pemu/iss.py`) is a Python mod
 | I4 | `pemu_engine` clock divider | `tb/06_system` `test_uart_rx` | Restart preloads the divider, first instruction on the next clock |
 | I5 | engine PULL, `spi_target_mode0` program | `tb/06_system` `test_spi_target` | Non-blocking PULL from an empty FIFO leaves the OSR marked empty |
 | I6 | Manchester receive, first design | `tb/03_engine` `test_coder_manchester_rx`, stream 1% slow | Bits taken at the mid-bit edge with a 3/4-bit window; 5 clocks per bit for receive |
-| I8 | TX coder line level after a raw pin write | `uvm/05_engine` `test_sv_random` seed 4 | One flop: capture the written level in the write clock |
+| I8 | TX coder line level after a raw pin write | `uvm/05_engine` `test_sv_random` seed 4 | Keep the OUT_BASE of the write in a 4-bit register and read the pin register one clock later |
 | I7 | Ethernet receive program | engine model sweep, stream 1% fast | Read 8 bits at a time; end-of-frame zero fill covers the ISR |
 | PD1 | LibreLane synthesis / placement | GitHub Actions `gds` job | Exclude all I/O cells from synthesis and PnR |
 | PD2 | `pemu_engine` line coder, flow timing settings | GitHub Actions `gds` job, slow-corner STA | Line level read from the pin register one clock later; 28 ns slow-corner sign-off; 1 ns slew limit and 0.5 ns setup margin in repair; slew/cap repair after global routing |
@@ -198,7 +198,7 @@ Found by the UVM constrained-random engine test (`test_sv_random`, seed 4), not 
 
 Impact: only a program that rewrites OUT_BASE in the clock right after a raw write. No protocol program does this.
 
-Fix: a 4-bit register `ob_q` keeps the OUT_BASE of the raw write, and in the next clock `line_e` and `lvl_e` read `pins_out_r[ob_q]`, which holds the written pins. Capturing the level directly from `nx_pout` failed slow-corner setup by 1.49 ns in the flow, because it hung the pin-write logic and a 16-way mux off the SRAM output. The reference model already had the right behaviour and is unchanged. Seed 4 now passes, the full UVM regression passes, and Yosys proves the rest of the design equal to the previous RTL with only this change applied.
+Fix: a 4-bit register `ob_q` keeps the OUT_BASE of the raw write, and in the next clock `line_e` and `lvl_e` read `pins_out_r[ob_q]`, which holds the written pins. Capturing the level directly from `nx_pout` failed slow-corner setup by 1.49 ns in the flow, because it hung the pin-write logic and a 16-way mux off the SRAM output. With the register form the miss fell to 0.69 ns, and the rest was closed by shortening the stall logic on the same path (14, section on the param build). The reference model already had the right behaviour and is unchanged. Seed 4 now passes, the full UVM regression passes, and Yosys proves the rest of the design equal to the previous RTL with only this change applied.
 
 ## PD1. Synthesis used an I/O pad cell as a buffer inside the core
 

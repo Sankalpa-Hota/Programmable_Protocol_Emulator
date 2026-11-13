@@ -9,8 +9,7 @@
   reg        f_in;
   reg [1:0]  f_ahead;
   reg [15:0] f_val;
-  wire [15:0] f_slot = ((rd_ptr + f_ahead) == 2'd0) ? word0 : ((rd_ptr + f_ahead) == 2'd1) ? word1 :
-                       ((rd_ptr + f_ahead) == 2'd2) ? word2 : word3;
+  wire [15:0] f_slot = words[rd_ptr + f_ahead];
   always @(posedge clk) begin
     if (!rst_n || clear) begin
       f_in <= 0; f_ahead <= 0;

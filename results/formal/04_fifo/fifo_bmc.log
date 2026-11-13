@@ -43,4 +43,4 @@ files: fifo_props.sv work/pemu_fifo_f.v ../../src/pemu_cg.v
 ##   0:00:00  Checking assertions in step 19..
 ##   0:00:00  Status: PASSED
 exit: 0
-time: 2 s
+time: 3 s
