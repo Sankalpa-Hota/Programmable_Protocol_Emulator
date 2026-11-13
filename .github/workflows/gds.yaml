@@ -35,7 +35,7 @@ jobs:
             echo "== flow steps present"; ls $W 2>/dev/null | grep -E '^[0-9]+-' | tail -70
             echo "== error.log"; head -80 $W/error.log 2>/dev/null
             echo "== flow.log tail"; tail -60 $W/flow.log 2>/dev/null
-            echo "== synthesis"; grep -h -E "Chip area|Number of cells" $W/*-yosys-synthesis/results/stat.rpt 2>/dev/null | tail -4
+            echo "== synthesis"; grep -h -E "Chip area|Number of cells" $W/*-yosys-synthesis/reports/stat.rpt 2>/dev/null | tail -4
             echo "== floorplan utilisation"; grep -h -E "IFP-0102|IFP-0104" $W/*-openroad-floorplan/*.log 2>/dev/null | tail -3
             echo "== global placement overflow"; grep -h -E "GPL-0041|GPL-0042|GPL-0019|GPL-0047" $W/*-openroad-globalplacement/*.log 2>/dev/null | tail -12
             echo "== global routing congestion"; grep -h -A12 "Final congestion report" $W/*-openroad-globalrouting/*.log 2>/dev/null | head -30
