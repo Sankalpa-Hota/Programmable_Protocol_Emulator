@@ -23,3 +23,5 @@ uvm/*/obj_dir*
 uvm/*/build.log
 uvm/*/logs/*.cov.dat
 uvm/*/coverage.dat
+docs/waves/build
+docs/waves/build.log

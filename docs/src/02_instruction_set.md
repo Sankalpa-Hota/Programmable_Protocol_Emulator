@@ -79,6 +79,10 @@ Stalls until the condition holds.
 
 Edges are judged at tick granularity, and pins are seen through the two-flop synchronizer (2 to 3 clocks late).
 
+The waveform below is from RTL simulation of the whole chip (`docs/waves`): `wait 1 edge 0` on pin 11, then `set pins, 1 [3]` and `set pins, 0`. The output rises 3 clocks after the input edge: 2 for the input synchronizer and 1 for the WAIT to complete. It stays high for the 4 ticks of `set pins, 1 [3]`.
+
+![wait on a rising edge](../img/waves/wait_edge.svg)
+
 ### IN src, n (OP 2)
 
 Shifts n bits (1 to 16) of a source into the ISR. With `IN_RIGHT = 1` the bits enter at the top and the ISR shifts right; with `IN_RIGHT = 0` they enter at the bottom and it shifts left. The ISR count increases by n (saturating at 16).
@@ -203,6 +207,10 @@ x    | =..=...=...=...=...=...= | 7 6 5 4 3 2 1
 MOSI | 011111111000000000000000
 SCK  | 000110011001100110011001
 ```
+
+The same rule on the RTL, from `docs/waves`: a four-instruction loop with one side-set bit. Each instruction holds its side-set value for 1 + delay ticks. The PC row is the engine's PC register, which already points at the next instruction while a delay runs.
+
+![side-set and delay on the RTL](../img/waves/sideset_delay.svg)
 
 ## The assembler
 

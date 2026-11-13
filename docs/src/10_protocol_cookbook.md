@@ -97,7 +97,11 @@ The host pushes one byte per word with `Chip.push_flow(0, data)`. Nothing comes 
 
 ### Waveform
 
-At 1 Mbaud (`CLKDIV` 5, tick 120 ns, bit 960 ns), in this window the byte 0x55 is sent: column 1 is the start bit, columns 2 to 9 are the data bits 1, 0, 1, 0, 1, 0, 1, 0 (LSB first) and column 10 is the stop bit. Source: `tb/06_system/logs/test_uart_tx_s1_wave.txt`, 978250 to 988810 ns, one column per 960 ns.
+RTL simulation of the whole chip (`docs/waves`), with the program loaded over the host SPI port and 0xA5 pushed into the TX FIFO:
+
+![UART TX on the RTL](../img/waves/uart_tx.svg)
+
+The text waveform below is from the system bench. At 1 Mbaud (`CLKDIV` 5, tick 120 ns, bit 960 ns), in this window the byte 0x55 is sent: column 1 is the start bit, columns 2 to 9 are the data bits 1, 0, 1, 0, 1, 0, 1, 0 (LSB first) and column 10 is the stop bit. Source: `tb/06_system/logs/test_uart_tx_s1_wave.txt`, 978250 to 988810 ns, one column per 960 ns.
 
 ```wave
 tx     | 101010101011
@@ -325,6 +329,10 @@ A stalled instruction still applies its side-set value. So when the host is late
 The host pushes the header `len(frame) - 1` and then the bytes with `push_flow(2, ...)`, and pops one word per byte. Example from the test: push `[2, 0x9F, 0x00, 0x5A]`, pop `[0x3C, 0xA5, 0x96]`.
 
 ### Waveforms
+
+Mode 0 on the RTL (`docs/waves`), one byte 0xA5 after the header word:
+
+![SPI mode 0 on the RTL](../img/waves/spi_mode0.svg)
 
 Mode 0, first byte 0x9F (1001 1111): MOSI shows bit 7 in column 1, SCK rises in columns 2, 4, 6 and so on (the device samples there), and MISO carries the device's 0x3C (0011 1100) from column 5. Source: `tb/06_system/logs/test_spi_modes_s1_wave.txt`, 108290 to 111690 ns, one column per 200 ns (2 ticks).
 

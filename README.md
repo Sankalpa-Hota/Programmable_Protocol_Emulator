@@ -37,6 +37,27 @@ The RTL is parameterised on the top module (`src/project.v`). The defaults are t
 
 Local synthesis (typical corner, standard cells only): default 334,216 um^2; two engines with 8-word FIFOs 188,833 um^2 (-43%); no packet buffer, line coder or CRC and an 8-bit divider 286,947 um^2 (-14%).
 
+## Programming PEMU
+
+A protocol is a short program in PEMU assembly. The tools are plain Python with no dependencies.
+
+```
+cd sw
+python -m pemu asm examples/uart_tx.pasm                        # assemble and list
+python -m pemu sim examples/tutorial_pulse_tx.pasm --cfg set_base=0,set_count=1,own=1,out_right=1 \
+       --push 0xA5 --cycles 120 --vcd pulse.vcd                 # simulate one engine, open in GTKWave
+```
+
+| Start here | What it is |
+|---|---|
+| [Write a protocol in 10 minutes](docs/QUICKSTART.md) | A new protocol from an empty file to a checked waveform |
+| [Instruction set quick reference](docs/ISA_QUICKREF.md) | Every instruction, its encoding and an example |
+| [Example programs](sw/examples) | 19 tested programs: UART, SPI, I2C, JTAG, PS/2, WS2812, USB, Ethernet |
+| [Protocol cookbook](docs/src/10_protocol_cookbook.md) | How each example works, line by line |
+| [Waveforms](docs/img/waves) | From Verilator simulation of the whole chip, regenerated with `make` in `docs/waves` |
+
+![UART TX on the RTL](docs/img/waves/uart_tx.svg)
+
 ## What is new in the design
 
 | Feature | What it does |
