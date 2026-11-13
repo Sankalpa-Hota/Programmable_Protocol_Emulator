@@ -209,6 +209,54 @@ Next runs, same RTL, one or two settings each:
 
 If none routes cleanly through detailed routing, the next step is in the RTL: measure, then cut, the horizontal wiring that the configuration-gate change and the buffer buses add.
 
+### 5.6 Routing variants and per-protocol power (`ppa-v2`)
+
+| Branch | Change | Result |
+|---|---|---|
+| `ppa-v2-r1` | `GRT_ADJUSTMENT` 0.2 | routes; setup violation at the slow corner |
+| `ppa-v2-r2` | r1 + hold margin 0.05 | routes; setup violation at the slow corner |
+| `ppa-v2-r3` | r1 + `PL_TARGET_DENSITY_PCT` 40 | **completes the flow**: setup slack 0.326 ns (slow corner), hold 0.115 ns, route DRC 0, 2 antenna nets |
+
+Lowering the routing derate removed the Metal3 overflow in all three runs, so congestion was the blocker. Only the spread placement (r3) also kept timing. Precheck and the gate-level test of r3 did not run: the CI jobs were not started.
+
+`ppa-v2-r3` against run 16: setup slack 0.326 against 0.915 ns, skew 0.71 against 0.41 ns, standard-cell area 441,900 against 419,200 um^2 (+5.4%), wirelength 2,206 against 1,784 mm. Flow power without activity data is 9.78 mW (`ppa-cg-sram`: 10.50 mW). The flow's max-slew and max-cap counts (2,165 and 21) are warnings that run 16 also has (1,296 and 12).
+
+Clock tree of r3 (`scripts/clock_tree_analysis.py`): 64 gates, 117 buffers before any gate (run 16: 372), 800 below gates, 10 levels. The single configuration gate per slice drives 224 buffers for 612 flops: the tree re-forms, and no buffers are saved against 12 smaller gates (200 buffers). Its gain is 44 fewer gates and lower flow power.
+
+**Power per protocol** (`scripts/power_model_v2.py`, activity of every system test from the GitHub activity job, r3 tree, 50 MHz):
+
+| Workload | run 16 (mW) | `ppa-v2` (mW) | Saving |
+|---|---|---|---|
+| I2C EEPROM | 11.60 | 1.94 | 6.0x |
+| SPI (4 modes), UART RX, UART TX | 11.60 | 1.96-1.98 | 5.9x |
+| JTAG | 11.60 | 2.00 | 5.8x |
+| USB low speed send / receive | 11.60 | 2.07 / 2.20 | 5.6x / 5.3x |
+| 10BASE-T burst / from buffer | 11.60 | 2.09 / 2.42 | 5.6x / 4.8x |
+| 10BASE-T link pulses / receive / loopback | 11.60 | 2.20 / 2.53 / 2.81 | 5.3x / 4.6x / 4.1x |
+| four engines, random programs | 11.60 | 2.13 | 5.5x |
+| SPI target | 11.60 | 2.96 | 3.9x |
+| PS/2 receive | 11.60 | 3.42 | 3.4x |
+| every gate open, every memory reading | 11.60 | 15.91 | +37% |
+
+The saving by gate group, averaged over the 18 workloads:
+
+| Gate group | Share |
+|---|---|
+| configuration registers | 23.7% |
+| instruction registers | 20.6% |
+| FIFO data words | 18.4% |
+| SRAM read gating | 15.3% |
+| CRC | 6.3% |
+| TX coder | 4.3% |
+| timer | 4.3% |
+| RX coder | 3.4% |
+| buffer capture | 2.2% |
+| buffer pointer | 1.5% |
+
+The timer and divider group is open 65% to 90% of cycles on most protocols, because it runs whenever its engine is enabled. It is the clearest target for module-level gating in the next round: it could run only when the program uses the timer or the divider is above 0.
+
+**Status:** r3 routes and meets timing, but it is 5.4% larger than run 16 and has a third of its setup slack. It does not yet meet the criteria for a merge. Next, the area and slack: find what the 22,700 um^2 over run 16 is (cells, buffers, repair), and what the slow-corner worst path is now.
+
 ## 6. Parameterisation (next, on top of the chosen PPA design)
 
 Every size in the RTL becomes a Verilog parameter with today's value as the default, so the tape-out build does not change but a testbench can build and check other versions: number of engines, FIFO depth, program-memory depth and PC width, register and shift width, divider and timer width, CRC width, and switches for clock gating, SRAM read gating and the program-memory implementation (IHP SRAM or flip-flops). The top-level testbenches pass the parameters, and the reference model reads the same values, so any combination runs in lock step. A formal equivalence check proves the default build equal to the current design. Fixed limits are documented: the IHP SRAM macro is 64 x 16 and the Tiny Tapeout tile has 24 pins, so larger memories use the flip-flop memory and more pins need another tile. A FIFO-depth parameter is also the simplest form of the Ethernet buffer options in 19 Stretch goals.
