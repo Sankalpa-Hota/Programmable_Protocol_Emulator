@@ -1,0 +1,32 @@
+workload                        run16   ppa-v2  saving
+eth10_link_pulses              11.60     2.20    5.9x
+eth10_loopback                 11.60     2.81    4.5x
+eth10_rx_buf                   11.60     2.53    5.0x
+eth10_tx                       11.60     2.09    6.3x
+eth10_tx_buf                   11.60     2.42    5.3x
+four_engines_random            11.60     2.13    6.1x
+i2c_eeprom                     11.60     1.94    6.8x
+jtag                           11.60     2.00    6.6x
+ps2_rx                         11.60     3.42    3.6x
+spi_modes                      11.60     1.98    6.7x
+spi_target                     11.60     2.96    4.2x
+uart_autobaud                  11.60     2.25    5.7x
+uart_concurrent_loopback       11.60     2.07    6.3x
+uart_rx                        11.60     1.96    6.7x
+uart_tx                        11.60     1.97    6.7x
+usb_ls_rx                      11.60     2.20    5.9x
+usb_ls_tx                      11.60     2.07    6.3x
+ws2812                         11.60     2.11    6.2x
+peak, every gate open and every memory reading: 15.91 mW (run 16: 11.60 mW)
+share of the saving by gate group (average over the workloads):
+  cfg               23.7%
+  en_ins            20.6%
+  fifo words        18.4%
+  SRAM reads        15.3%
+  en_crc             6.3%
+  en_txc             4.3%
+  en_tmr             4.3%
+  en_rxc             3.4%
+  buffer capture     2.2%
+  en_buf             1.5%
+(mW at 50 MHz)
