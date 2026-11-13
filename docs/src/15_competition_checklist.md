@@ -38,7 +38,7 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 |---|---|---|
 | Public repo link | GitHub, public | done |
 | RTL | `src/` | done |
-| Tests | `tb/` (cocotb: block, engine, chip and system levels, 125 runs), `uvm/` (UVM benches), `formal/`, `test/` (template test, also used for gate level) | done: cocotb 125 runs, UVM 7 benches (167 of 168 runs pass, open issue I8), formal 8 items |
+| Tests | `tb/` (cocotb: block, engine, chip and system levels, 125 runs), `uvm/` (UVM benches), `formal/`, `test/` (template test, also used for gate level) | done: cocotb 125 runs, UVM 7 benches (183 of 183 runs pass), formal 8 items |
 | Passing GDS / precheck from the Tiny Tapeout flow | Final build (GitHub run 43380493692): GDS, precheck (all checks), gate-level test and LVS pass; reports in `results/` | done |
 | Architecture and instruction set documentation | 01 Architecture, 02 Instruction set and the per-block documents, built into PDFs | done |
 | Assembler or toolchain with example programs | `sw/pemu/asm.py`, reference model `sw/pemu/iss.py`, 20 example programs in `sw/examples/` | done |
