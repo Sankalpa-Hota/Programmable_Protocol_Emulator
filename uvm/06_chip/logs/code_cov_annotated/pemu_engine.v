@@ -217,11 +217,11 @@
           // ------------------------------------------------------------------
           // helpers
           // ------------------------------------------------------------------
- 2954274   function [15:0] rev16;
+ 3466301   function [15:0] rev16;
             input [15:0] v;
- 2954274     integer k;
- 2954274     begin
- 47268384       for (k = 0; k < 16; k = k + 1) rev16[k] = v[15-k];
+ 3466301     integer k;
+ 3466301     begin
+ 55460816       for (k = 0; k < 16; k = k + 1) rev16[k] = v[15-k];
             end
           endfunction
         
@@ -295,6 +295,11 @@
 %000000   wire        tx_pop    = tx_emit && !stuff_due;
 ~094356   wire        tx_bit    = stuff_due ? ~tlast : cbuf[0];
 %000000   wire [4:0]  c_base    = ccnt - {4'd0, tx_pop};
+          // stall compares against n = arg + 1, with the arithmetic moved onto the registers so the
+          // instruction field only meets one comparator
+ 000411   wire [5:0]  push_k    = {1'b0, push_th} - {1'b0, isr_cnt} - 6'd1;       // IN reaches push_th when arg >= push_k
+ 002591   wire        push_now  = push_k[5] || ({2'd0, arg[3:0]} >= push_k);
+%000000   wire        ser_full  = c_base[4] || ({1'b0, arg[3:0]} >= (5'd16 - c_base));   // c_base + n > 16
 ~3546856   wire [15:0] b_base    = tx_pop ? (cbuf >> 1) : cbuf;
         
  021952   wire        rx_s      = pins_in[in_base];
@@ -392,10 +397,12 @@
  000065   reg        ev_arm_wr;            // SET EVENT
  000008   reg        ev_arm_val;
  001253   reg        pw_en;
- 000752   reg        pw_dir;
- 000689   reg [15:0] pw_val;
- 000572   reg [3:0]  pw_base;
- 000831   reg [4:0]  pw_n;
+ 001948   reg        pw_dir;
+ 002221   reg [15:0] pw_val;
+ 000473   reg [15:0] out_val;              // OUT value, for the pin-write unit
+ 129307   reg [15:0] mov_val;              // MOV value, for the pin-write unit
+ 004252   reg [3:0]  pw_base;
+ 004454   reg [4:0]  pw_n;
         
  3546856   always @* begin
  3546856     done           = 1'b0;
@@ -469,6 +476,13 @@
  3546856     shl32     = {15'd0, (op == OP_OUT) ? osr_in : isr, 1'b0} << arg[3:0];
  3546856     shr32     = {1'b0, ((op == OP_OUT) ? {16'd0, osr_in} : {in_val, isr}) >> 1} >> arg[3:0];
  3546856     wire_bits = out_right ? (osr_in & nmask) : (rev16(osr_in) & nmask);
+ 3546856     out_val   = out_right ? (osr_in & nmask) : shl32[31:16];
+ 3546856     case (arg[5:4])
+ 496218       2'd1:    mov_val = ~src_v;
+ 431515       2'd3:    mov_val = (arg[2:0] == 3'd6) ? {11'd0, isr_cnt} : (arg[2:0] == 3'd7) ? {11'd0, osr_cnt} : src_v;
+ 512027       2'd2:    mov_val = rev16(src_v);
+ 2107096       default: mov_val = src_v;
+            endcase
  3546856     push_raw  = 16'd0;
  3546856     push_cnt  = 5'd0;
         
@@ -541,10 +555,10 @@
  004262           need_crc = crc_on_in || (arg[8:6] == 3'd5);
  000006           if (need_crc && crc_busy) begin
  000006             done = 1'b0;
-%000000           end else if (rx_code && (arg[8:6] == 3'd0) && (rcnt < nbit)) begin
+%000000           end else if (rx_code && (arg[8:6] == 3'd0) && (rcnt <= {1'b0, arg[3:0]})) begin
 %000000             done = 1'b0;                              // wait for enough decoded bits
         `ifndef BUG_AUTOPUSH_NO_STALL
- 003644           end else if (autopush && (cnt_sum >= push_th) && rx_full) begin
+ 003644           end else if (autopush && push_now && rx_full) begin
  003644             done = 1'b0;
         `endif
  000612           end else begin
@@ -558,7 +572,7 @@
 %000000               crc_load_bits = val;
 %000000               crc_load_n    = nbit;
                     end
- 000598             if (autopush && (cnt_sum >= push_th)) begin
+ 000598             if (autopush && push_now) begin
  000014               rx_push_eng  = 1'b1;
  000014               push_raw     = isr_s;
  000014               push_cnt     = cnt_sum;
@@ -587,7 +601,7 @@
  033197             done = 1'b0;
  000021           end else if (need_crc && crc_busy) begin
  000021             done = 1'b0;
-~001365           end else if (tx_on && (arg[8:6] == 3'd0) && (({1'b0, c_base} + {1'b0, nbit}) > 6'd16)) begin
+~001365           end else if (tx_on && (arg[8:6] == 3'd0) && ser_full) begin
 %000000             done = 1'b0;                              // serializer full
  001365           end else begin
  001365             done = 1'b1;
@@ -609,16 +623,13 @@
 %000000                   tx_app      = 1'b1;
 %000000                   tx_app_bits = wire_bits;
 %000000                   tx_app_n    = nbit;
- 000199                 end else begin
- 000199                   pw_en = 1'b1; pw_val = val; pw_base = out_base; pw_n = nbit;
                         end
                       end
  000088               3'd1: nx_x = val;
  000055               3'd2: nx_y = val;
- 000070               3'd4: begin pw_en = 1'b1; pw_dir = 1'b1; pw_val = val; pw_base = out_base; pw_n = nbit; end
  000057               3'd5: nx_pc = val[5:0];
  000252               3'd6: begin nx_isr = val; nx_isr_cnt = nbit; end
- 000644               default: ;
+ 000714               default: ;
                     endcase
                   end
                 end
@@ -681,14 +692,13 @@
 ~002740             if (tx_on && (mov_dst == 3'd0)) tx_raw = 1'b1;
  002740             done = 1'b1;
  002740             case (mov_dst)
- 000176               3'd0: begin pw_en = 1'b1; pw_val = val; pw_base = out_base; pw_n = out_count; end
  000039               3'd1: nx_x = val;
  000780               3'd2: nx_y = val;
  000163               3'd3: nx_crc = {((arg[5:4] == 2'd1) ? 16'hFFFF : 16'h0000), val} & crc_mask;
- 000217               3'd4: begin pw_en = 1'b1; pw_dir = 1'b1; pw_val = val; pw_base = out_base; pw_n = out_count; end
  000836               3'd5: nx_pc = val[5:0];
  000489               3'd6: begin nx_isr = val; nx_isr_cnt = 5'd0; end
  000040               3'd7: begin nx_osr = val; nx_osr_cnt = 5'd0; end
+ 000393               default: ;                              // PINS and PINDIRS: the pin-write unit
                     endcase
                   end
                 end
@@ -715,15 +725,11 @@
  000995         OP_SET: begin
  000995           done = !(tx_on && (arg[8:6] == 3'd0) && ((ccnt != 5'd0) || stuff_due));   // raw write waits for the coder
  000995           case (arg[8:6])
-~000142             3'd0: if (done) begin
- 000142               pw_en = 1'b1; pw_val = {10'd0, arg[5:0]}; pw_base = set_base; pw_n = {2'd0, set_count};
- 000142               tx_raw = tx_on;
-                    end
+~000142             3'd0: if (done) tx_raw = tx_on;
  000081             3'd1: nx_x = {10'd0, arg[5:0]};
  000052             3'd2: nx_y = {10'd0, arg[5:0]};
  000065             3'd3: begin ev_arm_wr = 1'b1; ev_arm_val = arg[0]; end
- 000465             3'd4: begin pw_en = 1'b1; pw_dir = 1'b1; pw_val = {10'd0, arg[5:0]}; pw_base = set_base; pw_n = {2'd0, set_count}; end
- 000190             default: ;
+ 000655             default: ;
                   endcase
                 end
         
@@ -764,6 +770,23 @@
         
               // one shared right-justification shifter for autopush and PUSH
  146664       if (rx_push_eng) rx_wdata_eng = (in_right && (push_cnt != 5'd0)) ? (push_raw >> (5'd16 - push_cnt)) : push_raw;
+        
+              // pin writes are decoded beside done, gated only by the stalls that apply to them
+ 146743       case (op)
+ 034583         OP_OUT: if ((arg[8:6] == 3'd4) || ((arg[8:6] == 3'd0) && !tx_on)) begin
+ 004437           pw_en  = !(autopull && (osr_cnt >= pull_th) && tx_empty) && !(crc_on_out && crc_busy);
+ 004437           pw_dir = (arg[8:6] == 3'd4); pw_val = out_val; pw_base = out_base; pw_n = nbit;
+                end
+ 002752         OP_MOV: if ((arg[8:6] == 3'd0) || (arg[8:6] == 3'd4)) begin
+ 000393           pw_en  = !((arg[2:0] == 3'd5) && crc_busy) && !((arg[8:6] == 3'd0) && tx_on && ((ccnt != 5'd0) || stuff_due));
+ 000393           pw_dir = (arg[8:6] == 3'd4); pw_val = mov_val; pw_base = out_base; pw_n = out_count;
+                end
+ 000995         OP_SET: if ((arg[8:6] == 3'd0) || (arg[8:6] == 3'd4)) begin
+ 000607           pw_en  = !((arg[8:6] == 3'd0) && tx_on && ((ccnt != 5'd0) || stuff_due));
+ 000607           pw_dir = (arg[8:6] == 3'd4); pw_val = {10'd0, arg[5:0]}; pw_base = set_base; pw_n = {2'd0, set_count};
+                end
+ 108413         default: ;
+              endcase
         
               // the single shared pin-write unit (instruction writes win over side-set)
  145474       if (pw_en) begin
@@ -948,7 +971,7 @@
         `endif
  146725         irq_waiting <= nx_irq_waiting;
  146725         stall_q     <= !done;
- 126636         if (!done) pins_dir <= side_pdir;          // side-set directions apply while stalled too
+ 146725         pins_dir    <= nx_pdir;                // equals side_pdir while stalled: direction writes only come with done
  126636         if (done) begin
  020089           pc       <= nx_pc;
  020089           x        <= nx_x;
@@ -957,7 +980,6 @@
  020089           osr_cnt  <= nx_osr_cnt;
  020089           isr      <= nx_isr;
  020089           isr_cnt  <= nx_isr_cnt;
- 020089           pins_dir <= nx_pdir;
         `ifdef BUG_DELAY_EXTRA
                   dly      <= (dly_field != 3'd0) ? dly_field + 3'd1 : 3'd0;  // planted bug: one tick too long
         `else
