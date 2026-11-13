@@ -1,0 +1,4 @@
+PASS  logs/imem_rand_test_s1.log (errors=0 fatals=0 coverage=100.0%)
+PASS  logs/imem_rand_test_s2.log (errors=0 fatals=0 coverage=100.0%)
+PASS  logs/imem_rand_test_s3.log (errors=0 fatals=0 coverage=100.0%)
+merged functional coverage = 100.0% (9/9 bins)

@@ -1,0 +1,10 @@
+merged functional coverage = 100.0% (9/9 bins)
+  read                           4461
+  write_no_read                  832
+  write_through                  1860
+  hold_no_read                   1874
+  read_after_write_same_addr     26
+  gate_open                      4565
+  gate_closed                    4462
+  enable_glitch_while_high_ignored 9017
+  all_addresses_written          6362
