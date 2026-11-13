@@ -10,9 +10,9 @@ Built for IHP 130 nm CMOS through Tiny Tapeout, 8x4 tiles, 50 MHz.
 
 ![Top view of the PEMU layout](docs/img/gds_top.png)
 
-[![Interactive 3D view of the layout, click to open](docs/img/gds_3d_detail.png)](https://sankalpa-hota.github.io/PEMU/)
+[![Interactive 3D view of the layout, click to open](docs/img/gds_3d_detail.png)](https://sankalpa-hota.github.io/Jane_Street_Programmable_Protocol_Emulator/)
 
-**[Explore the chip in 3D](https://sankalpa-hota.github.io/PEMU/)** in the Tiny Tapeout GDS viewer: rotate, zoom and toggle metal layers in the browser.
+**[Explore the chip in 3D](https://sankalpa-hota.github.io/Jane_Street_Programmable_Protocol_Emulator/)** in the Tiny Tapeout GDS viewer: rotate, zoom and toggle metal layers in the browser.
 
 ## What we built
 
