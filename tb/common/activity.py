@@ -37,6 +37,7 @@ class ActivityMonitor:
                 for w in range(4):
                     self.handles.append((f"e{e}.{f}.w{w}", getattr(eng, f).g_word[w].en_w))
             self.handles.append((f"e{e}.imem_ren", ("ren", e)))
+            self.handles.append((f"e{e}.cap", ("lend_q", e)))       # capture register of memory e (open while lent)
         for name, _ in self.handles:
             self.counts[name] = 0
         cocotb.start_soon(self._run())
@@ -46,10 +47,10 @@ class ActivityMonitor:
         while True:
             await RisingEdge(clk)
             self.cycles += 1
-            ren = _val(self.dut.imem_ren)
+            vec = {"ren": _val(self.dut.imem_ren), "lend_q": _val(self.dut.lend_q)}
             for name, h in self.handles:
                 if isinstance(h, tuple):
-                    self.counts[name] += (ren >> h[1]) & 1
+                    self.counts[name] += (vec[h[0]] >> h[1]) & 1
                 else:
                     self.counts[name] += _val(h)
 
