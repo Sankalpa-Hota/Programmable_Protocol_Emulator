@@ -74,6 +74,7 @@ jobs:
 
   viewer:
     needs: gds
+    if: github.ref == 'refs/heads/main'   # the 3D view shows the main design only
     runs-on: ubuntu-24.04
     permissions:
       pages: write # to deploy to Pages
