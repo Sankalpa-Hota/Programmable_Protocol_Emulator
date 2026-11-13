@@ -2,84 +2,109 @@
 
 # PEMU: a programmable protocol-emulator chip
 
-Our entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/), built for IHP 130 nm through Tiny Tapeout (8x4 tiles).
+**Team:** Jeevan, Priyansh, Narain and Sankalpa
 
-**Team:** Jeevan, Priyansh, Narain and Sankalpa, UC San Diego.
+**University of California San Diego**
 
-**[Open the interactive 3D view of the chip](https://sankalpa-hota.github.io/Jane_Street_Protocol_Emulator_ASIC/)**
+Built for IHP 130 nm CMOS through Tiny Tapeout, 8x4 tiles, 50 MHz.
+
+**[Open the interactive 3D view of the chip](https://sankalpa-hota.github.io/PEMU/)**
 
 ![Top view of the PEMU layout](docs/img/gds_top.png)
 
 ![3D close-up of the layout](docs/img/gds_3d_detail.png)
 
-## What the judges look for, and our answer
+## What we built
 
-| They look for | Our answer |
-|---|---|
-| Flexibility: new protocols after the chip is made | No protocol is built in. Every protocol is a small program loaded over SPI. |
-| Protocols shown, and what the architecture makes possible | UART (115200, 1 Mbaud, auto-baud), SPI modes 0 to 3 as controller and target, I2C 100 and 400 kHz, JTAG, PS/2, WS2812 LEDs, low-speed USB and 10 Mbit Ethernet, both ways. All are tested against independent models. |
-| Stretch goals: low-speed USB, 10 Mbit Ethernet | Both done on chip: line coding, CRC and clock recovery in hardware, full Ethernet frames |
-| Running protocols at the same time | Four engines run at once. Two engines exchange Ethernet frames through a loopback test. |
-| How it was designed and verified | A reference model checked every clock, random tests, coverage, planted bugs and formal equivalence (below) |
-| Gate-level simulation | Runs on the final netlist on every build |
-| A clear write-up | This page, plus one PDF per block in `docs/` |
+PEMU has no protocol built into the hardware. Four programmable engines run small programs, loaded over SPI, that drive the pins. With these programs the chip speaks UART, SPI as controller and target, I2C, JTAG, PS/2, WS2812, low-speed USB and 10 Mbit Ethernet, in both directions. Line coding, bit stuffing, CRC and clock recovery are done in hardware inside each engine.
 
 ## Architecture
 
-Four independent engines share 16 pins. Each runs its own program of up to 64 instructions from its own SRAM, one instruction per tick, with exact timing. A host loads programs and data over SPI; each engine has a 4-word FIFO each way.
+Four independent engines share 16 pins. Each engine runs up to 64 instructions of 16 bits from its own SRAM, one instruction per tick, with cycle-exact timing. A host loads programs and data through an SPI target port, and each engine has a 4-word FIFO in each direction.
 
-## Design: what it covers, and what is new
+## What is new in the design
 
-Each engine has shift registers with automatic push and pull, side-set pins, delays, a fractional clock divider, a cycle timer and an IRQ link to the other engines. That base follows the RP2040 PIO idea. What is new is that one engine also handles the physical layer of a protocol:
-
-| New | What it does |
+| Feature | What it does |
 |---|---|
-| Line coder | NRZI and Manchester encoding, bit stuffing (USB or CAN rule) and a differential pin pair, in hardware |
-| Clock recovery | Receive timing re-locks to the incoming edges. Manchester bits are taken at each mid-bit edge, with a 3/4-bit window that ignores the other edges. Built from existing counters, with no new flip-flops. |
-| CRC unit | Any CRC from 5 to 32 bits, width taken from the polynomial, fed by the bits sent or received |
-| Packet buffer | An engine can borrow a stopped engine's program SRAM as a 128-byte buffer: full Ethernet frames, no new storage |
-| Pin-event vector | A pin edge makes the engine jump from any state, so the start of a packet is never missed |
-| Low power | 64 clock gates, memory reads only when needed, unreset data registers: 3.4x to 6x lower power on every protocol |
+| Line coder | NRZI and Manchester encoding, bit stuffing with the USB or CAN rule, and a differential pin pair, all in hardware |
+| Clock recovery | Receive timing locks to the incoming edges. For Manchester, every mid-bit edge delivers its bit and a 3/4-bit window rejects the boundary edges. It reuses existing counters and adds no flip-flops. |
+| CRC unit | Any CRC from 5 to 32 bits. The width comes from the polynomial and the unit is fed by the bits sent or received. |
+| Packet buffer | An engine borrows the 64 x 16 program SRAM of a stopped engine as a 128-byte buffer. This carries full Ethernet frames without adding storage. |
+| Pin-event vector | A pin edge makes the engine jump from any state, including waits, stalls and delays, so the start of a packet is never missed. |
+| Cycle timer | Measures pulse widths in a few instructions, used for auto-baud and PS/2 |
+
+## Design decisions
+
+| Decision | Reason |
+|---|---|
+| Programmable engines instead of fixed protocol blocks | New protocols can be added after fabrication |
+| Program memory in IHP SRAM macros instead of flip-flops | Measured 27% smaller while holding 4 times the program |
+| One private SRAM per engine instead of one shared memory | A single port cannot feed four engines that fetch every clock |
+| One CRC unit per engine instead of one shared | USB and Ethernet running together would collide on a shared unit |
+| 16-bit instructions with a shared side-set and delay field | Every pin change lands on an exact cycle without extra instructions |
+| Pin ownership masks, with directions set from ownership on restart | Engines cannot fight over a pin and push-pull protocols need no setup code |
+| Side-set can drive pin directions | Open-drain buses such as I2C work without extra logic |
+| Packet buffer by lending SRAM, chosen over FIFO chaining or a faster host link | It is the only option that holds a full Ethernet frame, 128 bytes against the 72 needed, and it adds no storage |
+| Ethernet receive at 5 clocks per bit (50 MHz) | At 4 clocks a late boundary edge and an early mid-bit edge can fall on the same clock. At 5 there is a one-clock guard band and reception works up to 1% off rate. |
+
+## Timing, power and area work
+
+| Technique | What we did | Result |
+|---|---|---|
+| Hiding SRAM latency | The SRAM is addressed with the next PC, so its output already holds the current instruction | No cycle is lost per instruction, and jumps and events stay single cycle |
+| Logic depth reduction | Shift amounts come straight from the instruction field, masks are thermometer codes and rotation uses a doubled vector. Each change was proven equivalent with Yosys. | Deepest path from 48 to 44 cells, receive FIFO path from 45 to 37, for 0.08% area |
+| Fan-in | Removed the adders and subtractors that sat in front of shifter and mask select lines. Wide functions such as the 8-way source mux and the 16-bit compares synthesise to balanced trees. | Shallower select paths into the shifters |
+| Fan-out and buffering | Fan-out limited to 10 and transition time to 1.0 ns, with slew and capacitance repair after global routing. The buffer data for a second engine goes through a capture register so it does not load the critical instruction net. | The capture register removed 0.55 ns of repair buffering from the most critical SRAM output net |
+| Resource sharing and merging | One shift datapath serves both IN and OUT, one rotate-and-mask unit does every pin write (seven 16-bit crossbars became two), one right-justification shifter serves push. The 12 configuration clock gates of each engine were merged into one. | Fewer cells on the critical paths, and 44 fewer clock gates |
+| Clock gating | 64 latch-based clock gates cover 2,344 of the 2,525 flip-flops, grouped by function (instruction registers, timer, CRC, transmit coder, receive coder, configuration, FIFO words, buffer). The clock tree is level balanced through the gates. | 3.4 to 6 times lower power on every protocol |
+| SRAM read gating | A memory reads only when the PC or the buffer pointer can change | No read energy while an engine waits |
+| Reset only where needed | FIFO data words carry no reset because a word is always written before it is read | Their clock gates open only on writes |
+| Shift-only arithmetic | The receive window is CLKDIV minus CLKDIV/4, a shift and one subtractor, instead of the exact form that also needs an incrementer | Same results from 5 to 10 clocks per bit with one adder less |
+| Pipelining (evaluated) | A fetch register between SRAM and decode would remove the 5.4 ns SRAM delay from every path | Not used. It delays every jump, wait and pin event by one clock and adds about 64 flip-flops, and timing closed without it. |
+| One-hot encoding (evaluated) | Measured on the pin crossbar: a one-hot AND-OR form against the priority form, both synthesised and proven equal | Not used. The one-hot form came out 8% larger, and the only state machine has three shallow states. |
+| Timing-driven placement | Placement weighted by timing at a 20 ns clock, with a 0.5 ns setup margin for routing | 50 MHz met in every corner |
+| Routing congestion | Routing-demand analysis showed Metal3, the only horizontal layer, over capacity in hot spots. Placement density went to 40% and the global router derate to 0.2. | Overflow from 119 to 0, routing DRC 0 |
+| Floorplan by measurement | Engine placement fences were tried and then removed after analysis showed they cost more Metal3 than they saved | The placer stays free |
 
 ## Verification
 
-| | What we did |
+| Method | What we did |
 |---|---|
-| Simulation, UVM-style (cocotb) | A separate Python reference model runs beside the RTL and is compared every clock. Constrained-random programs, configurations and pin traffic. 100% functional coverage. Six benches, from FIFO to whole chip: 125 runs, all passing, on GitHub on every push. |
-| Independent checks | Protocol devices modelled from their standards (UART, SPI, I2C EEPROM, JTAG TAP, PS/2, WS2812, USB, 10BASE-T); published CRC check values |
-| Planted bugs | 25 deliberate bugs, each of which must make a test fail; all are caught |
-| Formal | Equivalence proofs with Yosys: the engine's timing and area optimisations, and the clock gating as first added (1,955 of 1,955 points), behave exactly like the design before them |
+| Simulation, UVM-style (cocotb) | A separate Python reference model runs beside the RTL and is compared every clock. Stimulus is constrained random: programs, configurations and pin traffic. Functional coverage is 100%. Six benches cover the FIFO up to the whole chip, 125 runs in all, and run on GitHub on every push. |
+| Independent checks | Protocol devices are modelled from their standards: UART, SPI, I2C EEPROM, JTAG TAP, PS/2, WS2812, USB and 10BASE-T. CRCs are checked against published values. |
+| Error cases | UART framing errors, USB packets with a bad CRC, Ethernet frames with a bad frame check, I2C NACK, aborted SPI frames, FIFO overflow and underflow |
+| Planted bugs | 25 deliberate bugs. Each one must make a test fail, and all are caught. |
+| Formal | Equivalence proofs with Yosys for the engine depth work and for the clock gating as first added (1,955 of 1,955 points) |
 | Gate level | The routed netlist is simulated on every build |
 
 ## Physical design
 
 | Tool | Used for |
 |---|---|
-| Yosys | synthesis to the IHP standard cells; area studies |
-| OpenROAD (LibreLane flow) | floorplan, placement, clock tree, routing |
-| OpenSTA | timing in three corners |
-| Magic and KLayout (Tiny Tapeout precheck) | DRC, LVS and the final checks |
-| Verilator | lint |
-| Our scripts | placement and routing-demand analysis, clock-tree analysis, power model, 3D picture |
+| Yosys | Synthesis to the IHP standard cells, area studies, equivalence proofs |
+| OpenROAD (LibreLane flow) | Floorplan, placement, clock-tree synthesis, routing |
+| OpenSTA | Static timing in three corners |
+| Magic and KLayout (Tiny Tapeout precheck) | DRC, LVS and final checks |
+| Verilator | Lint |
+| Our scripts | Placement and routing-demand analysis, clock-tree analysis, activity-based power model, 3D view |
 
 | Number | Value |
 |---|---|
 | Die | 1,724 x 711 um (8x4 tiles) |
 | Standard cells | 32,390 cells, 441,900 um^2 |
 | Flip-flops | 2,525, of which 2,344 sit behind 64 clock gates |
-| Program memory | 4 SRAM macros, 64 x 16 each |
+| Program memory | 4 SRAM macros of 64 x 16 |
 | Utilisation | 41.6% |
 | Wire length | 2,206 mm |
-| Route DRC errors | 0 |
-| Clock | 50 MHz |
-| Power on real protocol traffic | 1.9 to 3.4 mW (activity model; 11.6 mW without gating) |
+| Routing DRC errors | 0 |
+| Power on protocol traffic | 1.9 to 3.4 mW from the activity model (11.6 mW without gating) |
 
 ## Timing results (50 MHz, after routing)
 
 | Corner | Setup slack | Hold slack |
 |---|---|---|
-| slow (1.08 V, 125 C) | +0.33 ns | +0.64 ns |
-| typical (1.20 V, 25 C) | +7.83 ns | +0.31 ns |
-| fast (1.32 V, -40 C) | +12.04 ns | +0.12 ns |
+| Slow (1.08 V, 125 C) | +0.33 ns | +0.64 ns |
+| Typical (1.20 V, 25 C) | +7.83 ns | +0.31 ns |
+| Fast (1.32 V, -40 C) | +12.04 ns | +0.12 ns |
 
-All corners met.
+All corners meet timing.
