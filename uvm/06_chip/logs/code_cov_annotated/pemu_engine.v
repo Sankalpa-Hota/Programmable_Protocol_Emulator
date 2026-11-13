@@ -172,8 +172,8 @@
 %000000   reg [2:0]  trun;                 // run length of equal transmitted bits
 %000000   reg        tlast;
  000006   reg        coder_lvl;            // registered coder output
-%000000   reg        line_pend;            // a raw pin write just set the line: its level is in line_wr
-%000000   reg        line_wr;              // the line level that raw write set, captured in the write clock
+%000000   reg        line_pend;            // a raw pin write just set the line: its level is pins_out_r[ob_q]
+%000000   reg  [3:0] ob_q;                 // OUT_BASE of that raw write (OUT_BASE may change in the next clock)
           // RX line coder: deserializer
 %000000   reg [15:0] rbuf;                 // received bits, first in bit 0
 %000000   reg [4:0]  rcnt;
@@ -809,8 +809,8 @@
 ~3546856   wire        cur_n     = tx_emit ? tx_bit : cur;
           // A raw write sets the line to the written pin level. Taking it from pins_out_r one clock
           // later (line_e) keeps the pin-write unit out of the line-coder flops (slow-corner setup path).
-~3546856   wire        line_e    = line_pend ? line_wr : line;
-~3546856   wire        lvl_e     = line_pend ? line_wr : coder_lvl;   // coder level as the model sees it (bench only)
+~3546856   wire        line_e    = line_pend ? pins_out_r[ob_q] : line;
+~3546856   wire        lvl_e     = line_pend ? pins_out_r[ob_q] : coder_lvl;   // coder level as the model sees it (bench only)
 ~3546856   wire        line_n    = (do_ins && tx_raw) ? line_e :
         `ifdef BUG_NRZI_INVERT
                                   (tx_emit ? ((tx_mode_e == 2'd2) ? (tx_bit ? ~line_e : line_e) : tx_bit) : line_e);   // planted bug: toggles on 1
@@ -893,7 +893,7 @@
  3546124       ev_last   <= pins_in[ev_pin];
  3546124       rx_lvl    <= rx_s;
  3546124       line_pend <= do_ins && tx_raw;
-~3546124       if (do_ins && tx_raw) line_wr <= nx_pout[out_base];   // OUT_BASE may change in the next clock
+~3546124       if (do_ins && tx_raw) ob_q <= out_base;
  3546059       if (do_ins && ev_arm_wr) ev_arm <= ev_arm_val;
             end
           end

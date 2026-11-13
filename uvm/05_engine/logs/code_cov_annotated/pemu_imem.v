@@ -11,23 +11,23 @@
         // PEMU_IMEM_FLOPS defined, a flip-flop memory with exactly the same timing (fallback, and
         // for quick simulation without the PDK model).
         module pemu_imem (
- 054779     input  wire        clk,
- 006741     input  wire [5:0]  addr,
- 007948     input  wire        ren,          // read: the output register loads mem[addr] (or wdata on a write)
- 000113     input  wire        wen,
- 001279     input  wire [15:0] wdata,
- 003767     output wire [15:0] rdata
+ 158605     input  wire        clk,
+ 016250     input  wire [5:0]  addr,
+ 027370     input  wire        ren,          // read: the output register loads mem[addr] (or wdata on a write)
+ 000300     input  wire        wen,
+ 003386     input  wire [15:0] wdata,
+ 008806     output wire [15:0] rdata
         );
         
         `ifdef PEMU_IMEM_FLOPS
           reg [15:0] mem [0:63];
- 003767   reg [15:0] q;
- 054779   always @(posedge clk) begin
- 004853     if (wen) begin
- 004853       mem[addr] <= wdata;
-~004853       if (ren) q <= wdata;              // write-through, like the macro with REN = 1
- 026219     end else if (ren) begin
- 026219       q <= mem[addr];
+ 008806   reg [15:0] q;
+ 158605   always @(posedge clk) begin
+ 012942     if (wen) begin
+ 012942       mem[addr] <= wdata;
+~012942       if (ren) q <= wdata;              // write-through, like the macro with REN = 1
+ 080827     end else if (ren) begin
+ 064836       q <= mem[addr];
             end
           end
           assign rdata = q;
