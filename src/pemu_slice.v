@@ -13,7 +13,13 @@
 // Register offsets (engine e at 0x10 * (e + 1) + offset):
 //   0 CLKDIV  1 WRAP  2 START  3 OUTCFG  4 SETCFG  5 SIDECFG  6 INCFG  7 SHIFTCFG  8 OWN
 //   9 POLY_LO  A POLY_HI  B CRC_LO (ro)  C CRC_HI (ro)  D X (ro)  E EVCFG  F STATE (ro)
-module pemu_slice (
+module pemu_slice #(
+    parameter FIFO_DEPTH     = 4,
+    parameter HAS_PBUF       = 1,
+    parameter HAS_LINE_CODER = 1,
+    parameter HAS_CRC        = 1,
+    parameter CLKDIV_WIDTH   = 16    // bits kept of CLKDIV; the upper bits read 0
+) (
     input  wire        clk,
     input  wire        rst_n,
     input  wire        enable,
@@ -63,7 +69,7 @@ module pemu_slice (
     output wire        stalled
 );
 
-  reg [15:0] r_clkdiv;
+  reg [CLKDIV_WIDTH-1:0] r_clkdiv;
   reg [11:0] r_wrap;    // {top, bottom}
   reg [9:0]  r_start;   // {clkfrac[3:0], start pc[5:0]}
   reg [8:0]  r_outcfg;  // {count[4:0], base[3:0]}
@@ -90,7 +96,7 @@ module pemu_slice (
   pemu_cg u_cg_cfg (.clk(clk), .en(en_cfg), .gclk(gclk_cfg));
   always @(posedge gclk_cfg) if (`PEMU_CG_ON(en_cfg)) begin
     if (!rst_n) begin
-      r_clkdiv  <= 16'd0;
+      r_clkdiv  <= {CLKDIV_WIDTH{1'b0}};
       r_wrap    <= {6'd63, 6'd0};
       r_start   <= 10'd0;
       r_outcfg  <= 9'd0;
@@ -104,7 +110,7 @@ module pemu_slice (
       r_ev      <= 16'd0;
     end else begin
       case (cfg_addr)
-        4'h0: r_clkdiv  <= cfg_wdata;
+        4'h0: r_clkdiv  <= cfg_wdata[CLKDIV_WIDTH-1:0];
         4'h1: r_wrap    <= {cfg_wdata[13:8], cfg_wdata[5:0]};
         4'h2: r_start   <= {cfg_wdata[11:8], cfg_wdata[5:0]};
         4'h3: r_outcfg  <= cfg_wdata[8:0];
@@ -127,10 +133,20 @@ module pemu_slice (
   wire [31:0] e_crc;
   wire        e_dly;
 
-  pemu_engine u_eng (
+  wire [15:0] clkdiv16;
+  generate
+    if (CLKDIV_WIDTH < 16) begin : g_cdiv_ext
+      assign clkdiv16 = {{(16-CLKDIV_WIDTH){1'b0}}, r_clkdiv};
+    end else begin : g_cdiv_full
+      assign clkdiv16 = r_clkdiv;
+    end
+  endgenerate
+  pemu_engine #(
+      .FIFO_DEPTH(FIFO_DEPTH), .HAS_PBUF(HAS_PBUF), .HAS_LINE_CODER(HAS_LINE_CODER), .HAS_CRC(HAS_CRC)
+  ) u_eng (
       .clk(clk), .rst_n(rst_n),
       .enable(enable), .restart(restart), .fifo_clear(fifo_clear),
-      .clkdiv(r_clkdiv), .clkfrac(r_start[9:6]),
+      .clkdiv(clkdiv16), .clkfrac(r_start[9:6]),
       .wrap_top(r_wrap[11:6]), .wrap_bot(r_wrap[5:0]), .start_pc(r_start[5:0]),
       .out_base(r_outcfg[3:0]), .out_count(r_outcfg[8:4]),
       .set_base(r_setcfg[3:0]), .set_count(r_setcfg[6:4]),
@@ -155,7 +171,7 @@ module pemu_slice (
 
   always @* begin
     case (cfg_addr)
-      4'h0: cfg_rdata = r_clkdiv;
+      4'h0: cfg_rdata = clkdiv16;
       4'h1: cfg_rdata = {2'd0, r_wrap[11:6], 2'd0, r_wrap[5:0]};
       4'h2: cfg_rdata = {4'd0, r_start[9:6], 2'd0, r_start[5:0]};
       4'h3: cfg_rdata = {7'd0, r_outcfg};

@@ -10,7 +10,17 @@ The model is written independently from the RTL, from the spec, so that a mistak
 one is caught by the other.
 """
 
+import copy
+import os
+
 M16 = 0xFFFF
+
+# Build parameters, the same as the RTL top level (see src/project.v); the defaults are the
+# taped-out chip. Each can be set from the environment as PEMU_<NAME>.
+PARAMS = {"NUM_ENGINES": 4, "FIFO_DEPTH": 4, "HAS_PBUF": 1, "HAS_LINE_CODER": 1, "HAS_CRC": 1, "CLKDIV_WIDTH": 16}
+for _k in PARAMS:
+    PARAMS[_k] = int(os.environ.get("PEMU_" + _k, PARAMS[_k]))
+FULL_BUILD = (PARAMS["HAS_LINE_CODER"] and PARAMS["HAS_CRC"] and PARAMS["CLKDIV_WIDTH"] >= 16)
 
 
 def rev16(v):
@@ -130,12 +140,25 @@ class Fifo:
 
 
 class Engine:
+    def _cfg(self):
+        """The configuration as the engine sees it: units left out of the build see a constant."""
+        if FULL_BUILD:
+            return self.cfg
+        c = copy.copy(self.cfg)
+        c.clkdiv &= mask(PARAMS["CLKDIV_WIDTH"])
+        if not PARAMS["HAS_LINE_CODER"]:
+            c.tx_mode = 1 if c.tx_mode else 0
+            c.stuff_n = c.rx_nrzi = c.tx_diff = 0
+        if not PARAMS["HAS_CRC"]:
+            c.poly = c.crc_on_in = c.crc_on_out = 0
+        return c
+
     def __init__(self, cfg, imem, buf=None):
         self.cfg = cfg
         self.imem = imem            # list of 64 words, shared with other engines
         self.buf = buf if buf is not None else [0] * 64   # the partner engine's memory (packet buffer)
-        self.tx = Fifo()
-        self.rx = Fifo()
+        self.tx = Fifo(PARAMS["FIFO_DEPTH"])
+        self.rx = Fifo(PARAMS["FIFO_DEPTH"])
         self.lend_q = 0             # top level: the partner's memory served this engine at the last clock
         self.lend_q2 = 0            # ... and the clock before
         self.buf_q = 0              # the partner's memory output
@@ -202,7 +225,7 @@ class Engine:
     @property
     def pins_out(self):
         """Pin values as driven: the line coder owns OUT_BASE (and OUT_BASE+1 if differential)."""
-        c = self.cfg
+        c = self._cfg()
         if not c.tx_mode or not self.coder_own:
             return self.pins_out_r
         m0 = 1 << c.out_base
@@ -214,7 +237,7 @@ class Engine:
         keep = (self.pins_out_r, self.crc)
         self.reset()
         self.pins_out_r, self.crc = keep
-        c = self.cfg
+        c = self._cfg()
         self.pins_dir = c.own & 0xFFFF
         self.pc = c.start
         self.div = c.clkdiv                 # first tick on the next clock
@@ -229,7 +252,7 @@ class Engine:
               tx_push=0, tx_data=0, rx_pop=0, lend=1):
         """Advance one system clock. Returns (irq_set, irq_clr) driven during this clock.
         lend: the partner engine is stopped and the host is not using its memory (packet buffer)."""
-        c = self.cfg
+        c = self._cfg()
         buf_ok = int(bool(self.bact and lend))
         buf_rvalid = self.lend_q2
         irq_set = 0
@@ -283,7 +306,8 @@ class Engine:
             self.tx.clock(tx_push, tx_data, 0, fifo_clear)
             self.rx.clock(0, 0, rx_pop, fifo_clear)
             self._buf_edge(buf_ok)
-            self.bmoved2, self.bmoved = self.bmoved, 0
+            if PARAMS["HAS_PBUF"]:
+                self.bmoved2, self.bmoved = self.bmoved, 0
             return 0, 0
         self.ev_last = ev_level
 
@@ -609,7 +633,7 @@ class Engine:
                 done = True
                 mark = True
 
-            elif op == 11:                                # MEM: packet buffer
+            elif op == 11 and PARAMS["HAS_PBUF"]:          # MEM: packet buffer
                 mode = (arg >> 6) & 3
                 if mode == 0:                             # READ
                     done = bool(buf_rvalid and not self.bmoved and not self.bmoved2)
@@ -635,14 +659,15 @@ class Engine:
         # ---------------- clock edge ----------------
         old_crc_busy = self.crc_n != 0
         do_ins = execute and done
-        mem_mode = ((arg >> 6) & 3) if (execute and op == 11) else None
+        mem_mode = ((arg >> 6) & 3) if (execute and op == 11 and PARAMS["HAS_PBUF"]) else None
         self._buf_edge(buf_ok, self.isr if (do_ins and mem_mode == 1) else None)
         if do_ins and mem_mode == 2:
             self.bptr = arg & 63
         elif do_ins and mem_mode in (0, 1):
             self.bptr = (self.bptr + 1) & 63
-        self.bmoved2 = self.bmoved
-        self.bmoved = 1 if (do_ins and mem_mode != 3 and mem_mode is not None) else 0
+        if PARAMS["HAS_PBUF"]:                    # without the buffer its state stays as reset left it
+            self.bmoved2 = self.bmoved
+            self.bmoved = 1 if (do_ins and mem_mode != 3 and mem_mode is not None) else 0
         if mem_mode is not None:
             self.bact = 1
         if enable:

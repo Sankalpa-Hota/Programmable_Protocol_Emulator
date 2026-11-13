@@ -22,6 +22,21 @@ PEMU has no protocol built into the hardware. Four programmable engines run smal
 
 Four independent engines share 16 pins. Each engine runs up to 64 instructions of 16 bits from its own SRAM, one instruction per tick, with cycle-exact timing. A host loads programs and data through an SPI target port, and each engine has a 4-word FIFO in each direction.
 
+### Build parameters
+
+The RTL is parameterised on the top module (`src/project.v`). The defaults are the taped-out chip, and the UVM benches take the same set through `make PARAMS="..."`.
+
+| Parameter | Default | Range | Meaning |
+|---|---|---|---|
+| NUM_ENGINES | 4 | 1 to 4 | Engines built. A missing engine reads as stopped, with no pins and empty FIFOs. |
+| FIFO_DEPTH | 4 | 2 to 16, power of two | Words in each TX and RX FIFO |
+| HAS_PBUF | 1 | 0 or 1 | Packet buffer. With 0, MEM instructions are NOPs. |
+| HAS_LINE_CODER | 1 | 0 or 1 | NRZI, Manchester, bit stuffing and the differential pair |
+| HAS_CRC | 1 | 0 or 1 | CRC unit |
+| CLKDIV_WIDTH | 16 | 1 to 16 | Bits of the clock divider register |
+
+Local synthesis (typical corner, standard cells only): default 334,216 um^2; two engines with 8-word FIFOs 188,833 um^2 (-43%); no packet buffer, line coder or CRC and an 8-bit divider 286,947 um^2 (-14%).
+
 ## What is new in the design
 
 | Feature | What it does |
@@ -86,11 +101,11 @@ Four independent engines share 16 pins. Each engine runs up to 64 instructions o
 | 02 Synchronizer | 1 x 3 | 3/3 | 100% (8 bins) | 100% / 100% / 99.0% | 1/1 |
 | 03 Host SPI | 2 x 3 | 6/6 | 100% (23 bins) | 96.2% / 98.3% / 99.0% | 4/4 |
 | 04 Memory + clock gate | 1 x 3 | 3/3 | 100% (9 bins) | 100% / 100% / 100% | none planted |
-| 05 Engine | 24 tests, up to 8 seeds | 82/83 (1 = issue I8) | 100% (128 bins) | 100% / 94.7% / 92.6% | 18/18 |
-| 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 96.1% / 79.9% / 85.6% | none planted |
-| 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 88.3% / 91.6% / 67.2% | none planted |
+| 05 Engine | 24 tests, up to 8 seeds | 82/82 | 100% (128 bins) | 100% / 92.4% / 92.7% | 18/18 |
+| 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 96.1% / 78.1% / 85.3% | none planted |
+| 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 88.4% / 89.9% / 66.4% | none planted |
 
-Every cocotb test, coverage bin and planted bug has a UVM counterpart of the same name; the UVM benches add error cases (UART break, Ethernet bad frame check and runt frame, USB bad PID, FIFO overflow and underflow through the pins, restart during a byte, packet-buffer lending with host access). Engine and chip checks run the Python reference model every clock through a DPI-C bridge: 7.1 million checks in the engine bench and 6.0 million in the chip bench, with no mismatch other than issue I8.
+Every cocotb test, coverage bin and planted bug has a UVM counterpart of the same name; the UVM benches add error cases (UART break, Ethernet bad frame check and runt frame, USB bad PID, FIFO overflow and underflow through the pins, restart during a byte, packet-buffer lending with host access). Engine and chip checks run the Python reference model every clock through a DPI-C bridge: 7.1 million checks in the engine bench and 6.0 million in the chip bench, with no mismatch.
 
 | Formal check | Method | Result |
 |---|---|---|

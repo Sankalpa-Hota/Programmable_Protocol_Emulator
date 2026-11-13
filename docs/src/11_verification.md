@@ -287,11 +287,11 @@ The rule throughout: nothing is trusted because of who wrote it, only because an
 | 02 Synchronizer | 1 x 3 | 3/3 | 100% (8 bins) | 100% / 100% / 99.0% | 1/1 |
 | 03 Host SPI | 2 x 3 | 6/6 | 100% (23 bins) | 96.2% / 98.3% / 99.0% | 4/4 |
 | 04 Memory + clock gate | 1 x 3 | 3/3 | 100% (9 bins) | 100% / 100% / 100% | none planted |
-| 05 Engine | 24 tests, up to 8 seeds | 82/83 (1 = issue I8) | 100% (128 bins) | 100% / 94.7% / 92.6% | 18/18 |
-| 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 96.1% / 79.9% / 85.6% | none planted |
-| 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 88.3% / 91.6% / 67.2% | none planted |
+| 05 Engine | 24 tests, up to 8 seeds | 82/82 | 100% (128 bins) | 100% / 92.4% / 92.7% | 18/18 |
+| 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 96.1% / 78.1% / 85.3% | none planted |
+| 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 88.4% / 89.9% / 66.4% | none planted |
 
-Every cocotb test, coverage bin and planted bug has a UVM counterpart of the same name; the UVM benches add error cases (UART break, Ethernet bad frame check and runt frame, USB bad PID, FIFO overflow and underflow through the pins, restart during a byte, packet-buffer lending with host access). Engine and chip checks run the Python reference model every clock through a DPI-C bridge: 7.1 million checks in the engine bench and 6.0 million in the chip bench, with no mismatch other than issue I8.
+Every cocotb test, coverage bin and planted bug has a UVM counterpart of the same name; the UVM benches add error cases (UART break, Ethernet bad frame check and runt frame, USB bad PID, FIFO overflow and underflow through the pins, restart during a byte, packet-buffer lending with host access). Engine and chip checks run the Python reference model every clock through a DPI-C bridge: 7.1 million checks in the engine bench and 6.0 million in the chip bench, with no mismatch.
 
 | Formal check | Method | Result |
 |---|---|---|

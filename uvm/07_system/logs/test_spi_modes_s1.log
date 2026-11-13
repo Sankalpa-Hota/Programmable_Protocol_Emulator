@@ -93,5 +93,5 @@ UVM_FATAL :    0
 
 - ./uvm/lib/base/uvm_test_runner.svh:297: Verilog $finish
 - S i m u l a t i o n   R e p o r t: Verilator 5.052 2026-09-05
-- Verilator: $finish at 655us; walltime 2.644 s; speed 247.796 us/s
-- Verilator: cpu 0.542 s on 1 threads; allocated 57 MB
+- Verilator: $finish at 655us; walltime 0.463 s; speed 1.416 ms/s
+- Verilator: cpu 0.459 s on 1 threads; allocated 66 MB

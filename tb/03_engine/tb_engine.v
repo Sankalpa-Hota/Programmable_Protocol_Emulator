@@ -4,7 +4,12 @@
 // Block-level wrapper for one pemu_engine: a 64-word program memory written by the
 // testbench, configuration registers driven by the testbench, and the shared IRQ flag
 // register (same rule as the chip top: set wins over clear).
-module tb_engine (
+module tb_engine #(
+    parameter FIFO_DEPTH     = 4,
+    parameter HAS_PBUF       = 1,
+    parameter HAS_LINE_CODER = 1,
+    parameter HAS_CRC        = 1
+) (
     input  wire        clk,
     input  wire        rst_n,
     input  wire        enable,
@@ -112,7 +117,7 @@ module tb_engine (
     else        irq <= (irq & ~(e_clr | host_irq_clr)) | e_set | host_irq_set;
   end
 
-  pemu_engine u_eng (
+  pemu_engine #(.FIFO_DEPTH(FIFO_DEPTH), .HAS_PBUF(HAS_PBUF), .HAS_LINE_CODER(HAS_LINE_CODER), .HAS_CRC(HAS_CRC)) u_eng (
       .clk(clk), .rst_n(rst_n),
       .enable(enable), .restart(restart), .fifo_clear(fifo_clear),
       .clkdiv(clkdiv), .clkfrac(clkfrac), .wrap_top(wrap_top), .wrap_bot(wrap_bot), .start_pc(start_pc),

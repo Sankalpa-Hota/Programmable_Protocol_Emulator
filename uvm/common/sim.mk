@@ -8,8 +8,15 @@ TEST     ?= $(firstword $(TESTS))
 SEED     ?= 1
 TIMEOUT  ?= 200000000
 DEFS     ?=
-LOGDIR   := logs
-OBJ      := obj_dir$(if $(BUG),_$(BUG))
+# Build parameters (see src/project.v), e.g. PARAMS="NUM_ENGINES=2 FIFO_DEPTH=8": given to tb_top as -G
+# and to the reference model as PEMU_<name>. A non-default set builds and logs in its own directories.
+PARAMS   ?=
+_empty   :=
+_sp      := $(_empty) $(_empty)
+PTAG     := $(subst =,,$(subst $(_sp),_,$(strip $(PARAMS))))
+$(foreach p,$(PARAMS),$(eval export PEMU_$(p)))
+LOGDIR   := logs$(if $(PTAG),_$(PTAG))
+OBJ      := obj_dir$(if $(BUG),_$(BUG))$(if $(PTAG),_$(PTAG))
 
 # Embedded Python for the DPI-C bridge (reference model, assembler): the project's Python 3.11.
 # (VENV as for the cocotb benches: the repo's .venv unless set on the command line)
@@ -28,7 +35,7 @@ CODE_COV ?= 1
 COV_FLAGS = $(if $(filter 1,$(CODE_COV)),--coverage-line --coverage-toggle --coverage-max-width 64)
 
 VFLAGS = --binary -j 8 --timing --assert --timescale 1ns/1ps -Wno-fatal -Wno-lint -Wno-style $(DPI_FLAGS) $(COV_FLAGS) \
-         +define+UVM_NO_DPI +define+SIM +define+PEMU_IMEM_FLOPS $(DEFS) \
+         +define+UVM_NO_DPI +define+SIM +define+PEMU_IMEM_FLOPS $(DEFS) $(addprefix -G,$(PARAMS)) \
          +incdir+$(UVM_HOME) +incdir+. +incdir+$(ROOT)/uvm/common +incdir+$(ROOT)/src \
          --Mdir $(OBJ) --top-module tb_top -o vtb
 

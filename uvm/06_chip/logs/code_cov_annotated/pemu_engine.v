@@ -8,7 +8,12 @@
         
         // One PEMU protocol engine. See docs/02_instruction_set.pdf for the instruction set.
         // Executes one instruction per tick (tick = every clkdiv+1 clocks).
-        module pemu_engine (
+        module pemu_engine #(
+            parameter FIFO_DEPTH     = 4,   // words in each of the TX and RX FIFOs
+            parameter HAS_PBUF       = 1,   // 0: MEM instructions are NOPs and the buffer port is idle
+            parameter HAS_LINE_CODER = 1,   // 0: no NRZI, Manchester, bit stuffing or differential pair
+            parameter HAS_CRC        = 1    // 0: no CRC unit, CRC reads return 0
+        ) (
  3546748     input  wire        clk,
 ~000108     input  wire        rst_n,
         
@@ -90,6 +95,13 @@
  008557     output wire        dly_pending
         );
         
+          // optional units: a unit left out sees a constant configuration and is pruned by synthesis
+~000108   wire [1:0]  tx_mode_e = (HAS_LINE_CODER || (tx_mode == 2'd0)) ? tx_mode : 2'd1;
+~000108   wire [2:0]  stuff_n_e = HAS_LINE_CODER ? stuff_n : 3'd0;
+~000108   wire        rx_nrzi_e = HAS_LINE_CODER ? rx_nrzi : 1'b0;
+~000108   wire        tx_diff_e = HAS_LINE_CODER ? tx_diff : 1'b0;
+~000108   wire [31:0] poly_e    = HAS_CRC ? poly : 32'd0;
+        
           // ------------------------------------------------------------------
           // opcodes and fields
           // ------------------------------------------------------------------
@@ -111,8 +123,8 @@
  000016   wire       autopush   = shiftcfg[3];
  001172   wire [4:0] pull_th    = (shiftcfg[7:4] == 4'd0) ? 5'd16 : {1'b0, shiftcfg[7:4]};
  001172   wire [4:0] push_th    = (shiftcfg[11:8] == 4'd0) ? 5'd16 : {1'b0, shiftcfg[11:8]};
- 000021   wire       crc_on_out = shiftcfg[12];
-~000007   wire       crc_on_in  = shiftcfg[13];
+ 000021   wire       crc_on_out = HAS_CRC && shiftcfg[12];
+~000007   wire       crc_on_in  = HAS_CRC && shiftcfg[13];
         
  005209   wire [3:0] op   = instr[15:12];
  004730   wire [2:0] ds   = instr[11:9];
@@ -160,7 +172,8 @@
 %000000   reg [2:0]  trun;                 // run length of equal transmitted bits
 %000000   reg        tlast;
  000006   reg        coder_lvl;            // registered coder output
-%000000   reg        line_pend;            // a raw pin write just set the line: its level is in pins_out_r
+%000000   reg        line_pend;            // a raw pin write just set the line: its level is in line_wr
+%000000   reg        line_wr;              // the line level that raw write set, captured in the write clock
           // RX line coder: deserializer
 %000000   reg [15:0] rbuf;                 // received bits, first in bit 0
 %000000   reg [4:0]  rcnt;
@@ -187,14 +200,14 @@
  000079   reg         rx_push_eng;
  000025   reg  [15:0] rx_wdata_eng;
         
-          pemu_fifo u_txf (
+          pemu_fifo #(.DEPTH(FIFO_DEPTH)) u_txf (
               .clk(clk), .rst_n(rst_n), .clear(fifo_clear),
               .push(tx_push), .din(tx_wdata),
               .pop(tx_pop_eng), .dout(tx_head),
               .full(tx_full), .empty(tx_empty)
           );
         
-          pemu_fifo u_rxf (
+          pemu_fifo #(.DEPTH(FIFO_DEPTH)) u_rxf (
               .clk(clk), .rst_n(rst_n), .clear(fifo_clear),
               .push(rx_push_eng), .din(rx_wdata_eng),
               .pop(rx_pop), .dout(rx_rdata),
@@ -272,11 +285,11 @@
  038999   wire exec  = tick && (dly == 3'd0) && !restart && !ev_fire;
         
           // ---------------- line coder (combinational part) ----------------
-~000007   wire        tx_on     = (tx_mode != 2'd0);
+~000007   wire        tx_on     = (tx_mode_e != 2'd0);
         `ifdef BUG_STUFF_LATE
-          wire        stuff_due = (stuff_n != 3'd0) && (trun == stuff_n + 3'd1) && (stuff_any || tlast);   // planted bug
+          wire        stuff_due = (stuff_n_e != 3'd0) && (trun == stuff_n_e + 3'd1) && (stuff_any || tlast);   // planted bug
         `else
-%000000   wire        stuff_due = (stuff_n != 3'd0) && (trun == stuff_n) && (stuff_any || tlast);
+%000000   wire        stuff_due = (stuff_n_e != 3'd0) && (trun == stuff_n_e) && (stuff_any || tlast);
         `endif
 %000000   wire        tx_emit   = tick && tx_on && !restart && !ev_fire && ((ccnt != 5'd0) || stuff_due);
 %000000   wire        tx_pop    = tx_emit && !stuff_due;
@@ -285,10 +298,10 @@
 ~3546856   wire [15:0] b_base    = tx_pop ? (cbuf >> 1) : cbuf;
         
  021952   wire        rx_s      = pins_in[in_base];
-~000002   wire        manch_rx  = (tx_mode == 2'd3);
+~000002   wire        manch_rx  = (tx_mode_e == 2'd3);
  3514296   wire        rx_d      = manch_rx ? rx_s :                                // Manchester: the level after the mid-bit edge
- 3459185                           (((tx_mode == 2'd2) || rx_nrzi) ? (rx_s == rprev) : rx_s);   // NRZI: no change = 1
-%000000   wire        r_stuff   = !manch_rx && (stuff_n != 3'd0) && (rrun == stuff_n) && (stuff_any || rlast);
+ 3459185                           (((tx_mode_e == 2'd2) || rx_nrzi_e) ? (rx_s == rprev) : rx_s);   // NRZI: no change = 1
+%000000   wire        r_stuff   = !manch_rx && (stuff_n_e != 3'd0) && (rrun == stuff_n_e) && (stuff_any || rlast);
           // Clock recovery. NRZ / NRZI: every edge of IN_BASE re-phases the divider to mid-bit, and the
           // bit is sampled at the next tick.
           // Manchester (TX_MODE = 3): only mid-bit edges count, and each one delivers its bit at once (the
@@ -321,17 +334,17 @@
           // ------------------------------------------------------------------
           // CRC width follows the polynomial: in reflected form the top set bit of POLY is
           // bit (width - 1), so smearing it to the right gives the mask of used CRC bits.
-          // crc_mask[i] = OR of poly[31:i], built as a chain (31 two-input ORs; POLY is configuration,
+          // crc_mask[i] = OR of poly_e[31:i], built as a chain (31 two-input ORs; POLY is configuration,
           // so the chain's depth does not matter).
 ~000027   wire [31:0] crc_mask;
-          assign crc_mask[31] = poly[31];
+          assign crc_mask[31] = poly_e[31];
           genvar gm;
           generate
             for (gm = 0; gm < 31; gm = gm + 1) begin : g_crc_mask
-              assign crc_mask[gm] = crc_mask[gm + 1] | poly[gm];
+              assign crc_mask[gm] = crc_mask[gm + 1] | poly_e[gm];
             end
           endgenerate
- 000535   wire [31:0] crc_step = ((crc >> 1) ^ (((crc[0] ^ crc_buf[0]) != 1'b0) ? poly : 32'd0)) & crc_mask;
+ 000535   wire [31:0] crc_step = ((crc >> 1) ^ (((crc[0] ^ crc_buf[0]) != 1'b0) ? poly_e : 32'd0)) & crc_mask;
         
           // ------------------------------------------------------------------
           // execute (combinational)
@@ -727,7 +740,7 @@
                 end
         
                 // ------------------------------------------------------------
- 000080         OP_MEM: begin
+~000080         OP_MEM: if (!HAS_PBUF) done = 1'b1; else begin
  000080           case (arg[7:6])
  000044             2'd0: begin                                       // MEM READ: OSR = word at the pointer
         `ifdef BUG_MEM_READ_EARLY
@@ -776,7 +789,7 @@
  010240   wire        do_ins = exec && done;                       // an instruction completes this clock
         
           // packet buffer outputs (the pointer registers are a gated group below)
- 000060   wire        mem_ins = do_ins && (op == OP_MEM);
+ 000060   wire        mem_ins = HAS_PBUF && do_ins && (op == OP_MEM);
           assign buf_addr  = bptr;
           assign buf_we    = mem_ins && (arg[7:6] == 2'd1);
           assign buf_wdata = isr;
@@ -796,21 +809,21 @@
 ~3546856   wire        cur_n     = tx_emit ? tx_bit : cur;
           // A raw write sets the line to the written pin level. Taking it from pins_out_r one clock
           // later (line_e) keeps the pin-write unit out of the line-coder flops (slow-corner setup path).
-~3546856   wire        line_e    = line_pend ? pins_out_r[out_base] : line;
-~3546856   wire        lvl_e     = line_pend ? pins_out_r[out_base] : coder_lvl;   // coder level as the model sees it (bench only)
+~3546856   wire        line_e    = line_pend ? line_wr : line;
+~3546856   wire        lvl_e     = line_pend ? line_wr : coder_lvl;   // coder level as the model sees it (bench only)
 ~3546856   wire        line_n    = (do_ins && tx_raw) ? line_e :
         `ifdef BUG_NRZI_INVERT
-                                  (tx_emit ? ((tx_mode == 2'd2) ? (tx_bit ? ~line_e : line_e) : tx_bit) : line_e);   // planted bug: toggles on 1
+                                  (tx_emit ? ((tx_mode_e == 2'd2) ? (tx_bit ? ~line_e : line_e) : tx_bit) : line_e);   // planted bug: toggles on 1
         `else
-~3546856                           (tx_emit ? ((tx_mode == 2'd2) ? (tx_bit ? line_e : ~line_e) : tx_bit) : line_e);
+~3546856                           (tx_emit ? ((tx_mode_e == 2'd2) ? (tx_bit ? line_e : ~line_e) : tx_bit) : line_e);
         `endif
 ~000016   wire [16:0] tgt_n     = {1'b0, clkdiv} + {16'd0, stretch_n};
 ~000017   wire [16:0] half_at   = (tgt_n + 17'd1) >> 1;
  039790   wire        half_n    = (div_n >= half_at);
         `ifdef BUG_MANCH_PHASE
-          wire        lvl_n     = ((tx_mode == 2'd3) && mact_n) ? (half_n ? ~cur_n : cur_n) : line_n;   // planted bug: halves swapped
+          wire        lvl_n     = ((tx_mode_e == 2'd3) && mact_n) ? (half_n ? ~cur_n : cur_n) : line_n;   // planted bug: halves swapped
         `else
-~3546856   wire        lvl_n     = ((tx_mode == 2'd3) && mact_n) ? (half_n ? cur_n : ~cur_n) : line_n;
+~3546856   wire        lvl_n     = ((tx_mode_e == 2'd3) && mact_n) ? (half_n ? cur_n : ~cur_n) : line_n;
         `endif
 ~093490   wire [2:0]  trun_inc  = (trun == 3'd7) ? 3'd7 : trun + 3'd1;
         
@@ -827,7 +840,7 @@
         
           // effective pin outputs: the coder owns OUT_BASE (and OUT_BASE+1 for a differential pair)
 ~000110   wire [15:0] cm0 = 16'd1 << out_base;
-~001529   wire [15:0] cm1 = tx_diff ? (16'd1 << (out_base + 4'd1)) : 16'd0;
+~001529   wire [15:0] cm1 = tx_diff_e ? (16'd1 << (out_base + 4'd1)) : 16'd0;
           // the coder owns its pins from its first bit until a raw pin write (so SET can make USB SE0 or J)
 ~256819   assign pins_out = (tx_on && coder_own) ? ((pins_out_r & ~(cm0 | cm1)) | (coder_lvl ? cm0 : cm1)) : pins_out_r;
         
@@ -848,7 +861,7 @@
  039171   wire en_crc = !rst_n || restart || tick || crc_load || crc_busy;    // CRC unit
  000199   wire en_txc = !rst_n || restart || ev_fire || tx_on || line_pend || (coder_lvl != line);   // TX coder
  000197   wire en_rxc = !rst_n || restart || ev_fire || rx_code;              // RX decoder
- 000228   wire en_buf = !rst_n || restart || bmoved || bmoved2 || (exec && (op == OP_MEM)); // packet buffer pointer
+ 000228   wire en_buf = !rst_n || (HAS_PBUF && (restart || bmoved || bmoved2 || (exec && (op == OP_MEM)))); // packet buffer pointer
  225250   wire gclk_ins, gclk_tmr, gclk_crc, gclk_txc, gclk_rxc, gclk_buf;
           pemu_cg u_cg_ins (.clk(clk), .en(en_ins), .gclk(gclk_ins));
           pemu_cg u_cg_tmr (.clk(clk), .en(en_tmr), .gclk(gclk_tmr));
@@ -880,6 +893,7 @@
  3546124       ev_last   <= pins_in[ev_pin];
  3546124       rx_lvl    <= rx_s;
  3546124       line_pend <= do_ins && tx_raw;
+~3546124       if (do_ins && tx_raw) line_wr <= nx_pout[out_base];   // OUT_BASE may change in the next clock
  3546059       if (do_ins && ev_arm_wr) ev_arm <= ev_arm_val;
             end
           end
@@ -1105,7 +1119,7 @@
  000022       if (mem_ins && (arg[7:6] == 2'd2)) bptr <= arg[5:0];
  000478       else if (mem_ins && !arg[7])       bptr <= bptr + 6'd1;     // read and write step the pointer
  000540       bmoved <= mem_ins && (arg[7:6] != 2'd3);
- 000460       if (exec && (op == OP_MEM)) buf_act <= 1'b1;                // asked for on the first try
+ 000460       if (HAS_PBUF && exec && (op == OP_MEM)) buf_act <= 1'b1;                // asked for on the first try
             end
           end
         `undef PEMU_CG_ON

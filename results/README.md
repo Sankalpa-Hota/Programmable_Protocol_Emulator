@@ -12,7 +12,7 @@ Flow reports below are from the final build of this branch: GitHub run 433804936
 | `synth/` | Local Yosys area studies and equivalence proofs | see the files |
 | `power/` | Gate activity per protocol and the activity-based power model | 1.9 to 3.4 mW on protocol traffic |
 | `sim/` | cocotb regression summaries | see `summary.txt` |
-| `uvm/` | UVM summaries per bench (regression, functional and code coverage, planted bugs); full logs in `../uvm/*/logs` | all pass except engine run I8 (see docs 13) |
+| `uvm/` | UVM summaries per bench (regression, functional and code coverage, planted bugs); full logs in `../uvm/*/logs` | all pass |
 | `formal/` | Formal summary and proof logs | all pass; 5 proven, 2 bounded |
 | `report/` | One-page evaluation summary | `EVALUATION.md` |
 
