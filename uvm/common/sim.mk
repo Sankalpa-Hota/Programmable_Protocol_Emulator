@@ -11,7 +11,19 @@ DEFS     ?=
 LOGDIR   := logs
 OBJ      := obj_dir$(if $(BUG),_$(BUG))
 
-VFLAGS = --binary -j 8 --timing --assert --timescale 1ns/1ps -Wno-fatal -Wno-lint -Wno-style \
+# Embedded Python for the DPI-C bridge (reference model, assembler): the project's Python 3.11.
+# (VENV as for the cocotb benches: the repo's .venv unless set on the command line)
+VENV     ?= $(ROOT)/.venv
+PYBIN    ?= $(shell python3 -c "import os;print(os.path.realpath('$(VENV)/bin/python3'))" 2>/dev/null)
+PYCONFIG ?= $(PYBIN)-config
+PYLIBDIR := $(dir $(PYBIN))../lib
+PY_CFLAGS  = $(shell $(PYCONFIG) --includes 2>/dev/null)
+PY_LDFLAGS = -L$(PYLIBDIR) -Wl,-rpath,$(PYLIBDIR) $(shell $(PYCONFIG) --embed --ldflags 2>/dev/null)
+DPI_SRC  = $(if $(USE_PY),$(ROOT)/uvm/common/pemu_py_dpi.cc)
+DPI_FLAGS = $(if $(USE_PY),-CFLAGS "$(PY_CFLAGS)" -LDFLAGS "$(PY_LDFLAGS)")
+export PEMU_ROOT := $(ROOT)
+
+VFLAGS = --binary -j 8 --timing --assert --timescale 1ns/1ps -Wno-fatal -Wno-lint -Wno-style $(DPI_FLAGS) \
          +define+UVM_NO_DPI +define+SIM +define+PEMU_IMEM_FLOPS $(DEFS) \
          +incdir+$(UVM_HOME) +incdir+. +incdir+$(ROOT)/uvm/common +incdir+$(ROOT)/src \
          --Mdir $(OBJ) --top-module tb_top -o vtb
@@ -19,7 +31,7 @@ VFLAGS = --binary -j 8 --timing --assert --timescale 1ns/1ps -Wno-fatal -Wno-lin
 .PHONY: build run regress bug clean
 
 $(OBJ)/vtb: $(RTL) $(TB_FILES) $(wildcard *.sv) $(wildcard $(ROOT)/uvm/common/*.sv)
-	@echo "building $(MOD) $(DEFS)"; verilator $(VFLAGS) $(UVM_HOME)/uvm_pkg.sv $(RTL) $(TB_FILES) > build.log 2>&1 || (tail -40 build.log; exit 1)
+	@echo "building $(MOD) $(DEFS)"; verilator $(VFLAGS) $(UVM_HOME)/uvm_pkg.sv $(RTL) $(TB_FILES) $(DPI_SRC) > build.log 2>&1 || (tail -40 build.log; exit 1)
 
 build: $(OBJ)/vtb
 
