@@ -15,10 +15,13 @@ mkdir -p "$OUT"
 cd "$ROOT/src"
 SRCS="project.v pemu_slice.v pemu_engine.v pemu_fifo.v pemu_sync.v pemu_host_spi.v pemu_imem.v $( [ -f pemu_cg.v ] && echo pemu_cg.v )"
 DEFS="${DEFS:-}"
+# build parameters, e.g. PARAMS="NUM_ENGINES=2 HAS_CRC=0" (see src/project.v); defaults when empty
+CHP="$(for p in ${PARAMS:-}; do printf -- '-set %s %s ' "${p%%=*}" "${p#*=}"; done)"
 cat > "$OUT/synth_$TAG.ys" <<YS
 read_liberty -lib $LIB
 read_verilog -lib sram_bb.v
 read_verilog -DSYNTHESIS $DEFS $SRCS
+$( [ -n "$CHP" ] && echo "chparam $CHP tt_um_pemu_protocol_emulator" )
 synth -flatten -top tt_um_pemu_protocol_emulator
 dfflibmap -liberty $LIB
 abc -liberty $LIB

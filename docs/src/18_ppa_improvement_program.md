@@ -257,7 +257,9 @@ The timer and divider group is open 65% to 90% of cycles on most protocols, beca
 
 **Status:** r3 routes and meets timing. It is 5.4% larger than run 16, which was accepted because it adds USB, Ethernet and the packet buffer and draws 3.4 to 6 times less power. The final build `ppa-v2-final` uses the r3 settings, is identical to r3 in every metric, and passes GDS, precheck, gate-level test and LVS (14, section 14; 17).
 
-## 6. Parameterisation (next, on top of the chosen PPA design)
+## 6. Parameterisation
+
+Done on branch `param` with six parameters: `NUM_ENGINES` (1 to 4), `FIFO_DEPTH` (2 to 16), `HAS_PBUF`, `HAS_LINE_CODER`, `HAS_CRC` and `CLKDIV_WIDTH`. The defaults are the tape-out build, proven equal to the earlier RTL apart from the I8 fix. Local synthesis: 2 engines with 8-word FIFOs is 43% smaller, and the build without packet buffer, line coder and CRC is 14% smaller. The plan as first written follows.
 
 Every size in the RTL becomes a Verilog parameter with today's value as the default, so the tape-out build does not change but a testbench can build and check other versions: number of engines, FIFO depth, program-memory depth and PC width, register and shift width, divider and timer width, CRC width, and switches for clock gating, SRAM read gating and the program-memory implementation (IHP SRAM or flip-flops). The top-level testbenches pass the parameters, and the reference model reads the same values, so any combination runs in lock step. A formal equivalence check proves the default build equal to the current design. Fixed limits are documented: the IHP SRAM macro is 64 x 16 and the Tiny Tapeout tile has 24 pins, so larger memories use the flip-flop memory and more pins need another tile. A FIFO-depth parameter is also the simplest form of the Ethernet buffer options in 19 Stretch goals.
 

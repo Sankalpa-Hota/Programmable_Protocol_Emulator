@@ -546,5 +546,17 @@ The final build (GitHub run 43380493692) uses the r3 settings and is identical t
 | Precheck, gate-level test | all checks pass, 2 of 2 tests pass |
 | Power on protocol traffic | 1.9 to 3.4 mW from the activity model, against 11.6 mW for run 16 (18) |
 
+**Parameterised build with the I8 fix (branch `param`).** The first flow run with the I8 fix failed slow-corner setup by 1.49 ns, and the retimed fix still missed by 0.69 ns. Both worst paths ran from engine 0's SRAM output to its pin-output and pin-direction registers. Every pin write waited on the engine's full stall signal, about 28 levels after the instruction, and the deepest part of it was three stall checks that each added the instruction's bit count to a counter before comparing (IN autopush, IN waiting for decoded bits, OUT serializer full). Each threshold is now computed from registers alone, so only one small compare follows the SRAM, and pin writes are decoded beside the stall logic. Yosys proves the new engine equal to the old one (1,733 of 1,733 points). The logic depth from the SRAM output to the pin registers fell by 10 levels and engine area by 1%. A flow-only attempt, a larger placement setup margin, gave exactly the same slack and was dropped.
+
+| Result (GitHub run 43494829944) | Value |
+|---|---|
+| Setup slack, slow / typical / fast corner | +1.15 / +8.28 / +12.44 ns |
+| Hold slack, slow / typical / fast corner | +0.62 / +0.27 / +0.08 ns |
+| Standard cells | 32,355 cells, 441,445 um^2 |
+| Flip-flops | 2,541, of which 2,344 behind 64 clock gates |
+| Wirelength | 2,193 mm |
+| Routing DRC, LVS | 0 violations, circuits match |
+| Precheck, gate-level test | all checks pass, 2 of 2 tests pass |
+
 **The critical path and the capture register.** The packet-buffer build alone had only 0.12 ns of setup slack. Its timing report showed why: the worst path started at engine 0's SRAM output and ended in engine 0's pin-direction register, as in run 16, but the instruction net now also fed engine 1's buffer data. The tool added a max-capacitance buffer and a long-wire buffer on that net, 0.55 ns together. A capture register next to each memory now carries the buffer word, so the instruction net gets one short extra load (08).
 

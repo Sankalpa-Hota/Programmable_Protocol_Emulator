@@ -1,4 +1,10 @@
 module tb_top;
+  parameter NUM_ENGINES    = 4;   // build parameters (see src/project.v), set with -G from PARAMS
+  parameter FIFO_DEPTH     = 4;
+  parameter HAS_PBUF       = 1;
+  parameter HAS_LINE_CODER = 1;
+  parameter HAS_CRC        = 1;
+  parameter CLKDIV_WIDTH   = 16;
   import uvm_pkg::*;
   import eng_pkg::*;
   logic clk = 0;
@@ -19,7 +25,7 @@ module tb_top;
   end
 
   // The engine with its program memory, the partner memory used as packet buffer and the IRQ register
-  tb_engine dut (
+  tb_engine #(.FIFO_DEPTH(FIFO_DEPTH), .HAS_PBUF(HAS_PBUF), .HAS_LINE_CODER(HAS_LINE_CODER), .HAS_CRC(HAS_CRC)) dut (
     .clk(clk), .rst_n(rst_n), .enable(vif.enable), .restart(vif.restart), .fifo_clear(vif.fifo_clear),
     .clkdiv(vif.clkdiv), .clkfrac(vif.clkfrac), .wrap_top(vif.wrap_top), .wrap_bot(vif.wrap_bot),
     .start_pc(vif.start_pc), .out_base(vif.out_base), .out_count(vif.out_count), .set_base(vif.set_base),

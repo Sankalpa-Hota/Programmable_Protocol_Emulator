@@ -10,13 +10,13 @@ files: stubs.v work/project_f.v ../../src/pemu_sync.v ../../src/pemu_imem.v ../.
 ##   0:00:00  Checking assumptions in step 3..
 ##   0:00:00  Checking assertions in step 3..
 ##   0:00:00  Checking assumptions in step 4..
-##   0:00:01  Checking assertions in step 4..
-##   0:00:01  Checking assumptions in step 5..
-##   0:00:03  Checking assertions in step 5..
-##   0:00:03  Checking assumptions in step 6..
- (2 seconds) /-\|/               (3 seconds) -\|/-\|/-\               (4 seconds) |              ##   0:00:07  Checking assertions in step 6..
-##   0:00:07  Checking assumptions in step 7..
-##   0:00:09  Checking assertions in step 7..
-##   0:00:09  Status: PASSED
+##   0:00:00  Checking assertions in step 4..
+##   0:00:00  Checking assumptions in step 5..
+##   0:00:00  Checking assertions in step 5..
+##   0:00:00  Checking assumptions in step 6..
+##   0:00:00  Checking assertions in step 6..
+##   0:00:00  Checking assumptions in step 7..
+##   0:00:00  Checking assertions in step 7..
+##   0:00:01  Status: PASSED
 exit: 0
-time: 15 s
+time: 3 s

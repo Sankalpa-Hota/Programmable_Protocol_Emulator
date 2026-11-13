@@ -1,0 +1,13 @@
+Equivalence of the parameterised RTL (all parameters at their defaults) against main's RTL with only the I8 fix applied
+(the I8 fix adds one flop, line_wr, in pemu_engine; it is applied to both sides so the proof covers everything else).
+Yosys equiv_make + equiv_simple -seq 5 + equiv_induct -seq 5, flattened, SRAM as flops, clock gates as enables.
+
+pemu_slice:
+Found 2194 $equiv cells in equiv:
+  Of those cells 2194 are proven and 0 are unproven.
+  Equivalence successfully proven!
+
+tt_um_pemu_protocol_emulator:
+Found 14880 $equiv cells in equiv:
+  Of those cells 14880 are proven and 0 are unproven.
+  Equivalence successfully proven!

@@ -1,5 +1,5 @@
 code coverage of the RTL (merged over all runs of this bench)
 file                                 line             branch             toggle
 pemu_cg.v                    100.0% (1/1)       100.0% (2/2)       100.0% (8/8)
-pemu_fifo.v                  100.0% (6/6)      92.9% (13/14)    99.7% (367/368)
-all RTL                      100.0% (7/7)      93.8% (15/16)    99.7% (375/376)
+pemu_fifo.v                  100.0% (6/6)        87.5% (7/8)    99.7% (367/368)
+all RTL                      100.0% (7/7)       90.0% (9/10)    99.7% (375/376)

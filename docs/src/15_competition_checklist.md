@@ -29,7 +29,7 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 | Use `rst_n` to reach a known state (flops do not start at 0) | Every flop whose value can be observed is reset synchronously. The FIFO data words are not reset because a word is always written before it is read and an empty FIFO reads 0 to the host. Program memory is loaded by the host after reset. | done; gate-level test passes; formal proof: outputs known after reset (bounded, 11 clocks) |
 | Program reloaded after the design is reselected | Host loads the program after every reset; documented | done |
 | 24 digital pins: 8 in, 8 out, 8 bidirectional + clk + rst_n | Pin map in 01 Architecture | done |
-| Clock that closes timing after place and route; 60 MHz confirmed OK | Final build: 20 ns (50 MHz) met in every corner (setup +0.33 ns slow, +7.83 ns typical; hold +0.12 ns worst) | done |
+| Clock that closes timing after place and route; 60 MHz confirmed OK | Final build: 20 ns (50 MHz) met in every corner (setup +1.15 ns slow, +8.28 ns typical; hold +0.08 ns worst) | done |
 | Deadline January 18, 2027 | | |
 
 ## Submission contents
@@ -38,8 +38,8 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 |---|---|---|
 | Public repo link | GitHub, public | done |
 | RTL | `src/` | done |
-| Tests | `tb/` (cocotb: block, engine, chip and system levels, 125 runs), `uvm/` (UVM benches), `formal/`, `test/` (template test, also used for gate level) | done: cocotb 125 runs, UVM 7 benches (167 of 168 runs pass, open issue I8), formal 8 items |
-| Passing GDS / precheck from the Tiny Tapeout flow | Final build (GitHub run 43380493692): GDS, precheck (all checks), gate-level test and LVS pass; reports in `results/` | done |
+| Tests | `tb/` (cocotb: block, engine, chip and system levels, 125 runs), `uvm/` (UVM benches), `formal/`, `test/` (template test, also used for gate level) | done: cocotb 125 runs, UVM 7 benches (183 of 183 runs pass), formal 8 items |
+| Passing GDS / precheck from the Tiny Tapeout flow | Final build (GitHub run 43494829944): GDS, precheck (all checks), gate-level test and LVS pass; reports in `results/` | done |
 | Architecture and instruction set documentation | 01 Architecture, 02 Instruction set and the per-block documents, built into PDFs | done |
 | Assembler or toolchain with example programs | `sw/pemu/asm.py`, reference model `sw/pemu/iss.py`, 20 example programs in `sw/examples/` | done |
 | Write-up of the verification approach | 11 Verification | in 11 |

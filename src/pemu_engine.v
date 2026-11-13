@@ -7,7 +7,12 @@
 
 // One PEMU protocol engine. See docs/02_instruction_set.pdf for the instruction set.
 // Executes one instruction per tick (tick = every clkdiv+1 clocks).
-module pemu_engine (
+module pemu_engine #(
+    parameter FIFO_DEPTH     = 4,   // words in each of the TX and RX FIFOs
+    parameter HAS_PBUF       = 1,   // 0: MEM instructions are NOPs and the buffer port is idle
+    parameter HAS_LINE_CODER = 1,   // 0: no NRZI, Manchester, bit stuffing or differential pair
+    parameter HAS_CRC        = 1    // 0: no CRC unit, CRC reads return 0
+) (
     input  wire        clk,
     input  wire        rst_n,
 
@@ -89,6 +94,13 @@ module pemu_engine (
     output wire        dly_pending
 );
 
+  // optional units: a unit left out sees a constant configuration and is pruned by synthesis
+  wire [1:0]  tx_mode_e = (HAS_LINE_CODER || (tx_mode == 2'd0)) ? tx_mode : 2'd1;
+  wire [2:0]  stuff_n_e = HAS_LINE_CODER ? stuff_n : 3'd0;
+  wire        rx_nrzi_e = HAS_LINE_CODER ? rx_nrzi : 1'b0;
+  wire        tx_diff_e = HAS_LINE_CODER ? tx_diff : 1'b0;
+  wire [31:0] poly_e    = HAS_CRC ? poly : 32'd0;
+
   // ------------------------------------------------------------------
   // opcodes and fields
   // ------------------------------------------------------------------
@@ -110,8 +122,8 @@ module pemu_engine (
   wire       autopush   = shiftcfg[3];
   wire [4:0] pull_th    = (shiftcfg[7:4] == 4'd0) ? 5'd16 : {1'b0, shiftcfg[7:4]};
   wire [4:0] push_th    = (shiftcfg[11:8] == 4'd0) ? 5'd16 : {1'b0, shiftcfg[11:8]};
-  wire       crc_on_out = shiftcfg[12];
-  wire       crc_on_in  = shiftcfg[13];
+  wire       crc_on_out = HAS_CRC && shiftcfg[12];
+  wire       crc_on_in  = HAS_CRC && shiftcfg[13];
 
   wire [3:0] op   = instr[15:12];
   wire [2:0] ds   = instr[11:9];
@@ -159,7 +171,8 @@ module pemu_engine (
   reg [2:0]  trun;                 // run length of equal transmitted bits
   reg        tlast;
   reg        coder_lvl;            // registered coder output
-  reg        line_pend;            // a raw pin write just set the line: its level is in pins_out_r
+  reg        line_pend;            // a raw pin write just set the line: its level is pins_out_r[ob_q]
+  reg  [3:0] ob_q;                 // OUT_BASE of that raw write (OUT_BASE may change in the next clock)
   // RX line coder: deserializer
   reg [15:0] rbuf;                 // received bits, first in bit 0
   reg [4:0]  rcnt;
@@ -186,14 +199,14 @@ module pemu_engine (
   reg         rx_push_eng;
   reg  [15:0] rx_wdata_eng;
 
-  pemu_fifo u_txf (
+  pemu_fifo #(.DEPTH(FIFO_DEPTH)) u_txf (
       .clk(clk), .rst_n(rst_n), .clear(fifo_clear),
       .push(tx_push), .din(tx_wdata),
       .pop(tx_pop_eng), .dout(tx_head),
       .full(tx_full), .empty(tx_empty)
   );
 
-  pemu_fifo u_rxf (
+  pemu_fifo #(.DEPTH(FIFO_DEPTH)) u_rxf (
       .clk(clk), .rst_n(rst_n), .clear(fifo_clear),
       .push(rx_push_eng), .din(rx_wdata_eng),
       .pop(rx_pop), .dout(rx_rdata),
@@ -271,23 +284,28 @@ module pemu_engine (
   wire exec  = tick && (dly == 3'd0) && !restart && !ev_fire;
 
   // ---------------- line coder (combinational part) ----------------
-  wire        tx_on     = (tx_mode != 2'd0);
+  wire        tx_on     = (tx_mode_e != 2'd0);
 `ifdef BUG_STUFF_LATE
-  wire        stuff_due = (stuff_n != 3'd0) && (trun == stuff_n + 3'd1) && (stuff_any || tlast);   // planted bug
+  wire        stuff_due = (stuff_n_e != 3'd0) && (trun == stuff_n_e + 3'd1) && (stuff_any || tlast);   // planted bug
 `else
-  wire        stuff_due = (stuff_n != 3'd0) && (trun == stuff_n) && (stuff_any || tlast);
+  wire        stuff_due = (stuff_n_e != 3'd0) && (trun == stuff_n_e) && (stuff_any || tlast);
 `endif
   wire        tx_emit   = tick && tx_on && !restart && !ev_fire && ((ccnt != 5'd0) || stuff_due);
   wire        tx_pop    = tx_emit && !stuff_due;
   wire        tx_bit    = stuff_due ? ~tlast : cbuf[0];
   wire [4:0]  c_base    = ccnt - {4'd0, tx_pop};
+  // stall compares against n = arg + 1, with the arithmetic moved onto the registers so the
+  // instruction field only meets one comparator
+  wire [5:0]  push_k    = {1'b0, push_th} - {1'b0, isr_cnt} - 6'd1;       // IN reaches push_th when arg >= push_k
+  wire        push_now  = push_k[5] || ({2'd0, arg[3:0]} >= push_k);
+  wire        ser_full  = c_base[4] || ({1'b0, arg[3:0]} >= (5'd16 - c_base));   // c_base + n > 16
   wire [15:0] b_base    = tx_pop ? (cbuf >> 1) : cbuf;
 
   wire        rx_s      = pins_in[in_base];
-  wire        manch_rx  = (tx_mode == 2'd3);
+  wire        manch_rx  = (tx_mode_e == 2'd3);
   wire        rx_d      = manch_rx ? rx_s :                                // Manchester: the level after the mid-bit edge
-                          (((tx_mode == 2'd2) || rx_nrzi) ? (rx_s == rprev) : rx_s);   // NRZI: no change = 1
-  wire        r_stuff   = !manch_rx && (stuff_n != 3'd0) && (rrun == stuff_n) && (stuff_any || rlast);
+                          (((tx_mode_e == 2'd2) || rx_nrzi_e) ? (rx_s == rprev) : rx_s);   // NRZI: no change = 1
+  wire        r_stuff   = !manch_rx && (stuff_n_e != 3'd0) && (rrun == stuff_n_e) && (stuff_any || rlast);
   // Clock recovery. NRZ / NRZI: every edge of IN_BASE re-phases the divider to mid-bit, and the
   // bit is sampled at the next tick.
   // Manchester (TX_MODE = 3): only mid-bit edges count, and each one delivers its bit at once (the
@@ -320,17 +338,17 @@ module pemu_engine (
   // ------------------------------------------------------------------
   // CRC width follows the polynomial: in reflected form the top set bit of POLY is
   // bit (width - 1), so smearing it to the right gives the mask of used CRC bits.
-  // crc_mask[i] = OR of poly[31:i], built as a chain (31 two-input ORs; POLY is configuration,
+  // crc_mask[i] = OR of poly_e[31:i], built as a chain (31 two-input ORs; POLY is configuration,
   // so the chain's depth does not matter).
   wire [31:0] crc_mask;
-  assign crc_mask[31] = poly[31];
+  assign crc_mask[31] = poly_e[31];
   genvar gm;
   generate
     for (gm = 0; gm < 31; gm = gm + 1) begin : g_crc_mask
-      assign crc_mask[gm] = crc_mask[gm + 1] | poly[gm];
+      assign crc_mask[gm] = crc_mask[gm + 1] | poly_e[gm];
     end
   endgenerate
-  wire [31:0] crc_step = ((crc >> 1) ^ (((crc[0] ^ crc_buf[0]) != 1'b0) ? poly : 32'd0)) & crc_mask;
+  wire [31:0] crc_step = ((crc >> 1) ^ (((crc[0] ^ crc_buf[0]) != 1'b0) ? poly_e : 32'd0)) & crc_mask;
 
   // ------------------------------------------------------------------
   // execute (combinational)
@@ -380,6 +398,8 @@ module pemu_engine (
   reg        pw_en;
   reg        pw_dir;
   reg [15:0] pw_val;
+  reg [15:0] out_val;              // OUT value, for the pin-write unit
+  reg [15:0] mov_val;              // MOV value, for the pin-write unit
   reg [3:0]  pw_base;
   reg [4:0]  pw_n;
 
@@ -455,6 +475,13 @@ module pemu_engine (
     shl32     = {15'd0, (op == OP_OUT) ? osr_in : isr, 1'b0} << arg[3:0];
     shr32     = {1'b0, ((op == OP_OUT) ? {16'd0, osr_in} : {in_val, isr}) >> 1} >> arg[3:0];
     wire_bits = out_right ? (osr_in & nmask) : (rev16(osr_in) & nmask);
+    out_val   = out_right ? (osr_in & nmask) : shl32[31:16];
+    case (arg[5:4])
+      2'd1:    mov_val = ~src_v;
+      2'd3:    mov_val = (arg[2:0] == 3'd6) ? {11'd0, isr_cnt} : (arg[2:0] == 3'd7) ? {11'd0, osr_cnt} : src_v;
+      2'd2:    mov_val = rev16(src_v);
+      default: mov_val = src_v;
+    endcase
     push_raw  = 16'd0;
     push_cnt  = 5'd0;
 
@@ -527,10 +554,10 @@ module pemu_engine (
           need_crc = crc_on_in || (arg[8:6] == 3'd5);
           if (need_crc && crc_busy) begin
             done = 1'b0;
-          end else if (rx_code && (arg[8:6] == 3'd0) && (rcnt < nbit)) begin
+          end else if (rx_code && (arg[8:6] == 3'd0) && (rcnt <= {1'b0, arg[3:0]})) begin
             done = 1'b0;                              // wait for enough decoded bits
 `ifndef BUG_AUTOPUSH_NO_STALL
-          end else if (autopush && (cnt_sum >= push_th) && rx_full) begin
+          end else if (autopush && push_now && rx_full) begin
             done = 1'b0;
 `endif
           end else begin
@@ -544,7 +571,7 @@ module pemu_engine (
               crc_load_bits = val;
               crc_load_n    = nbit;
             end
-            if (autopush && (cnt_sum >= push_th)) begin
+            if (autopush && push_now) begin
               rx_push_eng  = 1'b1;
               push_raw     = isr_s;
               push_cnt     = cnt_sum;
@@ -573,7 +600,7 @@ module pemu_engine (
             done = 1'b0;
           end else if (need_crc && crc_busy) begin
             done = 1'b0;
-          end else if (tx_on && (arg[8:6] == 3'd0) && (({1'b0, c_base} + {1'b0, nbit}) > 6'd16)) begin
+          end else if (tx_on && (arg[8:6] == 3'd0) && ser_full) begin
             done = 1'b0;                              // serializer full
           end else begin
             done = 1'b1;
@@ -595,13 +622,10 @@ module pemu_engine (
                   tx_app      = 1'b1;
                   tx_app_bits = wire_bits;
                   tx_app_n    = nbit;
-                end else begin
-                  pw_en = 1'b1; pw_val = val; pw_base = out_base; pw_n = nbit;
                 end
               end
               3'd1: nx_x = val;
               3'd2: nx_y = val;
-              3'd4: begin pw_en = 1'b1; pw_dir = 1'b1; pw_val = val; pw_base = out_base; pw_n = nbit; end
               3'd5: nx_pc = val[5:0];
               3'd6: begin nx_isr = val; nx_isr_cnt = nbit; end
               default: ;
@@ -667,14 +691,13 @@ module pemu_engine (
             if (tx_on && (mov_dst == 3'd0)) tx_raw = 1'b1;
             done = 1'b1;
             case (mov_dst)
-              3'd0: begin pw_en = 1'b1; pw_val = val; pw_base = out_base; pw_n = out_count; end
               3'd1: nx_x = val;
               3'd2: nx_y = val;
               3'd3: nx_crc = {((arg[5:4] == 2'd1) ? 16'hFFFF : 16'h0000), val} & crc_mask;
-              3'd4: begin pw_en = 1'b1; pw_dir = 1'b1; pw_val = val; pw_base = out_base; pw_n = out_count; end
               3'd5: nx_pc = val[5:0];
               3'd6: begin nx_isr = val; nx_isr_cnt = 5'd0; end
               3'd7: begin nx_osr = val; nx_osr_cnt = 5'd0; end
+              default: ;                              // PINS and PINDIRS: the pin-write unit
             endcase
           end
         end
@@ -701,14 +724,10 @@ module pemu_engine (
         OP_SET: begin
           done = !(tx_on && (arg[8:6] == 3'd0) && ((ccnt != 5'd0) || stuff_due));   // raw write waits for the coder
           case (arg[8:6])
-            3'd0: if (done) begin
-              pw_en = 1'b1; pw_val = {10'd0, arg[5:0]}; pw_base = set_base; pw_n = {2'd0, set_count};
-              tx_raw = tx_on;
-            end
+            3'd0: if (done) tx_raw = tx_on;
             3'd1: nx_x = {10'd0, arg[5:0]};
             3'd2: nx_y = {10'd0, arg[5:0]};
             3'd3: begin ev_arm_wr = 1'b1; ev_arm_val = arg[0]; end
-            3'd4: begin pw_en = 1'b1; pw_dir = 1'b1; pw_val = {10'd0, arg[5:0]}; pw_base = set_base; pw_n = {2'd0, set_count}; end
             default: ;
           endcase
         end
@@ -726,7 +745,7 @@ module pemu_engine (
         end
 
         // ------------------------------------------------------------
-        OP_MEM: begin
+        OP_MEM: if (!HAS_PBUF) done = 1'b1; else begin
           case (arg[7:6])
             2'd0: begin                                       // MEM READ: OSR = word at the pointer
 `ifdef BUG_MEM_READ_EARLY
@@ -750,6 +769,23 @@ module pemu_engine (
 
       // one shared right-justification shifter for autopush and PUSH
       if (rx_push_eng) rx_wdata_eng = (in_right && (push_cnt != 5'd0)) ? (push_raw >> (5'd16 - push_cnt)) : push_raw;
+
+      // pin writes are decoded beside done, gated only by the stalls that apply to them
+      case (op)
+        OP_OUT: if ((arg[8:6] == 3'd4) || ((arg[8:6] == 3'd0) && !tx_on)) begin
+          pw_en  = !(autopull && (osr_cnt >= pull_th) && tx_empty) && !(crc_on_out && crc_busy);
+          pw_dir = (arg[8:6] == 3'd4); pw_val = out_val; pw_base = out_base; pw_n = nbit;
+        end
+        OP_MOV: if ((arg[8:6] == 3'd0) || (arg[8:6] == 3'd4)) begin
+          pw_en  = !((arg[2:0] == 3'd5) && crc_busy) && !((arg[8:6] == 3'd0) && tx_on && ((ccnt != 5'd0) || stuff_due));
+          pw_dir = (arg[8:6] == 3'd4); pw_val = mov_val; pw_base = out_base; pw_n = out_count;
+        end
+        OP_SET: if ((arg[8:6] == 3'd0) || (arg[8:6] == 3'd4)) begin
+          pw_en  = !((arg[8:6] == 3'd0) && tx_on && ((ccnt != 5'd0) || stuff_due));
+          pw_dir = (arg[8:6] == 3'd4); pw_val = {10'd0, arg[5:0]}; pw_base = set_base; pw_n = {2'd0, set_count};
+        end
+        default: ;
+      endcase
 
       // the single shared pin-write unit (instruction writes win over side-set)
       if (pw_en) begin
@@ -775,7 +811,7 @@ module pemu_engine (
   wire        do_ins = exec && done;                       // an instruction completes this clock
 
   // packet buffer outputs (the pointer registers are a gated group below)
-  wire        mem_ins = do_ins && (op == OP_MEM);
+  wire        mem_ins = HAS_PBUF && do_ins && (op == OP_MEM);
   assign buf_addr  = bptr;
   assign buf_we    = mem_ins && (arg[7:6] == 2'd1);
   assign buf_wdata = isr;
@@ -795,21 +831,21 @@ module pemu_engine (
   wire        cur_n     = tx_emit ? tx_bit : cur;
   // A raw write sets the line to the written pin level. Taking it from pins_out_r one clock
   // later (line_e) keeps the pin-write unit out of the line-coder flops (slow-corner setup path).
-  wire        line_e    = line_pend ? pins_out_r[out_base] : line;
-  wire        lvl_e     = line_pend ? pins_out_r[out_base] : coder_lvl;   // coder level as the model sees it (bench only)
+  wire        line_e    = line_pend ? pins_out_r[ob_q] : line;
+  wire        lvl_e     = line_pend ? pins_out_r[ob_q] : coder_lvl;   // coder level as the model sees it (bench only)
   wire        line_n    = (do_ins && tx_raw) ? line_e :
 `ifdef BUG_NRZI_INVERT
-                          (tx_emit ? ((tx_mode == 2'd2) ? (tx_bit ? ~line_e : line_e) : tx_bit) : line_e);   // planted bug: toggles on 1
+                          (tx_emit ? ((tx_mode_e == 2'd2) ? (tx_bit ? ~line_e : line_e) : tx_bit) : line_e);   // planted bug: toggles on 1
 `else
-                          (tx_emit ? ((tx_mode == 2'd2) ? (tx_bit ? line_e : ~line_e) : tx_bit) : line_e);
+                          (tx_emit ? ((tx_mode_e == 2'd2) ? (tx_bit ? line_e : ~line_e) : tx_bit) : line_e);
 `endif
   wire [16:0] tgt_n     = {1'b0, clkdiv} + {16'd0, stretch_n};
   wire [16:0] half_at   = (tgt_n + 17'd1) >> 1;
   wire        half_n    = (div_n >= half_at);
 `ifdef BUG_MANCH_PHASE
-  wire        lvl_n     = ((tx_mode == 2'd3) && mact_n) ? (half_n ? ~cur_n : cur_n) : line_n;   // planted bug: halves swapped
+  wire        lvl_n     = ((tx_mode_e == 2'd3) && mact_n) ? (half_n ? ~cur_n : cur_n) : line_n;   // planted bug: halves swapped
 `else
-  wire        lvl_n     = ((tx_mode == 2'd3) && mact_n) ? (half_n ? cur_n : ~cur_n) : line_n;
+  wire        lvl_n     = ((tx_mode_e == 2'd3) && mact_n) ? (half_n ? cur_n : ~cur_n) : line_n;
 `endif
   wire [2:0]  trun_inc  = (trun == 3'd7) ? 3'd7 : trun + 3'd1;
 
@@ -826,7 +862,7 @@ module pemu_engine (
 
   // effective pin outputs: the coder owns OUT_BASE (and OUT_BASE+1 for a differential pair)
   wire [15:0] cm0 = 16'd1 << out_base;
-  wire [15:0] cm1 = tx_diff ? (16'd1 << (out_base + 4'd1)) : 16'd0;
+  wire [15:0] cm1 = tx_diff_e ? (16'd1 << (out_base + 4'd1)) : 16'd0;
   // the coder owns its pins from its first bit until a raw pin write (so SET can make USB SE0 or J)
   assign pins_out = (tx_on && coder_own) ? ((pins_out_r & ~(cm0 | cm1)) | (coder_lvl ? cm0 : cm1)) : pins_out_r;
 
@@ -847,7 +883,7 @@ module pemu_engine (
   wire en_crc = !rst_n || restart || tick || crc_load || crc_busy;    // CRC unit
   wire en_txc = !rst_n || restart || ev_fire || tx_on || line_pend || (coder_lvl != line);   // TX coder
   wire en_rxc = !rst_n || restart || ev_fire || rx_code;              // RX decoder
-  wire en_buf = !rst_n || restart || bmoved || bmoved2 || (exec && (op == OP_MEM)); // packet buffer pointer
+  wire en_buf = !rst_n || (HAS_PBUF && (restart || bmoved || bmoved2 || (exec && (op == OP_MEM)))); // packet buffer pointer
   wire gclk_ins, gclk_tmr, gclk_crc, gclk_txc, gclk_rxc, gclk_buf;
   pemu_cg u_cg_ins (.clk(clk), .en(en_ins), .gclk(gclk_ins));
   pemu_cg u_cg_tmr (.clk(clk), .en(en_tmr), .gclk(gclk_tmr));
@@ -879,6 +915,7 @@ module pemu_engine (
       ev_last   <= pins_in[ev_pin];
       rx_lvl    <= rx_s;
       line_pend <= do_ins && tx_raw;
+      if (do_ins && tx_raw) ob_q <= out_base;
       if (do_ins && ev_arm_wr) ev_arm <= ev_arm_val;
     end
   end
@@ -933,7 +970,7 @@ module pemu_engine (
 `endif
         irq_waiting <= nx_irq_waiting;
         stall_q     <= !done;
-        if (!done) pins_dir <= side_pdir;          // side-set directions apply while stalled too
+        pins_dir    <= nx_pdir;                // equals side_pdir while stalled: direction writes only come with done
         if (done) begin
           pc       <= nx_pc;
           x        <= nx_x;
@@ -942,7 +979,6 @@ module pemu_engine (
           osr_cnt  <= nx_osr_cnt;
           isr      <= nx_isr;
           isr_cnt  <= nx_isr_cnt;
-          pins_dir <= nx_pdir;
 `ifdef BUG_DELAY_EXTRA
           dly      <= (dly_field != 3'd0) ? dly_field + 3'd1 : 3'd0;  // planted bug: one tick too long
 `else
@@ -1104,7 +1140,7 @@ module pemu_engine (
       if (mem_ins && (arg[7:6] == 2'd2)) bptr <= arg[5:0];
       else if (mem_ins && !arg[7])       bptr <= bptr + 6'd1;     // read and write step the pointer
       bmoved <= mem_ins && (arg[7:6] != 2'd3);
-      if (exec && (op == OP_MEM)) buf_act <= 1'b1;                // asked for on the first try
+      if (HAS_PBUF && exec && (op == OP_MEM)) buf_act <= 1'b1;                // asked for on the first try
     end
   end
 `undef PEMU_CG_ON

@@ -1,0 +1,1 @@
+no planted bugs for the chip level (block and engine bugs are run by their benches)

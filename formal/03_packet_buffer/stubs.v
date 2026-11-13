@@ -1,6 +1,8 @@
 // Stubs for the top-level glue proofs: every output of an engine slice and of the host SPI interface is a
 // free value at every clock ((* anyseq *)), so the properties hold for any engine program and host action.
-module pemu_slice (
+module pemu_slice #(
+    parameter FIFO_DEPTH = 4, parameter HAS_PBUF = 1, parameter HAS_LINE_CODER = 1,
+    parameter HAS_CRC = 1, parameter CLKDIV_WIDTH = 16) (
     input wire clk, input wire rst_n, input wire enable, input wire restart, input wire fifo_clear,
     input wire cfg_we, input wire [3:0] cfg_addr, input wire [15:0] cfg_wdata, output wire [15:0] cfg_rdata,
     output wire [5:0] fetch_pc, output wire fetch_en, input wire [15:0] instr,

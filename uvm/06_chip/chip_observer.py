@@ -5,7 +5,7 @@ are fed the inputs their RTL engines received, and engine state, IRQ flags and t
 compared every clock. Extended for the packet buffer: each model gets its partner's program memory
 as buffer, the lend input of the top level, and the one-clock refetch delay (en_run).
 """
-from pemu.iss import Engine, Config
+from pemu.iss import Engine, Config, PARAMS
 from pemu.asm import assemble
 
 
@@ -51,7 +51,7 @@ class Obs:
 
     def compare(self, rtl, irq, uio_out, uio_oe, uo_out, own):
         names = ("pc", "x", "y", "osr", "isr", "timer", "crc", "pins_out", "pins_dir", "stalled")
-        for e in range(4):
+        for e in range(PARAMS["NUM_ENGINES"]):
             m = self.models[e]
             for k, n in enumerate(names):
                 self.check("eng%d %s" % (e, n), rtl[e][k], getattr(m, n))

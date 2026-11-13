@@ -9,7 +9,25 @@
         // PEMU: programmable protocol emulator. Four protocol engines share a 64-word
         // program memory; a host loads programs and moves data over an SPI target.
         // See docs/01_architecture.pdf.
-        module tt_um_pemu_protocol_emulator (
+        //
+        // Parameters (the defaults are the taped-out chip; the port list never changes):
+        //   NUM_ENGINES     1 to 4  engines built. Engine g >= NUM_ENGINES is absent: its CTRL enable bit
+        //                           reads 0, its registers read 0, its TX FIFO reads full and its RX FIFO
+        //                           empty, it owns no pin and its program memory takes no access.
+        //   FIFO_DEPTH      2 to 16 words in each TX and RX FIFO (a power of two)
+        //   HAS_PBUF        0 or 1  packet buffer; 0 makes every MEM instruction a NOP
+        //   HAS_LINE_CODER  0 or 1  NRZI, Manchester, bit stuffing and the differential pair; with 0,
+        //                           TX_MODE 2 and 3 act as 1 (plain serial)
+        //   HAS_CRC         0 or 1  CRC unit; with 0 the CRC register stays 0
+        //   CLKDIV_WIDTH    1 to 16 bits kept of the CLKDIV register (the upper bits read 0)
+        module tt_um_pemu_protocol_emulator #(
+            parameter NUM_ENGINES    = 4,
+            parameter FIFO_DEPTH     = 4,
+            parameter HAS_PBUF       = 1,
+            parameter HAS_LINE_CODER = 1,
+            parameter HAS_CRC        = 1,
+            parameter CLKDIV_WIDTH   = 16
+        ) (
  108464     input  wire [7:0] ui_in,    // Dedicated inputs
  003909     output wire [7:0] uo_out,   // Dedicated outputs
  000015     input  wire [7:0] uio_in,   // IOs: Input path
@@ -20,7 +38,8 @@
 ~000027     input  wire       rst_n     // reset_n - low to reset
         );
         
-          localparam NE = 4;
+          localparam NE = 4;                                      // array sizes; absent engines are tied off
+          localparam [3:0] EMASK = 4'b1111 >> (4 - NUM_ENGINES);  // engines that exist
         
           // ------------------------------------------------------------------
           // input synchronizer: engine pins 0-7 = uio, 8-15 = ui
@@ -97,7 +116,7 @@
  000135       en       <= 4'd0;
  000135       host_err <= 1'b0;
  886552     end else begin
- 886462       if (wr_ctrl) en <= reg_wdata[3:0];
+ 886462       if (wr_ctrl) en <= reg_wdata[3:0] & EMASK;
  000100       if (host_err_set || imem_blocked) host_err <= 1'b1;
  886401       else if (wr_cmd && reg_wdata[8]) host_err <= 1'b0;
             end
@@ -122,10 +141,10 @@
  001194   wire [3:0]  host_here;
 ~000022   wire [NE-1:0] lend;                   // memory g serves engine g^1 this clock
 ~000022   reg  [NE-1:0] lend_q;                 // ... and did at the previous clock (its output is a buffer word)
-          assign lend[0] = !en[0] && !host_here[0] && e_bact[1];
-          assign lend[1] = !en[1] && !host_here[1] && e_bact[0];
-          assign lend[2] = !en[2] && !host_here[2] && e_bact[3];
-          assign lend[3] = !en[3] && !host_here[3] && e_bact[2];
+          assign lend[0] = HAS_PBUF && EMASK[0] && !en[0] && !host_here[0] && e_bact[1];
+          assign lend[1] = HAS_PBUF && EMASK[1] && !en[1] && !host_here[1] && e_bact[0];
+          assign lend[2] = HAS_PBUF && EMASK[2] && !en[2] && !host_here[2] && e_bact[3];
+          assign lend[3] = HAS_PBUF && EMASK[3] && !en[3] && !host_here[3] && e_bact[2];
 ~000022   reg  [NE-1:0] lend_q2;                // ... and two clocks ago: buf_cap holds a buffer word
  886687   always @(posedge clk) begin
  886552     if (!rst_n) begin
@@ -161,8 +180,11 @@
         
           genvar g;
           generate
-            for (g = 0; g < NE; g = g + 1) begin : eng
-              pemu_slice u_slice (
+            for (g = 0; g < NUM_ENGINES; g = g + 1) begin : eng
+              pemu_slice #(
+                  .FIFO_DEPTH(FIFO_DEPTH), .HAS_PBUF(HAS_PBUF), .HAS_LINE_CODER(HAS_LINE_CODER),
+                  .HAS_CRC(HAS_CRC), .CLKDIV_WIDTH(CLKDIV_WIDTH)
+              ) u_slice (
                   .clk(clk), .rst_n(rst_n),
                   .enable(en_run[g]), .restart(restart[g]), .fifo_clear(fclear[g]),
                   .cfg_we(reg_we && reg_eng && (rsel == g)), .cfg_addr(reg_addr[3:0]), .cfg_wdata(reg_wdata),
@@ -177,6 +199,15 @@
                   .stalled(e_stall[g])
               );
             end
+ 000027     for (g = NUM_ENGINES; g < NE; g = g + 1) begin : g_absent
+              assign e_fetch[g] = 6'd0;   assign e_fen[g]   = 1'b0;
+              assign e_pout[g]  = 16'd0;  assign e_pdir[g]  = 16'd0;  assign e_own[g] = 16'd0;
+              assign e_iset[g]  = 8'd0;   assign e_iclr[g]  = 8'd0;   assign e_rdata[g] = 16'd0;
+              assign e_baddr[g] = 6'd0;   assign e_bwdata[g] = 16'd0;
+              assign e_bwe[g]   = 1'b0;   assign e_bact[g]  = 1'b0;   assign e_brd[g] = 1'b0;
+              assign tx_full[g] = 1'b1;   assign rx_empty[g] = 1'b1;  assign rx_rdata[g*16 +: 16] = 16'd0;
+              assign e_stall[g] = 1'b0;
+            end
           endgenerate
         
           // ------------------------------------------------------------------
@@ -184,10 +215,10 @@
           // macro names in src/config.json are simple: imem0.u_sram ... imem3.u_sram).
           // The host uses an engine's memory port only while that engine is stopped.
           // ------------------------------------------------------------------
-          assign host_here[0] = imem_access && (imem_sel == 2'd0) && !en[0];
-          assign host_here[1] = imem_access && (imem_sel == 2'd1) && !en[1];
-          assign host_here[2] = imem_access && (imem_sel == 2'd2) && !en[2];
-          assign host_here[3] = imem_access && (imem_sel == 2'd3) && !en[3];
+          assign host_here[0] = EMASK[0] && imem_access && (imem_sel == 2'd0) && !en[0];
+          assign host_here[1] = EMASK[1] && imem_access && (imem_sel == 2'd1) && !en[1];
+          assign host_here[2] = EMASK[2] && imem_access && (imem_sel == 2'd2) && !en[2];
+          assign host_here[3] = EMASK[3] && imem_access && (imem_sel == 2'd3) && !en[3];
           // Read enable: each SRAM read costs about 11 pJ, so a memory reads only when it must:
           //  - the host uses it;
           //  - it is lent as packet buffer (lend): on the first lent clock, and in the clock after the

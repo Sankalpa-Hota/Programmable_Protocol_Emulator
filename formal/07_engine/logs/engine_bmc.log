@@ -10,17 +10,17 @@ files: engine_props.sv work/pemu_engine_f.v ../../src/pemu_fifo.v ../../src/pemu
 ##   0:00:00  Checking assumptions in step 3..
 ##   0:00:00  Checking assertions in step 3..
 ##   0:00:00  Checking assumptions in step 4..
-##   0:00:01  Checking assertions in step 4..
-##   0:00:01  Checking assumptions in step 5..
-##   0:00:03  Checking assertions in step 5..
-##   0:00:03  Checking assumptions in step 6..
- (2 seconds) /-\|/               (3 seconds) -\|/-\|              ##   0:00:07  Checking assertions in step 6..
-##   0:00:07  Checking assumptions in step 7..
-##   0:00:09  Checking assertions in step 7..
-##   0:00:09  Checking assumptions in step 8..
-##   0:00:11  Checking assertions in step 8..
-##   0:00:12  Checking assumptions in step 9..
- (2 seconds) /-\|/               (3 seconds) -\|/-\|/-\               (4 seconds) |/-\|/-\|/               (5 seconds) -\|/-\|/-\               (6 seconds) |/-\|/-\|/              ##   0:00:19  Checking assertions in step 9..
-##   0:00:20  Status: PASSED
+##   0:00:00  Checking assertions in step 4..
+##   0:00:00  Checking assumptions in step 5..
+##   0:00:00  Checking assertions in step 5..
+##   0:00:00  Checking assumptions in step 6..
+##   0:00:02  Checking assertions in step 6..
+##   0:00:02  Checking assumptions in step 7..
+##   0:00:02  Checking assertions in step 7..
+##   0:00:02  Checking assumptions in step 8..
+##   0:00:03  Checking assertions in step 8..
+##   0:00:03  Checking assumptions in step 9..
+##   0:00:04  Checking assertions in step 9..
+##   0:00:04  Status: PASSED
 exit: 0
-time: 26 s
+time: 8 s

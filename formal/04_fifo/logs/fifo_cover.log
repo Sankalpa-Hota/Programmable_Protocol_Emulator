@@ -8,10 +8,12 @@ files: fifo_props.sv work/pemu_fifo_f.v ../../src/pemu_cg.v
 ##   0:00:00  Checking cover reachability in step 4..
 ##   0:00:00  Checking cover reachability in step 5..
 ##   0:00:00  Checking cover reachability in step 6..
-##   0:00:00  Reached cover statement in step 6 at fifo_props.dut: fifo_internal.vh:35.5-35.17 ($fifo_internal.vh:35$cover$71)
-##   0:00:00  Reached cover statement in step 6 at fifo_props.dut: fifo_internal.vh:36.5-36.36 ($fifo_internal.vh:36$cover$72)
-##   0:00:00  Reached cover statement in step 6 at fifo_props.dut: fifo_internal.vh:37.5-37.35 ($fifo_internal.vh:37$cover$75)
+##   0:00:00  Reached cover statement in step 6 at fifo_props.dut: fifo_internal.vh:34.5-34.17 ($fifo_internal.vh:34$cover$58)
+##   0:00:00  Reached cover statement in step 6 at fifo_props.dut: fifo_internal.vh:36.5-36.35 ($fifo_internal.vh:36$cover$62)
+##   0:00:00  Writing trace to VCD file: work/fifo_cov.vcd
+##   0:00:00  Checking cover reachability in step 6..
+##   0:00:00  Reached cover statement in step 6 at fifo_props.dut: fifo_internal.vh:35.5-35.36 ($fifo_internal.vh:35$cover$59)
 ##   0:00:00  Writing trace to VCD file: work/fifo_cov.vcd
 ##   0:00:00  Status: PASSED
 exit: 0
-time: 3 s
+time: 2 s
