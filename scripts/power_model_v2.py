@@ -56,7 +56,7 @@ def main():
         total = sum(saved.values())
         for k, v in saved.items():
             share[k] += v / total / len(files)
-        print("%-28s %7.2f %8.2f %6.1fx" % (os.path.basename(p)[5:-5], mw(base), mw(pj), base / pj if pj else 0))
+        print("%-28s %7.2f %8.2f %6.1fx" % (os.path.basename(p)[5:-5], mw(base), mw(pj), mw(base) / mw(pj)))
     peak = (UNGATED_FF + GATED_FF) * E_FF + (ROOT_BUF + GATED_BUF) * E_BUF + N_ICG * E_ICG + 4 * E_READ
     print("peak, every gate open and every memory reading: %.2f mW (run 16: %.2f mW)" % (mw(peak), mw(base)))
     print("share of the saving by gate group (average over the workloads):")
