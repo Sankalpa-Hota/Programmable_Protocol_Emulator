@@ -255,7 +255,7 @@ The saving by gate group, averaged over the 18 workloads:
 
 The timer and divider group is open 65% to 90% of cycles on most protocols, because it runs whenever its engine is enabled. It is the clearest target for module-level gating in the next round: it could run only when the program uses the timer or the divider is above 0.
 
-**Status:** r3 routes and meets timing, but it is 5.4% larger than run 16 and has a third of its setup slack. It does not yet meet the criteria for a merge. Next, the area and slack: find what the 22,700 um^2 over run 16 is (cells, buffers, repair), and what the slow-corner worst path is now.
+**Status:** r3 routes and meets timing. It is 5.4% larger than run 16, which was accepted because it adds USB, Ethernet and the packet buffer and draws 3.4 to 6 times less power. The final build `ppa-v2-final` uses the r3 settings, is identical to r3 in every metric, and passes GDS, precheck, gate-level test and LVS (14, section 14; 17).
 
 ## 6. Parameterisation (next, on top of the chosen PPA design)
 

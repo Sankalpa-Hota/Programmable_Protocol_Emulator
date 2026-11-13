@@ -130,11 +130,16 @@ class Fifo:
 
 
 class Engine:
-    def __init__(self, cfg, imem):
+    def __init__(self, cfg, imem, buf=None):
         self.cfg = cfg
         self.imem = imem            # list of 64 words, shared with other engines
+        self.buf = buf if buf is not None else [0] * 64   # the partner engine's memory (packet buffer)
         self.tx = Fifo()
         self.rx = Fifo()
+        self.lend_q = 0             # top level: the partner's memory served this engine at the last clock
+        self.lend_q2 = 0            # ... and the clock before
+        self.buf_q = 0              # the partner's memory output
+        self.buf_q2 = 0             # top level: capture register of that output (taken while lent)
         self.reset()
 
     def reset(self):
@@ -175,6 +180,24 @@ class Engine:
         self.rrun = 0
         self.rlast = 0
         self.rx_lvl = 0
+        self.bptr = 0               # packet buffer pointer
+        self.bmoved = 1             # the pointer changed at the last clock edge
+        self.bmoved2 = 1            # ... or at the edge before
+        self.bact = 0               # a MEM instruction ran since restart: the partner's memory is asked for
+
+    def _buf_edge(self, buf_ok, write=None):
+        """Partner memory at a clock edge: a write (write-through to its output) or a read of the pointer,
+        and the top level's capture register, which takes the memory output while it is lent."""
+        if self.lend_q:
+            self.buf_q2 = self.buf_q
+        self.lend_q2 = self.lend_q
+        if buf_ok:
+            if write is not None:
+                self.buf[self.bptr] = write
+                self.buf_q = write
+            else:
+                self.buf_q = self.buf[self.bptr]
+        self.lend_q = buf_ok
 
     @property
     def pins_out(self):
@@ -203,9 +226,12 @@ class Engine:
 
     # ------------------------------------------------------------------
     def clock(self, enable=1, restart=0, fifo_clear=0, pins=0, irq=0,
-              tx_push=0, tx_data=0, rx_pop=0):
-        """Advance one system clock. Returns (irq_set, irq_clr) driven during this clock."""
+              tx_push=0, tx_data=0, rx_pop=0, lend=1):
+        """Advance one system clock. Returns (irq_set, irq_clr) driven during this clock.
+        lend: the partner engine is stopped and the host is not using its memory (packet buffer)."""
         c = self.cfg
+        buf_ok = int(bool(self.bact and lend))
+        buf_rvalid = self.lend_q2
         irq_set = 0
         irq_clr = 0
         tx_pop = 0
@@ -215,23 +241,33 @@ class Engine:
         if restart:
             self.tx.clock(tx_push, tx_data, 0, fifo_clear)
             self.rx.clock(0, 0, rx_pop, fifo_clear)
+            self._buf_edge(buf_ok)
             self.restart(pins)
             return 0, 0
 
         ev_level = (pins >> c.ev_pin) & 1
         rx_s = (pins >> c.in_base) & 1
-        rx_resync = c.rx_sync and rx_s != self.rx_lvl
-        if enable and c.ev_en and self.ev_arm and ev_level == c.ev_pol and self.ev_last != c.ev_pol:
+        ev_fire = enable and c.ev_en and self.ev_arm and ev_level == c.ev_pol and self.ev_last != c.ev_pol
+        manch = c.tx_mode == 3
+        # Manchester: only mid-bit edges count (3/4 of a bit since the last one, a whole bit without one,
+        # or the start of a packet); each delivers its bit at once and restarts the divider
+        rx_win = c.clkdiv - (c.clkdiv >> 2)                 # about 3/4 bit (shift only)
+        rx_mid = (not manch) or ev_fire or self.rrun != 0 or self.div >= rx_win
+        rx_resync = c.rx_sync and rx_s != self.rx_lvl and rx_mid
+        rx_reload = 0 if manch else (c.clkdiv >> 1)
+        if ev_fire:
             # pin-event vector: jump, keep data, drop partial input bits; one-shot
             self.ev = ["event"]
             self.pc = c.ev_pc
             self.isr, self.isr_cnt, self.dly = 0, 0, 0
-            self.div = (c.clkdiv >> 1) if rx_resync else c.clkdiv + self.stretch
+            self.div = rx_reload if rx_resync else c.clkdiv + self.stretch
             self.ev_arm = 0
             self.coder_own = 0
             self.cbuf = self.ccnt = self.mact = self.trun = self.tlast = 0
             self.coder_lvl = self.line
             self.rbuf = self.rcnt = self.rrun = self.rlast = 0
+            if manch and rx_resync and c.rx_code:
+                self.rbuf, self.rcnt = rx_s, 1                # Manchester: the edge is the first bit
             self.rprev = self.rx_lvl
             self.rx_lvl = rx_s
             self.irq_waiting, self.stalled = 0, 0
@@ -246,6 +282,8 @@ class Engine:
                 self.crc_n -= 1
             self.tx.clock(tx_push, tx_data, 0, fifo_clear)
             self.rx.clock(0, 0, rx_pop, fifo_clear)
+            self._buf_edge(buf_ok)
+            self.bmoved2, self.bmoved = self.bmoved, 0
             return 0, 0
         self.ev_last = ev_level
 
@@ -261,9 +299,13 @@ class Engine:
         tx_bit = (1 - self.tlast) if stuff_due else (self.cbuf & 1)
         c_base = self.ccnt - (1 if c_pop else 0)
         b_base = (self.cbuf >> 1) if c_pop else self.cbuf
-        rx_d = (1 if rx_s == self.rprev else 0) if (c.tx_mode == 2 or c.rx_nrzi) else rx_s
-        r_stuff = c.stuff_n != 0 and self.rrun == c.stuff_n and (c.stuff_any or self.rlast)
-        rx_sample = tick and c.rx_code
+        if manch:
+            rx_d = rx_s
+        else:
+            rx_d = (1 if rx_s == self.rprev else 0) if (c.tx_mode == 2 or c.rx_nrzi) else rx_s
+        r_stuff = (not manch) and c.stuff_n != 0 and self.rrun == c.stuff_n and (c.stuff_any or self.rlast)
+        rx_sample = (rx_resync and c.rx_code) if manch else (tick and c.rx_code)
+        rx_lost = manch and c.rx_code and self.rrun >= 2
         tx_app = None        # (bits, n) appended by OUT PINS
         tx_raw = False       # SET / MOV PINS wrote the coder pin
         rx_take = 0          # bits taken by IN PINS
@@ -567,19 +609,50 @@ class Engine:
                 done = True
                 mark = True
 
+            elif op == 11:                                # MEM: packet buffer
+                mode = (arg >> 6) & 3
+                if mode == 0:                             # READ
+                    done = bool(buf_rvalid and not self.bmoved and not self.bmoved2)
+                    if done:
+                        new["osr"], new["osr_cnt"] = self.buf_q2, 0
+                    self.ev.append('mem_read_%s' % ('done' if done else 'stall'))
+                elif mode == 1:                           # WRITE
+                    done = bool(buf_ok)
+                    if done:
+                        new["isr"], new["isr_cnt"] = 0, 0
+                    self.ev.append('mem_write_%s' % ('done' if done else 'stall'))
+                elif mode == 2:                           # SEEK
+                    done = True
+                    self.ev.append('mem_seek')
+                else:                                     # TELL
+                    done = True
+                    new["x"] = self.bptr
+                    self.ev.append('mem_tell')
+
             else:                                         # reserved: NOP
                 done = True
 
         # ---------------- clock edge ----------------
         old_crc_busy = self.crc_n != 0
         do_ins = execute and done
+        mem_mode = ((arg >> 6) & 3) if (execute and op == 11) else None
+        self._buf_edge(buf_ok, self.isr if (do_ins and mem_mode == 1) else None)
+        if do_ins and mem_mode == 2:
+            self.bptr = arg & 63
+        elif do_ins and mem_mode in (0, 1):
+            self.bptr = (self.bptr + 1) & 63
+        self.bmoved2 = self.bmoved
+        self.bmoved = 1 if (do_ins and mem_mode != 3 and mem_mode is not None) else 0
+        if mem_mode is not None:
+            self.bact = 1
         if enable:
             if mark:
                 self.timer = 1
             elif self.timer != M16:
                 self.timer += 1
             if rx_resync:
-                self.div = c.clkdiv >> 1                 # clock recovery: next tick at mid-bit
+                # clock recovery; in Manchester, an edge on a sample clock means that sample took the bit
+                self.div = rx_reload                     # clock recovery
             else:
                 self.div = 0 if self.div == tgt else self.div + 1
             if tick:
@@ -622,15 +695,25 @@ class Engine:
         if do_ins and rx_take:
             rbuf >>= rx_take
             rcnt -= rx_take
+        appended = False
         if rx_sample:
             if not r_stuff and rcnt < 16:
                 rbuf |= rx_d << rcnt
                 rcnt += 1
+                appended = True
             elif r_stuff:
                 self.ev.append('rx_code_destuff')
             self.rprev = rx_s
-            self.rrun = min(self.rrun + 1, 7) if (rx_d == self.rlast and self.rrun) else 1
+            if manch:
+                self.rrun = 0
+            else:
+                self.rrun = min(self.rrun + 1, 7) if (rx_d == self.rlast and self.rrun) else 1
             self.rlast = rx_d
+        elif manch and c.rx_code and tick:
+            self.rrun = min(self.rrun + 1, 7)            # Manchester receive: a bit time without a mid-bit edge
+        if rx_lost and not appended and (rcnt != 0 or self.isr_cnt != 0):
+            rcnt = 16                                     # end of frame: complete the word with zeros
+            self.ev.append('rx_manch_fill')
         self.rbuf, self.rcnt = rbuf & M16, rcnt
         self.rx_lvl = rx_s
         if do_ins and ev_arm_wr is not None:

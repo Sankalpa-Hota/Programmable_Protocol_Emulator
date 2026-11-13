@@ -49,6 +49,7 @@ module pemu_engine (
 
     // program memory (synchronous read: instr is the word at the fetch_pc of the previous clock)
     output wire [5:0]  fetch_pc,
+    output wire        fetch_en,     // the PC can change at the next edge: read the program memory
     input  wire [15:0] instr,
     output wire [5:0]  dbg_pc,
 
@@ -70,6 +71,17 @@ module pemu_engine (
     output wire [15:0] rx_rdata,
     output wire        rx_empty,
 
+    // packet buffer: the program memory of the partner engine, lent while that engine is stopped
+    output wire [5:0]  buf_addr,     // word address (the pointer)
+    output wire        buf_we,       // MEM WRITE completes this clock
+    output wire [15:0] buf_wdata,
+    output reg         buf_act,      // a MEM instruction ran since restart: ask for the partner's memory
+    output wire        buf_rd,       // the pointer moved: the lent memory must read the new word
+    input  wire        buf_ok,       // the partner's memory takes buf_addr / buf_we this clock
+    input  wire        buf_rvalid,   // buf_q (the top level's capture of the partner's memory output) is
+                                     //   the word at buf_addr if the pointer has not moved for two clocks
+    input  wire [15:0] buf_q,
+
     // debug / status
     output wire [15:0] dbg_x,
     output wire [31:0] dbg_crc,
@@ -90,6 +102,7 @@ module pemu_engine (
   localparam OP_SET  = 4'd7;
   localparam OP_LDI  = 4'd8;
   localparam OP_MARK = 4'd9;
+  localparam OP_MEM  = 4'd11;
 
   wire       out_right  = shiftcfg[0];
   wire       in_right   = shiftcfg[1];
@@ -134,6 +147,9 @@ module pemu_engine (
   reg        ev_last;              // event pin level at the previous clock
   reg        ev_arm;               // event vector armed (one-shot)
   reg [15:0] pins_out_r;           // pin values written by instructions and side-set
+  reg [5:0]  bptr;                 // packet buffer pointer
+  reg        bmoved;               // the pointer changed at the last clock edge: buf_q is not yet its word
+  reg        bmoved2;              // ... or at the edge before (the top level captures the word one clock later)
   // TX line coder: serializer
   reg [15:0] cbuf;                 // bits waiting, next bit in bit 0
   reg [4:0]  ccnt;
@@ -268,10 +284,31 @@ module pemu_engine (
   wire [15:0] b_base    = tx_pop ? (cbuf >> 1) : cbuf;
 
   wire        rx_s      = pins_in[in_base];
-  wire        rx_d      = ((tx_mode == 2'd2) || rx_nrzi) ? (rx_s == rprev) : rx_s;   // NRZI: no change = 1
-  wire        r_stuff   = (stuff_n != 3'd0) && (rrun == stuff_n) && (stuff_any || rlast);
-  wire        rx_sample = tick && rx_code && !restart && !ev_fire;
-  wire        rx_resync = rx_sync && (rx_s != rx_lvl);
+  wire        manch_rx  = (tx_mode == 2'd3);
+  wire        rx_d      = manch_rx ? rx_s :                                // Manchester: the level after the mid-bit edge
+                          (((tx_mode == 2'd2) || rx_nrzi) ? (rx_s == rprev) : rx_s);   // NRZI: no change = 1
+  wire        r_stuff   = !manch_rx && (stuff_n != 3'd0) && (rrun == stuff_n) && (stuff_any || rlast);
+  // Clock recovery. NRZ / NRZI: every edge of IN_BASE re-phases the divider to mid-bit, and the
+  // bit is sampled at the next tick.
+  // Manchester (TX_MODE = 3): only mid-bit edges count, and each one delivers its bit at once (the
+  // new level is the bit value), so no sample point has to be placed inside a 2-clock half bit.
+  // The divider restarts at every accepted edge; an edge is accepted once 3/4 of a bit has passed
+  // (a boundary edge comes after 1/2), or after a whole bit without one, or when it starts a packet.
+  // rrun (the de-stuffing run counter, unused in Manchester) counts bit times without an edge:
+  // at 2 the frame has ended, and the deserializer fills its last word with zeros (see below).
+  // divider value at about 3/4 bit: CLKDIV - CLKDIV/4, a shift and one subtractor (the exact
+  // CLKDIV - (CLKDIV+1)/4 needs an incrementer as well and decodes the same from 5 clocks per bit up)
+  wire [16:0] rx_win    = {1'b0, clkdiv} - {3'd0, clkdiv[15:2]};
+`ifdef BUG_MANCH_RX_NO_WINDOW
+  wire        rx_mid    = 1'b1;                                            // planted bug: boundary edges count too
+`else
+  wire        rx_mid    = !manch_rx || ev_fire || (rrun != 3'd0) || (div_cnt >= rx_win);
+`endif
+  wire        rx_resync = rx_sync && (rx_s != rx_lvl) && rx_mid;
+  wire [16:0] rx_reload = manch_rx ? 17'd0 : {2'b0, clkdiv[15:1]};       // Manchester: restart at the edge
+  wire        rx_sample = manch_rx ? (rx_resync && rx_code && !restart)
+                                   : (tick && rx_code && !restart && !ev_fire);
+  wire        rx_lost   = manch_rx && rx_code && (rrun >= 3'd2);           // two bit times without a mid-bit edge
 
   // side-set and delay split of the DS field
   wire [2:0] side_val  = ds >> (3 - side_count);
@@ -688,6 +725,26 @@ module pemu_engine (
           mark = 1'b1;
         end
 
+        // ------------------------------------------------------------
+        OP_MEM: begin
+          case (arg[7:6])
+            2'd0: begin                                       // MEM READ: OSR = word at the pointer
+`ifdef BUG_MEM_READ_EARLY
+              done = buf_rvalid;                              // planted bug: ignores the memory's latency
+`else
+              done = buf_rvalid && !bmoved && !bmoved2;
+`endif
+              if (done) begin nx_osr = buf_q; nx_osr_cnt = 5'd0; end
+            end
+            2'd1: begin                                       // MEM WRITE: word at the pointer = ISR
+              done = buf_ok;
+              if (done) begin nx_isr = 16'd0; nx_isr_cnt = 5'd0; end
+            end
+            2'd2: done = 1'b1;                                // MEM SEEK n
+            default: begin done = 1'b1; nx_x = {10'd0, bptr}; end   // MEM TELL: X = pointer
+          endcase
+        end
+
         default: done = 1'b1;   // reserved opcodes act as NOP
       endcase
 
@@ -707,15 +764,26 @@ module pemu_engine (
   // Address for the synchronous program memory: the PC this engine will have after the
   // coming clock edge, so the memory output always holds the instruction at PC.
   assign fetch_pc = restart ? start_pc : (ev_fire ? ev_pc : ((exec && done) ? nx_pc : pc));
+  // The PC changes only on reset, restart, an event or a tick, so the memory only needs a read
+  // then; in other cycles its output still holds the instruction at PC. These signals are early
+  // in the cycle (no instruction decode), so the read enable adds no delay to the critical paths.
+  assign fetch_en = !rst_n || restart || ev_fire || tick;
 
   // ------------------------------------------------------------------
   // next-state helpers for the divider and the line coder
   // ------------------------------------------------------------------
   wire        do_ins = exec && done;                       // an instruction completes this clock
 
+  // packet buffer outputs (the pointer registers are a gated group below)
+  wire        mem_ins = do_ins && (op == OP_MEM);
+  assign buf_addr  = bptr;
+  assign buf_we    = mem_ins && (arg[7:6] == 2'd1);
+  assign buf_wdata = isr;
+  assign buf_rd    = bmoved;
+
   wire [16:0] div_n = restart ? {1'b0, clkdiv} :
                       (!enable ? div_cnt :
-                      (rx_resync ? {2'b0, clkdiv[15:1]} :  // clock recovery: next tick at mid-bit
+                      (rx_resync ? rx_reload :             // clock recovery
                       (ev_fire ? tgt :
                       ((div_cnt == tgt) ? 17'd0 : div_cnt + 17'd1))));
 
@@ -765,7 +833,58 @@ module pemu_engine (
   // ------------------------------------------------------------------
   // registers
   // ------------------------------------------------------------------
+  // Clock gating (see pemu_cg.v): the registers are split into groups that each change only
+  // under a known condition; each group's clock runs only in cycles where that condition holds.
+  // PEMU_CG_ON(e) is 1 in the real design (the gate does the work) and e under CG_AS_ENABLE, where
+  // the formal equivalence check proves the gated design equal to the ungated one.
+`ifdef CG_AS_ENABLE
+  `define PEMU_CG_ON(e) (e)
+`else
+  `define PEMU_CG_ON(e) 1'b1
+`endif
+  wire en_ins = !rst_n || restart || ev_fire || tick;                 // instruction registers
+  wire en_tmr = !rst_n || restart || enable;                          // timer, divider
+  wire en_crc = !rst_n || restart || tick || crc_load || crc_busy;    // CRC unit
+  wire en_txc = !rst_n || restart || ev_fire || tx_on || line_pend || (coder_lvl != line);   // TX coder
+  wire en_rxc = !rst_n || restart || ev_fire || rx_code;              // RX decoder
+  wire en_buf = !rst_n || restart || bmoved || bmoved2 || (exec && (op == OP_MEM)); // packet buffer pointer
+  wire gclk_ins, gclk_tmr, gclk_crc, gclk_txc, gclk_rxc, gclk_buf;
+  pemu_cg u_cg_ins (.clk(clk), .en(en_ins), .gclk(gclk_ins));
+  pemu_cg u_cg_tmr (.clk(clk), .en(en_tmr), .gclk(gclk_tmr));
+  pemu_cg u_cg_crc (.clk(clk), .en(en_crc), .gclk(gclk_crc));
+  pemu_cg u_cg_txc (.clk(clk), .en(en_txc), .gclk(gclk_txc));
+  pemu_cg u_cg_rxc (.clk(clk), .en(en_rxc), .gclk(gclk_rxc));
+  pemu_cg u_cg_buf (.clk(clk), .en(en_buf), .gclk(gclk_buf));
+
+  // always clocked: four 1-bit flags
   always @(posedge clk) begin
+    if (!rst_n) begin
+      ev_last   <= 1'b0;
+      ev_arm    <= 1'b0;
+      line_pend <= 1'b0;
+      rx_lvl    <= 1'b0;
+    end else if (restart) begin
+      ev_last   <= pins_in[ev_pin];
+      ev_arm    <= 1'b1;
+      line_pend <= 1'b0;
+      rx_lvl    <= rx_s;
+    end else if (ev_fire) begin
+      ev_last   <= pins_in[ev_pin];
+`ifndef BUG_EVENT_NO_ONESHOT
+      ev_arm    <= 1'b0;          // one-shot: the vector code re-arms with SET EVENT, 1
+`endif
+      line_pend <= 1'b0;
+      rx_lvl    <= rx_s;
+    end else begin
+      ev_last   <= pins_in[ev_pin];
+      rx_lvl    <= rx_s;
+      line_pend <= do_ins && tx_raw;
+      if (do_ins && ev_arm_wr) ev_arm <= ev_arm_val;
+    end
+  end
+
+  // instruction registers: change only on reset, restart, an event or a tick
+  always @(posedge gclk_ins) if (`PEMU_CG_ON(en_ins)) begin
     if (!rst_n) begin
       pc          <= 6'd0;
       x           <= 16'd0;
@@ -775,36 +894,11 @@ module pemu_engine (
       isr         <= 16'd0;
       isr_cnt     <= 5'd0;
       dly         <= 3'd0;
-      div_cnt     <= 17'd0;
-      fracc       <= 4'd0;
-      stretch     <= 1'b0;
-      coder_own   <= 1'b0;
-      timer       <= 16'd0;
-      crc         <= 32'd0;
-      crc_buf     <= 16'd0;
-      crc_n       <= 5'd0;
       last_pins   <= 16'd0;
       irq_waiting <= 1'b0;
       stall_q     <= 1'b0;
-      ev_last     <= 1'b0;
-      ev_arm      <= 1'b0;
       pins_out_r  <= 16'd0;
       pins_dir    <= 16'd0;
-      cbuf        <= 16'd0;
-      ccnt        <= 5'd0;
-      cur         <= 1'b0;
-      mact        <= 1'b0;
-      line        <= 1'b0;
-      trun        <= 3'd0;
-      tlast       <= 1'b0;
-      coder_lvl   <= 1'b0;
-      line_pend   <= 1'b0;
-      rbuf        <= 16'd0;
-      rcnt        <= 5'd0;
-      rprev       <= 1'b0;
-      rrun        <= 3'd0;
-      rlast       <= 1'b0;
-      rx_lvl      <= 1'b0;
     end else if (restart) begin
       pc          <= start_pc;
       x           <= 16'd0;
@@ -814,85 +908,93 @@ module pemu_engine (
       isr         <= 16'd0;
       isr_cnt     <= 5'd0;
       dly         <= 3'd0;
-      div_cnt     <= div_n;         // = CLKDIV: first instruction runs on the next clock
-      fracc       <= 4'd0;
-      stretch     <= 1'b0;
-      coder_own   <= 1'b0;
-      timer       <= 16'd0;
-      crc_buf     <= 16'd0;
-      crc_n       <= 5'd0;
       last_pins   <= pins_in;
       irq_waiting <= 1'b0;
       stall_q     <= 1'b0;
-      ev_last     <= pins_in[ev_pin];
-      ev_arm      <= 1'b1;
       pins_dir    <= own;
-      cbuf        <= 16'd0;
-      ccnt        <= 5'd0;
-      mact        <= 1'b0;
-      cur         <= 1'b0;
-      line        <= pins_out_r[out_base];
-      coder_lvl   <= pins_out_r[out_base];
-      line_pend   <= 1'b0;
-      trun        <= 3'd0;
-      tlast       <= 1'b0;
-      rbuf        <= 16'd0;
-      rcnt        <= 5'd0;
-      rprev       <= rx_s;
-      rrun        <= 3'd0;
-      rlast       <= 1'b0;
-      rx_lvl      <= rx_s;
     end else if (ev_fire) begin
       // pin-event vector: resynchronise to the vector, like a restart that keeps the data
       pc          <= ev_pc;
       isr         <= 16'd0;
       isr_cnt     <= 5'd0;
       dly         <= 3'd0;
-      div_cnt     <= div_n;         // CLKDIV (next clock), or mid-bit with clock recovery
       irq_waiting <= 1'b0;
       stall_q     <= 1'b0;
       last_pins   <= pins_in;
-      ev_last     <= pins_in[ev_pin];
-`ifndef BUG_EVENT_NO_ONESHOT
-      ev_arm      <= 1'b0;          // one-shot: the vector code re-arms with SET EVENT, 1
+    end else if (tick) begin
+      last_pins <= pins_in;
+      if (dly != 3'd0) begin
+        dly <= dly - 3'd1;
+      end else begin
+`ifdef BUG_SIDE_ONLY_ON_DONE
+        if (done) pins_out_r <= nx_pout;                               // planted bug: side-set lost while stalled
+`else
+        pins_out_r  <= nx_pout;
 `endif
+        irq_waiting <= nx_irq_waiting;
+        stall_q     <= !done;
+        if (!done) pins_dir <= side_pdir;          // side-set directions apply while stalled too
+        if (done) begin
+          pc       <= nx_pc;
+          x        <= nx_x;
+          y        <= nx_y;
+          osr      <= nx_osr;
+          osr_cnt  <= nx_osr_cnt;
+          isr      <= nx_isr;
+          isr_cnt  <= nx_isr_cnt;
+          pins_dir <= nx_pdir;
+`ifdef BUG_DELAY_EXTRA
+          dly      <= (dly_field != 3'd0) ? dly_field + 3'd1 : 3'd0;  // planted bug: one tick too long
+`else
+          dly      <= dly_field;
+`endif
+        end
+      end
+    end
+  end
+
+  // timer (counts clocks while enabled) and tick divider
+  always @(posedge gclk_tmr) if (`PEMU_CG_ON(en_tmr)) begin
+    if (!rst_n) begin
+      timer   <= 16'd0;
+      div_cnt <= 17'd0;
+      fracc   <= 4'd0;
+      stretch <= 1'b0;
+    end else if (restart) begin
+      timer   <= 16'd0;
+      div_cnt <= div_n;         // = CLKDIV: first instruction runs on the next clock
+      fracc   <= 4'd0;
+      stretch <= 1'b0;
+    end else if (ev_fire) begin
       if (timer != 16'hFFFF) timer <= timer + 16'd1;
+      div_cnt <= div_n;         // CLKDIV (next clock), or mid-bit with clock recovery
+    end else begin
+      div_cnt <= div_n;
+      stretch <= stretch_n;
+      if (tick) fracc <= frac_sum[3:0];
+      if (enable) begin
+        if (mark)                   timer <= 16'd1;     // timer = clocks elapsed since MARK
+        else if (timer != 16'hFFFF) timer <= timer + 16'd1;
+      end
+    end
+  end
+
+  // CRC unit
+  always @(posedge gclk_crc) if (`PEMU_CG_ON(en_crc)) begin
+    if (!rst_n) begin
+      crc     <= 32'd0;
+      crc_buf <= 16'd0;
+      crc_n   <= 5'd0;
+    end else if (restart) begin
+      crc_buf <= 16'd0;
+      crc_n   <= 5'd0;
+    end else if (ev_fire) begin
       if (crc_busy) begin
         crc     <= crc_step;
         crc_buf <= crc_buf >> 1;
         crc_n   <= crc_n - 5'd1;
       end
-      cbuf        <= 16'd0;         // both line coders restart
-      ccnt        <= 5'd0;
-      mact        <= 1'b0;
-      coder_own   <= 1'b0;
-      line        <= line_e;
-      coder_lvl   <= line_e;
-      line_pend   <= 1'b0;
-      trun        <= 3'd0;
-      tlast       <= 1'b0;
-      rbuf        <= 16'd0;
-      rcnt        <= 5'd0;
-      rprev       <= rx_lvl;        // level before the edge, for NRZI decoding of the first bit
-      rrun        <= 3'd0;
-      rlast       <= 1'b0;
-      rx_lvl      <= rx_s;
     end else begin
-      ev_last <= pins_in[ev_pin];
-      rx_lvl  <= rx_s;
-      div_cnt <= div_n;
-      stretch <= stretch_n;
-      if (tick) fracc <= frac_sum[3:0];
-      if (do_ins && tx_raw) coder_own <= 1'b0;
-      else if (tx_emit)     coder_own <= 1'b1;
-
-      // timer counts system clocks while enabled
-      if (enable) begin
-        if (mark)                timer <= 16'd1;     // timer = clocks elapsed since MARK
-        else if (timer != 16'hFFFF) timer <= timer + 16'd1;
-      end
-
-      // CRC unit
       if (crc_load) begin
         crc_buf <= crc_load_bits;
         crc_n   <= crc_load_n;
@@ -901,15 +1003,50 @@ module pemu_engine (
         crc_buf <= crc_buf >> 1;
         crc_n   <= crc_n - 5'd1;
       end
+      if (tick && (dly == 3'd0) && done && !crc_load && !crc_busy) crc <= nx_crc;
+    end
+  end
 
-      // line coder
+  // TX line coder (serializer)
+  always @(posedge gclk_txc) if (`PEMU_CG_ON(en_txc)) begin
+    if (!rst_n) begin
+      coder_own <= 1'b0;
+      cbuf      <= 16'd0;
+      ccnt      <= 5'd0;
+      cur       <= 1'b0;
+      mact      <= 1'b0;
+      line      <= 1'b0;
+      trun      <= 3'd0;
+      tlast     <= 1'b0;
+      coder_lvl <= 1'b0;
+    end else if (restart) begin
+      coder_own <= 1'b0;
+      cbuf      <= 16'd0;
+      ccnt      <= 5'd0;
+      mact      <= 1'b0;
+      cur       <= 1'b0;
+      line      <= pins_out_r[out_base];
+      coder_lvl <= pins_out_r[out_base];
+      trun      <= 3'd0;
+      tlast     <= 1'b0;
+    end else if (ev_fire) begin
+      cbuf      <= 16'd0;         // both line coders restart
+      ccnt      <= 5'd0;
+      mact      <= 1'b0;
+      coder_own <= 1'b0;
+      line      <= line_e;
+      coder_lvl <= line_e;
+      trun      <= 3'd0;
+      tlast     <= 1'b0;
+    end else begin
+      if (do_ins && tx_raw) coder_own <= 1'b0;
+      else if (tx_emit)     coder_own <= 1'b1;
       cbuf      <= cbuf_n;
       ccnt      <= ccnt_n;
       mact      <= mact_n;
       cur       <= cur_n;
       line      <= line_n;
       coder_lvl <= lvl_n;
-      line_pend <= do_ins && tx_raw;
       if (do_ins && tx_raw) begin
         trun  <= 3'd0;
         tlast <= 1'b0;
@@ -917,47 +1054,59 @@ module pemu_engine (
         trun  <= ((tx_bit == tlast) && (trun != 3'd0)) ? trun_inc : 3'd1;
         tlast <= tx_bit;
       end
+    end
+  end
+
+  // RX line coder (deserializer)
+  always @(posedge gclk_rxc) if (`PEMU_CG_ON(en_rxc)) begin
+    if (!rst_n) begin
+      rbuf  <= 16'd0;
+      rcnt  <= 5'd0;
+      rprev <= 1'b0;
+      rrun  <= 3'd0;
+      rlast <= 1'b0;
+    end else if (restart) begin
+      rbuf  <= 16'd0;
+      rcnt  <= 5'd0;
+      rprev <= rx_s;
+      rrun  <= 3'd0;
+      rlast <= 1'b0;
+    end else if (ev_fire) begin
+      rbuf  <= (manch_rx && rx_sample) ? {15'd0, rx_s} : 16'd0;   // Manchester: the edge is the first bit
+      rcnt  <= (manch_rx && rx_sample) ? 5'd1 : 5'd0;
+      rprev <= rx_lvl;        // level before the edge, for NRZI decoding of the first bit
+      rrun  <= 3'd0;
+      rlast <= 1'b0;
+    end else begin
       rbuf <= r_app ? (r_base | ({15'd0, rx_d} << rc_base)) : r_base;
-      rcnt <= r_app ? (rc_base + 5'd1) : rc_base;
+      // end of a Manchester frame: a word in progress (bits waiting, or bits already in the ISR) is
+      // completed with zeros (the bits above rcnt are 0)
+      rcnt <= r_app ? (rc_base + 5'd1) : ((rx_lost && ((rc_base != 5'd0) || (isr_cnt != 5'd0))) ? 5'd16 : rc_base);
       if (rx_sample) begin
         rprev <= rx_s;
         rlast <= rx_d;
-        rrun  <= ((rx_d == rlast) && (rrun != 3'd0)) ? rrun_inc : 3'd1;
-      end
-      if (do_ins && ev_arm_wr) ev_arm <= ev_arm_val;
-
-      if (tick) begin
-        last_pins <= pins_in;
-        if (dly != 3'd0) begin
-          dly <= dly - 3'd1;
-        end else begin
-`ifdef BUG_SIDE_ONLY_ON_DONE
-          if (done) pins_out_r <= nx_pout;                               // planted bug: side-set lost while stalled
-`else
-          pins_out_r  <= nx_pout;
-`endif
-          irq_waiting <= nx_irq_waiting;
-          stall_q     <= !done;
-          if (!done) pins_dir <= side_pdir;          // side-set directions apply while stalled too
-          if (done) begin
-            pc       <= nx_pc;
-            x        <= nx_x;
-            y        <= nx_y;
-            osr      <= nx_osr;
-            osr_cnt  <= nx_osr_cnt;
-            isr      <= nx_isr;
-            isr_cnt  <= nx_isr_cnt;
-            pins_dir <= nx_pdir;
-            if (!crc_load && !crc_busy) crc <= nx_crc;
-`ifdef BUG_DELAY_EXTRA
-            dly      <= (dly_field != 3'd0) ? dly_field + 3'd1 : 3'd0;  // planted bug: one tick too long
-`else
-            dly      <= dly_field;
-`endif
-          end
-        end
+        rrun  <= manch_rx ? 3'd0 : (((rx_d == rlast) && (rrun != 3'd0)) ? rrun_inc : 3'd1);
+      end else if (manch_rx && rx_code && tick) begin
+        rrun  <= rrun_inc;    // Manchester receive: a bit time without a mid-bit edge
       end
     end
   end
+
+  // packet buffer pointer: clocked only around MEM instructions
+  always @(posedge gclk_buf) if (`PEMU_CG_ON(en_buf)) begin
+    if (!rst_n || restart) begin
+      bptr    <= 6'd0;
+      bmoved  <= 1'b1;
+      bmoved2 <= 1'b1;
+      buf_act <= 1'b0;
+    end else begin
+      bmoved2 <= bmoved;
+      if (mem_ins && (arg[7:6] == 2'd2)) bptr <= arg[5:0];
+      else if (mem_ins && !arg[7])       bptr <= bptr + 6'd1;     // read and write step the pointer
+      bmoved <= mem_ins && (arg[7:6] != 2'd3);
+      if (exec && (op == OP_MEM)) buf_act <= 1'b1;                // asked for on the first try
+    end
+  end
+`undef PEMU_CG_ON
 
 endmodule

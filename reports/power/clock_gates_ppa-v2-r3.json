@@ -1,0 +1,258 @@
+{
+"\\eng[0].u_slice.u_cg_cfg.u_icg": [
+56,
+153
+],
+"\\eng[0].u_slice.u_eng.u_cg_buf.u_icg": [
+4,
+9
+],
+"\\eng[0].u_slice.u_eng.u_cg_crc.u_icg": [
+12,
+53
+],
+"\\eng[0].u_slice.u_eng.u_cg_ins.u_icg": [
+54,
+133
+],
+"\\eng[0].u_slice.u_eng.u_cg_rxc.u_icg": [
+7,
+26
+],
+"\\eng[0].u_slice.u_eng.u_cg_tmr.u_icg": [
+11,
+38
+],
+"\\eng[0].u_slice.u_eng.u_cg_txc.u_icg": [
+11,
+30
+],
+"\\eng[0].u_slice.u_eng.u_rxf.g_word[0].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[0].u_slice.u_eng.u_rxf.g_word[1].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[0].u_slice.u_eng.u_rxf.g_word[2].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[0].u_slice.u_eng.u_rxf.g_word[3].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[0].u_slice.u_eng.u_txf.g_word[0].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[0].u_slice.u_eng.u_txf.g_word[1].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[0].u_slice.u_eng.u_txf.g_word[2].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[0].u_slice.u_eng.u_txf.g_word[3].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[1].u_slice.u_cg_cfg.u_icg": [
+56,
+153
+],
+"\\eng[1].u_slice.u_eng.u_cg_buf.u_icg": [
+4,
+9
+],
+"\\eng[1].u_slice.u_eng.u_cg_crc.u_icg": [
+12,
+53
+],
+"\\eng[1].u_slice.u_eng.u_cg_ins.u_icg": [
+54,
+133
+],
+"\\eng[1].u_slice.u_eng.u_cg_rxc.u_icg": [
+7,
+26
+],
+"\\eng[1].u_slice.u_eng.u_cg_tmr.u_icg": [
+11,
+38
+],
+"\\eng[1].u_slice.u_eng.u_cg_txc.u_icg": [
+11,
+30
+],
+"\\eng[1].u_slice.u_eng.u_rxf.g_word[0].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[1].u_slice.u_eng.u_rxf.g_word[1].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[1].u_slice.u_eng.u_rxf.g_word[2].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[1].u_slice.u_eng.u_rxf.g_word[3].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[1].u_slice.u_eng.u_txf.g_word[0].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[1].u_slice.u_eng.u_txf.g_word[1].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[1].u_slice.u_eng.u_txf.g_word[2].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[1].u_slice.u_eng.u_txf.g_word[3].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[2].u_slice.u_cg_cfg.u_icg": [
+56,
+153
+],
+"\\eng[2].u_slice.u_eng.u_cg_buf.u_icg": [
+4,
+9
+],
+"\\eng[2].u_slice.u_eng.u_cg_crc.u_icg": [
+12,
+53
+],
+"\\eng[2].u_slice.u_eng.u_cg_ins.u_icg": [
+54,
+133
+],
+"\\eng[2].u_slice.u_eng.u_cg_rxc.u_icg": [
+7,
+26
+],
+"\\eng[2].u_slice.u_eng.u_cg_tmr.u_icg": [
+11,
+38
+],
+"\\eng[2].u_slice.u_eng.u_cg_txc.u_icg": [
+11,
+30
+],
+"\\eng[2].u_slice.u_eng.u_rxf.g_word[0].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[2].u_slice.u_eng.u_rxf.g_word[1].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[2].u_slice.u_eng.u_rxf.g_word[2].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[2].u_slice.u_eng.u_rxf.g_word[3].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[2].u_slice.u_eng.u_txf.g_word[0].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[2].u_slice.u_eng.u_txf.g_word[1].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[2].u_slice.u_eng.u_txf.g_word[2].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[2].u_slice.u_eng.u_txf.g_word[3].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[3].u_slice.u_cg_cfg.u_icg": [
+56,
+153
+],
+"\\eng[3].u_slice.u_eng.u_cg_buf.u_icg": [
+4,
+9
+],
+"\\eng[3].u_slice.u_eng.u_cg_crc.u_icg": [
+12,
+53
+],
+"\\eng[3].u_slice.u_eng.u_cg_ins.u_icg": [
+54,
+133
+],
+"\\eng[3].u_slice.u_eng.u_cg_rxc.u_icg": [
+7,
+26
+],
+"\\eng[3].u_slice.u_eng.u_cg_tmr.u_icg": [
+11,
+38
+],
+"\\eng[3].u_slice.u_eng.u_cg_txc.u_icg": [
+11,
+30
+],
+"\\eng[3].u_slice.u_eng.u_rxf.g_word[0].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[3].u_slice.u_eng.u_rxf.g_word[1].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[3].u_slice.u_eng.u_rxf.g_word[2].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[3].u_slice.u_eng.u_rxf.g_word[3].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[3].u_slice.u_eng.u_txf.g_word[0].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[3].u_slice.u_eng.u_txf.g_word[1].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[3].u_slice.u_eng.u_txf.g_word[2].u_cg.u_icg": [
+5,
+16
+],
+"\\eng[3].u_slice.u_eng.u_txf.g_word[3].u_cg.u_icg": [
+5,
+16
+],
+"\\g_bcap[0].u_cg_cap.u_icg": [
+5,
+16
+],
+"\\g_bcap[1].u_cg_cap.u_icg": [
+5,
+16
+],
+"\\g_bcap[2].u_cg_cap.u_icg": [
+5,
+16
+],
+"\\g_bcap[3].u_cg_cap.u_icg": [
+5,
+16
+]
+}

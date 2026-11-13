@@ -41,7 +41,7 @@ regress:
 
 run:
 	@mkdir -p logs
-	@PEMU_TEST=$(TEST) PEMU_SEED=$(SEED) PATH=$(VENV)/bin:$$PATH $(MAKE) -s sim COCOTB_TEST_FILTER=$(TEST) COCOTB_RANDOM_SEED=$(SEED) \
+	@PEMU_TEST=$(TEST) PEMU_SEED=$(SEED) PATH=$(VENV)/bin:$$PATH $(MAKE) -s sim COCOTB_TEST_FILTER='$(TEST)$$$$' COCOTB_RANDOM_SEED=$(SEED) \
 	  COCOTB_RESULTS_FILE=results_$(TEST).xml 2>&1 | tee logs/$(TEST)_s$(SEED).log | tail -n 3
 
 bugs:

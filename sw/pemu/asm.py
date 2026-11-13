@@ -27,6 +27,8 @@ Mnemonics (see docs/02_instruction_set.pdf):
     irq set|clear|wait n
     set dst, value           dst: pins x y event pindirs, value 0..63 (set event, 1 re-arms the pin-event vector)
     ldi x|y, value           value 0..255
+    mem read|write|tell      packet buffer in the partner engine's memory (read: OSR = word, write: word = ISR,
+    mem seek n                 tell: X = pointer; read and write step the pointer), n = 0..63
     mark
     nop
 
@@ -36,7 +38,7 @@ Command line: python -m pemu.asm file.pasm  prints the words in hex.
 import re
 import sys
 
-OPS = {"jmp": 0, "wait": 1, "in": 2, "out": 3, "pp": 4, "mov": 5, "irq": 6, "set": 7, "ldi": 8, "mark": 9, "nop": 10}
+OPS = {"jmp": 0, "wait": 1, "in": 2, "out": 3, "pp": 4, "mov": 5, "irq": 6, "set": 7, "ldi": 8, "mark": 9, "nop": 10, "mem": 11}
 JMP_COND = {"": 0, "!x": 1, "x--": 2, "!y": 3, "y--": 4, "x!=y": 5, "pin": 6, "!osre": 7}
 WAIT_SRC = {"pin": 0, "inpin": 1, "irq": 2, "edge": 3}
 IN_SRC = {"pins": 0, "x": 1, "y": 2, "null": 3, "timer": 4, "crc": 5, "isr": 6, "osr": 7}
@@ -45,6 +47,7 @@ MOV_DST = {"pins": 0, "x": 1, "y": 2, "crc": 3, "pindirs": 4, "pc": 5, "isr": 6,
 MOV_SRC = IN_SRC
 SET_DST = {"pins": 0, "x": 1, "y": 2, "event": 3, "pindirs": 4}
 IRQ_MODE = {"set": 0, "clear": 1, "wait": 2}
+MEM_MODE = {"read": 0, "write": 1, "seek": 2, "tell": 3}
 
 
 class AsmError(Exception):
@@ -254,6 +257,13 @@ def _encode(mn, ops, side, delay, side_count, defines, labels):
         if len(ops) != 2 or ops[0].lower() not in ("x", "y"):
             raise AsmError("ldi x|y, value")
         return word(OPS["ldi"], ((1 if ops[0].lower() == "y" else 0) << 8) | _need(_num(ops[1], defines), 0, 255, "ldi value"))
+
+    if mn == "mem":
+        p = (ops[0] if ops else "").split()
+        if not p or p[0].lower() not in MEM_MODE or (len(p) == 2) != (p[0].lower() == "seek") or len(p) > 2:
+            raise AsmError("mem read|write|tell, or mem seek n")
+        n = _need(_num(p[1], defines), 0, 63, "mem seek address") if len(p) == 2 else 0
+        return word(OPS["mem"], (MEM_MODE[p[0].lower()] << 6) | n)
 
     if mn == "mark":
         return word(OPS["mark"], 0)

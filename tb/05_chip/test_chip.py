@@ -40,7 +40,15 @@ def wave_for(dut):
         ("imem_we", dut.imem_we, "b"), ("tx_push", dut.tx_push, "h"), ("rx_pop", dut.rx_pop, "h")], limit=1500)
 
 
+_ACT = []
+
+
 async def start(dut):
+    import inspect
+    from activity import maybe_start
+    mon = maybe_start(dut, inspect.stack()[1].function)     # power-model activity (PEMU_ACTIVITY)
+    if mon:
+        _ACT.append(mon)
     chip = Chip(dut)
     wave = wave_for(dut)
     wave.start()
@@ -50,6 +58,8 @@ async def start(dut):
 
 
 def finish(wave, chk, cov):
+    while _ACT:
+        _ACT.pop().write()
     wave.write()
     cov.write()
     chk.finish()
@@ -235,7 +245,9 @@ class ChipObserver:
             st = to_int(d.eng[e].u_slice.r_start)
             c.start, c.clkfrac = st & 63, st >> 6
             o = to_int(d.eng[e].u_slice.r_outcfg); c.out_count, c.out_base = o >> 4, o & 15
-            s = to_int(d.eng[e].u_slice.r_setcfg); c.set_count, c.set_base = s >> 4, s & 15
+            s = to_int(d.eng[e].u_slice.r_setcfg); c.set_count, c.set_base = (s >> 4) & 7, s & 15
+            c.tx_mode, c.tx_diff, c.stuff_n = (s >> 7) & 3, (s >> 9) & 1, (s >> 10) & 7
+            c.stuff_any, c.rx_sync, c.rx_code = (s >> 13) & 1, (s >> 14) & 1, (s >> 15) & 1
             s = to_int(d.eng[e].u_slice.r_side); c.rx_nrzi, c.side_dir, c.side_count, c.side_base = s >> 7, (s >> 6) & 1, (s >> 4) & 3, s & 15
             s = to_int(d.eng[e].u_slice.r_incfg); c.jmp_pin, c.in_base = s >> 4, s & 15
             sh = to_int(d.eng[e].u_slice.r_shift)

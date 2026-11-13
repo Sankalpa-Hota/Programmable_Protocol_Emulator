@@ -1,0 +1,12 @@
+PASS  logs/fifo_rand_test_s1.log (errors=0 fatals=0 coverage=94.1%)
+PASS  logs/fifo_rand_test_s2.log (errors=0 fatals=0 coverage=100.0%)
+PASS  logs/fifo_rand_test_s3.log (errors=0 fatals=0 coverage=88.2%)
+PASS  logs/fifo_error_test_s1.log (errors=0 fatals=0 coverage=100.0%)
+PASS  logs/fifo_error_test_s2.log (errors=0 fatals=0 coverage=100.0%)
+PASS  logs/fifo_error_test_s3.log (errors=0 fatals=0 coverage=100.0%)
+merged functional coverage = 100.0% (17/17 bins)
+code coverage of the RTL (merged over all runs of this bench)
+file                                 line             branch             toggle
+pemu_cg.v                    100.0% (1/1)       100.0% (2/2)       100.0% (8/8)
+pemu_fifo.v                  100.0% (6/6)      92.9% (13/14)    99.7% (367/368)
+all RTL                      100.0% (7/7)      93.8% (15/16)    99.7% (375/376)

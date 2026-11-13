@@ -1,6 +1,6 @@
 # Block-level bench: pemu_host_spi (SPI target) behind the input synchronizer
 TOPLEVEL    = tb_host
-RTL_SOURCES = pemu_host_spi.v pemu_sync.v pemu_fifo.v
+RTL_SOURCES = pemu_host_spi.v pemu_sync.v pemu_fifo.v pemu_cg.v
 TB_SOURCES  = tb_host.v
 MODULE      = test_host_spi
 TESTS       = test_regs test_imem test_fifos test_pop_no_overread test_abort test_random

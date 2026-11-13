@@ -12,6 +12,7 @@
 module pemu_imem (
     input  wire        clk,
     input  wire [5:0]  addr,
+    input  wire        ren,          // read: the output register loads mem[addr] (or wdata on a write)
     input  wire        wen,
     input  wire [15:0] wdata,
     output wire [15:0] rdata
@@ -23,8 +24,8 @@ module pemu_imem (
   always @(posedge clk) begin
     if (wen) begin
       mem[addr] <= wdata;
-      q         <= wdata;               // write-through, like the macro with REN = 1
-    end else begin
+      if (ren) q <= wdata;              // write-through, like the macro with REN = 1
+    end else if (ren) begin
       q <= mem[addr];
     end
   end
@@ -32,9 +33,9 @@ module pemu_imem (
 `else
   RM_IHPSG13_1P_64x16_c2 u_sram (
       .A_CLK(clk),
-      .A_MEN(1'b1),
+      .A_MEN(ren || wen),
       .A_WEN(wen),
-      .A_REN(1'b1),
+      .A_REN(ren),
       .A_ADDR(addr),
       .A_DIN(wdata),
       .A_DLY(1'b1),

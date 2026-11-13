@@ -1,0 +1,18 @@
+merged functional coverage = 100.0% (17/17 bins)
+  push_ok                        2376
+  push_dropped_full              79
+  pop_ok                         858
+  pop_ignored_empty              1383
+  push_pop_same_clock            1132
+  push_pop_while_full            19
+  push_pop_while_empty           696
+  clear_with_data                1161
+  clear_when_empty               1980
+  level_0                        4806
+  level_1                        2156
+  level_2                        481
+  level_3                        196
+  level_4                        95
+  pointer_wrap                   591
+  clear_with_push                1038
+  clear_with_push_and_pop        1025

@@ -26,11 +26,16 @@ Two words used below: the **reference model** (`sw/pemu/iss.py`) is a Python mod
 | I3 | `pemu_host_spi` POP | `tb/04_host_spi` `test_fifos`, `test_random` (error counter) | Peek, then commit at the first SCK rise of the word |
 | I4 | `pemu_engine` clock divider | `tb/06_system` `test_uart_rx` | Restart preloads the divider, first instruction on the next clock |
 | I5 | engine PULL, `spi_target_mode0` program | `tb/06_system` `test_spi_target` | Non-blocking PULL from an empty FIFO leaves the OSR marked empty |
+| I6 | Manchester receive, first design | `tb/03_engine` `test_coder_manchester_rx`, stream 1% slow | Bits taken at the mid-bit edge with a 3/4-bit window; 5 clocks per bit for receive |
+| I8 | TX coder line level after a raw pin write (open) | `uvm/05_engine` `test_sv_random` seed 4 | One flop: capture the written level in the write clock |
+| I7 | Ethernet receive program | engine model sweep, stream 1% fast | Read 8 bits at a time; end-of-frame zero fill covers the ISR |
 | PD1 | LibreLane synthesis / placement | GitHub Actions `gds` job | Exclude all I/O cells from synthesis and PnR |
 | PD2 | `pemu_engine` line coder, flow timing settings | GitHub Actions `gds` job, slow-corner STA | Line level read from the pin register one clock later; 28 ns slow-corner sign-off; 1 ns slew limit and 0.5 ns setup margin in repair; slew/cap repair after global routing |
 | PD3 | floorplan, flow repair limits | GitHub Actions `gds` job run 8, slow-corner violator list | Slew limit 1 ns and setup margin 0.5 ns in repair; RTL depth cut (D15); one macro per quarter with engine placement regions (D14) |
 | PD4 | engine-region flow step | GitHub Actions `gds` jobs runs 10 and 11, region-step log | Nets keyed by name; labelling guard; step fail-safe; offline test with new objects per call and no `getId()` |
 | PD5 | floorplan experiment (engine fences) | runs 12 and 13; `scripts/placement_analysis.py` | Fences switched off; run 8 floorplan kept; decisions now made from cut-line, RUDY and connectivity analysis before a run |
+| PD6 | packet buffer, top level | `eth-pbuf` build, slow-corner timing report | Capture register for buffer data |
+| PD7 | final design, global routing | three `ppa-v2` builds, global-routing log and RUDY | Placement density 40 and routing derate 0.2 |
 | T1 | planted-bug runner | reading a bug log | Runner requires a real run and a real failure |
 | T2 | `tb/03_engine` stimulus | planted bug `BUG_OSRE_COND` MISSED | Boundary coverage bin and `test_osre_loop` |
 | T3 | `test_osre_loop` expectation | RTL and model agreed | Expectation corrected |
@@ -42,6 +47,9 @@ Two words used below: the **reference model** (`sw/pemu/iss.py`) is a Python mod
 | T9 | I2C target model | I2C 400 kHz with stretching failed | Model samples on each SCL high |
 | T10 | `test_uart_rx` after SRAM move | HOST_ERR check failed | Driver stops an engine before loading it |
 | T11 | line-coder directed tests | three false failures | Counted loop, decode from coder start, stream timed from test start |
+| T12 | chip test driver (`tb/common/chip.py`) | USB send test at chip level | Driver writes the line-coder fields of SETCFG |
+| T13 | regression runner | first full regression on GitHub | Test-name filter anchored |
+| T14 | host interface bench | first full regression on GitHub | Bench reads one FIFO's 16 bits before converting |
 
 ## I1. TIMER read one less than the elapsed clocks
 
@@ -164,6 +172,32 @@ Frame 1 ends | TX FIFO empty -pull noblock-> BEFORE: filler loaded, OSR full | b
 Frame 1 ends | TX FIFO empty -pull noblock-> AFTER: filler loaded, OSR empty | hw -pull ifempty noblock-> Frame 2 answers 0x77 | queued data used | ok
 ```
 
+## I6. Manchester receive inserted a bit when the stream was 1% slow
+
+**Symptom.** `test_coder_manchester_rx` at 4 clocks per bit with the stream 1% slow decoded the first word, then the second word came out one bit shifted. The RTL and the model agreed every clock, so the design itself was wrong, not the RTL.
+
+**Cause.** The first design sampled each bit a quarter bit after its mid-bit edge, the way the NRZ receiver samples at mid-bit. At 4 clocks per bit a half bit is 2 clocks. As the stream drifted, a mid-bit edge sometimes arrived on the same clock as the sample, the sample was taken and the reload scheduled a second sample for the same bit.
+
+**Fix.** No sample point: every accepted mid-bit edge delivers its bit, and a 3/4-bit window rejects boundary edges (06). A model sweep then showed 4 clocks per bit still fails at some phases when the sender is slow, because a late boundary edge and an early mid-bit edge can land on the same clock. 5 clocks per bit has a one-clock guard band, so Ethernet receive runs at 50 MHz.
+
+**Lesson.** At a few clocks per bit, check every phase of the stream against the clock, not one.
+
+## I7. Ethernet receive lost a bit when the sender was 1% fast
+
+**Symptom.** At 50 MHz with the stream 1% fast, a bit was dropped inside a run of ones.
+
+**Cause.** With a fast sender some bit times give no tick, so the program misses an instruction slot. The program read 16 bits at a time and the deserializer buffer is 16 bits, so it was full when the tick was missing and the next bit was dropped.
+
+**Fix.** The program reads 8 bits at a time, which leaves 8 bits of slack. The end-of-frame zero fill was extended to a word whose first byte is already in the ISR, so a frame with an odd number of bytes still completes.
+
+**Lesson.** A receiver buffer as deep as the read width has no slack for timing jitter.
+
+## I8. TX coder line level taken one clock late after a raw pin write (open)
+
+Found by the UVM constrained-random engine test (`test_sv_random`, seed 4), not by any directed test. After `SET PINS` or `MOV PINS` writes the coder pin, the coder takes the new line level one clock later from `pins_out_r[out_base]`. It uses OUT_BASE as it is in that next clock. If the program changes OUT_BASE in exactly that clock, the coder takes the wrong pin's level and the line stays wrong (cycle 3255: RTL 1, model 0). The same result appears with every clock gate turned into an enable, so the gating is not involved.
+
+Impact: only a program that rewrites OUT_BASE in the clock right after a raw write. No protocol program does this. Fix (not applied while the build is being signed off): one flop that captures `nx_pout[out_base]` in the write clock, used for `line_e` and `lvl_e`.
+
 ## PD1. Synthesis used an I/O pad cell as a buffer inside the core
 
 | | |
@@ -245,6 +279,22 @@ SRAM output | 5.37 ns -decode-> Pin-write unit -clock edge-> pins_out_r | regist
 | **How to think about it** | Measure the connectivity matrix and the cut-line demand before choosing a floorplan; on a one-horizontal-layer stack, the question is which long connections become horizontal. |
 | **Other ways to catch it** | Run the cut-line and RUDY estimate on a trial placement before a full flow run. |
 
+## PD6. The packet buffer cost 0.55 ns on the most critical path
+
+**Symptom.** The build with the packet buffer met timing with only 0.12 ns of setup slack in the slow corner (run 16: 0.92 ns).
+
+**Cause.** The timing report showed the worst path from engine 0's SRAM output to engine 0's pin-direction register, the same logic as in run 16. The SRAM output now also fed engine 1 as buffer data, so the tool added a max-capacitance buffer and a long-wire buffer on that net, 0.27 and 0.28 ns.
+
+**Fix.** A capture register next to each memory carries the buffer word, so the instruction net has one short extra load. It costs one clock of buffer read latency (03, 08).
+
+## PD7. The final design overflowed Metal3
+
+**Symptom.** Three builds of the combined design, each with a different clock-tree setting, failed in global routing with the same 2,021 hold endpoints and 119 overflows on Metal3.
+
+**Cause.** The same count in all three pointed at the design. Global-routing demand had grown from 39.3% (run 16) to 52.5%, and RUDY on the placement showed horizontal hot spots up to 0.84 of capacity while vertical demand averaged 0.18 (14, section 14).
+
+**Fix.** Global-routing derate 0.3 to 0.2 and placement density 45 to 40. The derate alone (r1) and the derate with a smaller hold margin (r2) routed but missed setup in the slow corner. Both together (r3) passed, and the final build uses them.
+
 ## Testbench and method lessons
 
 | # | What went wrong | Effect | Fix and lesson |
@@ -260,4 +310,6 @@ SRAM output | 5.37 ns -decode-> Pin-write unit -clock edge-> pins_out_r | regist
 | T9 | The I2C target model waited for SCL low before each bit. After stretching the clock it released SCL straight into the first data bit's high phase and missed that bit. | I2C 400 kHz with clock stretching failed: every byte after the address shifted by one bit. | Model samples on each SCL high; it waits for SCL low only after a START. Lesson: a protocol model's own optional features (stretching) need their own directed checks before the DUT is blamed; here the reference-model run of the program and the passing 100 kHz case pointed at the model. |
 | T10 | After the move to per-engine SRAM program memory, `test_uart_rx` reloaded engine 1's program while it was still running. | The chip correctly refused the write and set HOST_ERR (the new rule: one-port memory, host access only while stopped); the test's HOST_ERR check failed. | The host driver stops an engine before loading it. Lesson: a new hardware rule must be reflected in the host driver; the end-of-test HOST_ERR check turned a silent hazard into a visible failure. |
 | T11 | Line-coder directed tests: the USB TX program ended after one word (`jmp !osre` is false right after a 16-bit OUT empties the OSR); the Manchester decoder looked for the first edge, but a bit whose first half equals the idle level has none; the USB RX stimulus timed bits from the absolute cycle count, which included program loading, so the first symbol got zero clocks. | Three false failures; the lock-step comparison (RTL = model every clock) stayed clean, which pointed at the tests. | Counted loop; decode from the coder's own start; time the stream from the start of the test. The model was used as a fast debugger (Python, no simulator) to see the coder decode SYNC correctly. Lesson: when RTL and model agree every clock, debug the test's assumptions first, and use the model to do it quickly. |
-
+| T12 | The chip-level host driver never wrote the line-coder fields of SETCFG (`config()` only wrote SET_BASE and SET_COUNT), and the chip observer decoded them wrongly. | Every earlier chip-level test ran with the line coder off without anyone noticing; the first chip-level USB test failed. | Driver writes all SETCFG fields; observer decodes them. The full regression still passed. Lesson: a configuration path that no test reads back is not tested. |
+| T13 | The regression runner selected a test with an unanchored name filter, so `test_eth10_tx` also ran `test_eth10_tx_buf` and `test_coder_manchester` also ran `..._rx`. | Runs reported as failed although every check passed, and one coverage file was overwritten, hiding two bins. | Filter anchored at the end of the name. Lesson: test selection by pattern needs anchors once names share prefixes. |
+| T14 | The host bench converted all four FIFO outputs, 64 bits, to one number. With FIFO data words unreset, the outputs of empty FIFOs are unknown, so the whole conversion failed. | FIFO data read as 0xFFFF in `test_fifos` and `test_random`. | Take the one FIFO's 16 bits, then convert. Lesson: read only the bits a check needs. |

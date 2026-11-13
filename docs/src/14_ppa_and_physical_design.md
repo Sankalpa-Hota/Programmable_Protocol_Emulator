@@ -2,15 +2,6 @@
 
 How PEMU can be made better in power, performance, area (PPA) and physical design (PD), with a verdict and a reason for every idea. Measured numbers come from `reports/synth/` (Yosys + IHP sg13cmos5l liberty) and from the Tiny Tapeout LibreLane flow (`reports/pnr/`, `reports/sta/`).
 
-This document teaches four things: how big each block of PEMU is (sections 1 and 2), every idea for making it better and the verdict on it (sections 2 to 6), what happened each time the design went through the competition's place-and-route flow and what was learned (section 7), and what each engine feature costs in area (section 8). Section 9 collects the rules for designs with few metal layers that came out of this work.
-
-Terms used throughout:
-
-- **Standard cell**: a small pre-designed logic gate or flip-flop from the IHP library (for example `sg13cmos5l_dfrbpq_1`, a flip-flop with reset). Synthesis turns the RTL into a list of standard cells (a netlist).
-- **Macro**: a large pre-designed block placed as one piece; here the 64 x 16 SRAM `RM_IHPSG13_1P_64x16_c2` (236.8 x 64.36 um).
-- **Utilisation**: the area of the cells divided by the area available for them.
-- **Place and route (PnR)**: placing every cell on the die, then connecting them with metal wires. Global routing plans which region each wire passes through; detailed routing draws the exact wires.
-
 Verdicts:
 - **ADOPT**: done, or will be done, and re-verified.
 - **EVALUATE**: worth measuring before deciding.
@@ -92,9 +83,9 @@ What the tables teach:
 |---|---|---|---|
 | P1 | Target 50 MHz, aim for 60 MHz | MEASURED | Run 5 STA at 20 ns: typical corner (1.20 V, 25 C) +4.26 ns slack, so about 63 MHz in typical silicon; slow corner (1.08 V, 125 C) -5.38 ns. Sign-off is now 25 ns (40 MHz) in the slow corner, with 50 MHz the normal operating clock on the demo board (section 7, diagnosis of run 5). 60 MHz is not guaranteed. |
 | P2 | The critical path is SRAM output -> decode -> execute | MEASURED, partly fixed | Run 5: every failing slow-corner path starts at an SRAM output. The worst ones end in the line-coder flops through the pin-write unit; that link was cut (line level taken from the pin register one clock later). A fetch pipeline stage would remove the rest but adds one clock to every jump and changes every program's timing; rejected for this tape-out. |
-| P3 | Fractional clock divider (CLKDIV with 4 fraction bits) | EVALUATE | Removes baud error at odd rates (for example 115200 at 50 MHz is 0.5% off with integer division). PIO has this. Costs 4 flops and an adder per engine. High value for UART accuracy at high baud. |
+| P3 | Fractional clock divider (CLKDIV with 4 fraction bits) | ADOPTED | Removes baud error at odd rates (115200 at 50 MHz was 0.5% off with integer division); low-speed USB at 50 MHz is 0.06% fast with it. |
 | P4 | Faster host interface (SCK up to clk/4 using oversampled edge detection, or a quad-SPI mode on uio) | EVALUATE | Host bandwidth limits sustained streaming (10BASE-T needs 10 Mbit/s; SPI at clk/8 gives about 5 Mbit/s of payload). |
-| P5 | Deeper TX FIFO for one engine (for example, use another engine's SRAM as a 64-word buffer) | EVALUATE | Lets an Ethernet frame be buffered. Large change; only if 10BASE-T frames are a priority. |
+| P5 | Packet buffer in another engine's SRAM | ADOPTED | MEM instructions (02, 08). Full Ethernet frames up to 120 bytes at line rate; chosen over FIFO chaining and a faster host link (19). |
 | P6 | Single-cycle edge detection without the second synchroniser flop for already-synchronous inputs | REJECT | All pins are asynchronous to the chip clock; two flops are required for metastability safety. |
 | P7 | Input sampling at both clock edges | REJECT | Doubles timing complexity; clock recovery in the line coder already centres samples. |
 
@@ -102,8 +93,8 @@ What the tables teach:
 
 | # | Idea | Verdict | Reason / evidence |
 |---|---|---|---|
-| W1 | Clock gating of stopped engines | EVALUATE | An engine that is not enabled still clocks its registers. Integrated clock gate cells exist in sg13cmos5l (check the liberty for an ICG). The TT flow inserts CTS; gating adds risk to CTS. Use enable-based flops (already mostly the case) first. |
-| W2 | SRAM read only when the fetch address changes or on a tick | ADOPT candidate | Today REN = 1 every clock. Reading only when needed (tick, restart, event, host access) cuts SRAM dynamic power by up to 1/(CLKDIV+1) for slow protocols. Needs care: the SRAM output must still hold the instruction at PC, which it does if no read happens in between. |
+| W1 | Clock gating of register groups | ADOPTED | 64 latch-based gates (`sg13cmos5l_lgcp_1`), level-balanced clock tree. 3.4 to 6 times lower power on protocol traffic (18, section 14 below). |
+| W2 | SRAM read only when the output must change | ADOPTED | Read on a possible PC change, a host access, one restore read after the host or a borrower, and buffer pointer moves (08). |
 | W3 | Freeze the timer and divider of disabled engines | ADOPT already | Both only count while enabled. |
 | W4 | Operand isolation of the CRC and coder | EVALUATE | Their inputs only change when used. |
 
@@ -112,7 +103,7 @@ What the tables teach:
 | # | Idea | Verdict | Reason / evidence |
 |---|---|---|---|
 | D1 | Macros along the bottom edge, flipped so their pins face the logic, on the power-column grid | ADOPT | Follows the Tiny Tapeout CMOS5L SRAM recipe; I/O pins are on the top edge, so the macro row is far from the pins and leaves the top area for the host interface. |
-| D2 | Placement density | ADOPTED 45 | Run 3 at 60 could not route (Metal3 95%); 45 with area-oriented synthesis routes cleanly (Metal3 64% in run 8). |
+| D2 | Placement density | ADOPTED 40 | Run 3 at 60 could not route (Metal3 95%). 45 routed run 8 and run 16. The final design needs 40 together with a global-routing derate of 0.2 (section 14). |
 | D3 | Each engine's logic near its own macro | MEASURED | Fences per engine (runs 10 to 12) cost 32% more wire and were dropped; SRAMs moved to the engines' natural places (run 17) gained 2 ns; timing-driven placement (runs 15, 16) gained 6 ns and is used. See 17 Place and route journey. |
 | D4 | Hold-fix buffers | MEASURED | The flow inserts them (about 3,000 in runs 5 and 8); hold met in every corner. |
 | D5 | Antenna diodes | ADOPT (flow default) | Precheck must pass. |
@@ -515,5 +506,45 @@ Because the worst path is now about 18.5 ns, run 16 (`exp-td-20`) signed off at 
 | 17 | 2 x 2, at the engines' natural places | off | +5.51 ns |
 | 15 | side by side | on | +9.52 ns |
 
-Moving the SRAMs to where the placer puts their engines gains about 2 ns; letting the placer weight the critical nets gains about 6 ns. Both keep the floorplan routable without fences. The combination at 20 ns (run 18, `exp-2x2-td-20`) did not add up: it left one detailed-routing violation and had less slack (+0.67 ns against +0.92 ns). With timing-driven placement, the cells of the critical paths already sit close together, so moving two SRAMs to the top edge brought no further timing gain and only added Metal3 traffic. Run 16 is the design of record.
+Moving the SRAMs to where the placer puts their engines gains about 2 ns; letting the placer weight the critical nets gains about 6 ns. Both keep the floorplan routable without fences. The combination at 20 ns (run 18, `exp-2x2-td-20`) did not add up: it left one detailed-routing violation and had less slack (+0.67 ns against +0.92 ns). With timing-driven placement, the cells of the critical paths already sit close together, so moving two SRAMs to the top edge brought no further timing gain and only added Metal3 traffic. Run 16 was the design of record until the final design in section 14.
+
+## 14. The final design (branch `ppa-v2-final`)
+
+The final design adds clock gating, SRAM read gating, the packet buffer and Manchester receive to run 16 (18 and 19 describe each change and its measurements). Putting them together created a routing problem that none of them had alone.
+
+**Problem: Metal3 overflow.** The first three builds of the combined design (one per clock-tree setting) all failed in global routing the same way: 2,021 hold endpoints after clock-tree synthesis, then 119 overflows, nearly all on Metal3. The identical count in all three showed that the design, not the clock-tree setting, was the cause. Hold repair was normal (2,541 buffers, against 3,097 in run 16). Global-routing demand had grown with each change:
+
+| Build | Global-routing demand | Wirelength (mm) | Overflow |
+|---|---|---|---|
+| run 16 | 39.3% | 2,290 | 0 |
+| clock gating + SRAM read gating | 42.6% | 2,403 | 0 |
+| packet buffer and Ethernet alone | 46.7% | 2,673 | 0 |
+| combined, density 45 | 52.5% | 3,008 | 119 |
+
+RUDY analysis of the placement (`scripts/placement_analysis.py`, 20 um tiles) showed where: horizontal demand averaged 0.57 of capacity with 186 tiles (5.9%) over it and the middle columns at 0.77 to 0.84, while vertical demand averaged 0.18. The die is 1,724 x 711 um with the engines in a row, and Metal3 is the only horizontal signal layer.
+
+**What was tried:**
+
+| Run | Change | Result |
+|---|---|---|
+| r1 | `GRT_ADJUSTMENT` 0.3 to 0.2 (more Metal3 tracks for the global router; the router itself suggested 0.18) | routed, setup violation in the slow corner |
+| r2 | r1 and hold margin 0.1 to 0.05 ns (fewer hold buffers before routing) | routed, setup violation in the slow corner |
+| r3 | r1 and `PL_TARGET_DENSITY_PCT` 45 to 40 (spread the hot spots) | completed the flow |
+
+The final build (GitHub run 43380493692) uses the r3 settings and is identical to r3 in every metric.
+
+**Final results** (`reports/`):
+
+| Result | Value |
+|---|---|
+| Setup slack, slow / typical / fast corner | +0.33 / +7.83 / +12.04 ns |
+| Hold slack, slow / typical / fast corner | +0.64 / +0.31 / +0.12 ns |
+| Standard cells | 32,390 cells, 441,859 um^2 (run 16: 31,810 cells, 419,200 um^2) |
+| Flip-flops | 2,525, of which 2,344 behind 64 clock gates |
+| Wirelength | 2,206 mm |
+| Routing DRC, LVS | 0 violations, circuits match |
+| Precheck, gate-level test | all checks pass, 2 of 2 tests pass |
+| Power on protocol traffic | 1.9 to 3.4 mW from the activity model, against 11.6 mW for run 16 (18) |
+
+**The critical path and the capture register.** The packet-buffer build alone had only 0.12 ns of setup slack. Its timing report showed why: the worst path started at engine 0's SRAM output and ended in engine 0's pin-direction register, as in run 16, but the instruction net now also fed engine 1's buffer data. The tool added a max-capacitance buffer and a long-wire buffer on that net, 0.55 ns together. A capture register next to each memory now carries the buffer word, so the instruction net gets one short extra load (08).
 

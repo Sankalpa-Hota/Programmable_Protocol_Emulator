@@ -1,0 +1,268 @@
+%Warning: System has stack size 65520 kb which may be too small; failed to request more using 'ulimit -s 174472393'
+UVM_INFO ./uvm/lib/base/uvm_root.svh(457) @ 0: reporter [UVM/RELNOTES] 
+  ***********       IMPORTANT RELEASE NOTES         ************
+
+  This implementation of the UVM Library deviates from the 1800.2-2020
+  standard.  See the DEVIATIONS.md file contained in the release
+  for more details.
+
+----------------------------------------------------------------
+Accellera:1800.2:UVM:2020.3.2
+
+All copyright owners for this kit are listed in NOTICE.txt
+All Rights Reserved Worldwide
+----------------------------------------------------------------
+
+      (Specify +UVM_NO_RELNOTES to turn off this notice)
+
+UVM_WARNING ./uvm/lib/base/uvm_test_runner.svh(207) @ 0: reporter [NO_DPI_USED] We are thinking of removing support for UVM_NO_DPI.  Please try this test without it and evaluate the impact
+UVM_INFO ./uvm/lib/base/uvm_test_runner.svh(210) @ 0: reporter [NO_DPI_TSTNAME] UVM_NO_DPI defined--getting UVM_TESTNAME directly, without DPI
+UVM_INFO @ 0: reporter [RNTST] Running test host_rand_test...
+UVM_INFO ./uvm/lib/base/uvm_traversal.svh(345) @ 0: reporter [UVM/COMP/NAMECHECK] This implementation of the component name checks requires DPI to be enabled
+UVM_WARNING ./uvm/lib/base/uvm_traversal.svh(314) @ 0: reporter [NO_VISIT_CHECK] Because UVM_REGEX_NO_DPI is defined, no uvm component name constraints will be checked
+UVM_ERROR host_pkg.sv(208) @ 61240000: uvm_test_top.env.sb [SB] read_reg @44: got 8888 expected 4444
+UVM_ERROR host_pkg.sv(208) @ 61240000: uvm_test_top.env.sb [SB] read_reg @45: got 8a8a expected 4545
+UVM_ERROR host_pkg.sv(208) @ 61240000: uvm_test_top.env.sb [SB] read_reg @46: got 8c8c expected 4646
+UVM_ERROR host_pkg.sv(208) @ 121600000: uvm_test_top.env.sb [SB] read_reg @b1: got 6262 expected b1b1
+UVM_ERROR host_pkg.sv(208) @ 121600000: uvm_test_top.env.sb [SB] read_reg @b2: got 6464 expected b2b2
+UVM_ERROR host_pkg.sv(208) @ 121600000: uvm_test_top.env.sb [SB] read_reg @b3: got 6666 expected b3b3
+UVM_ERROR host_pkg.sv(208) @ 121600000: uvm_test_top.env.sb [SB] read_reg @b4: got 6868 expected b4b4
+UVM_ERROR host_pkg.sv(208) @ 121600000: uvm_test_top.env.sb [SB] read_reg @b5: got 6a6a expected b5b5
+UVM_ERROR host_pkg.sv(208) @ 139560000: uvm_test_top.env.sb [SB] pop engine 0: got 1c66 expected 8eb3
+UVM_ERROR host_pkg.sv(208) @ 139560000: uvm_test_top.env.sb [SB] pop engine 0: got 7444 expected 3a22
+UVM_ERROR host_pkg.sv(208) @ 139560000: uvm_test_top.env.sb [SB] pop engine 0: got 4428 expected 2294
+UVM_ERROR host_pkg.sv(208) @ 139560000: uvm_test_top.env.sb [SB] pop engine 0: got a2da expected d1ed
+UVM_ERROR host_pkg.sv(208) @ 149980000: uvm_test_top.env.sb [SB] pop engine 2: got bcac expected 5ed6
+UVM_ERROR host_pkg.sv(208) @ 177440000: uvm_test_top.env.sb [SB] read_reg @ae: got 5c5c expected aeae
+UVM_ERROR host_pkg.sv(208) @ 177440000: uvm_test_top.env.sb [SB] read_reg @af: got 5e5e expected afaf
+UVM_ERROR host_pkg.sv(208) @ 177440000: uvm_test_top.env.sb [SB] read_reg @b0: got 6060 expected b0b0
+UVM_ERROR host_pkg.sv(208) @ 177440000: uvm_test_top.env.sb [SB] read_reg @b1: got 6262 expected b1b1
+UVM_ERROR host_pkg.sv(208) @ 177440000: uvm_test_top.env.sb [SB] read_reg @b2: got 6464 expected b2b2
+UVM_ERROR host_pkg.sv(208) @ 277080000: uvm_test_top.env.sb [SB] read_reg @02: got 0404 expected 0202
+UVM_ERROR host_pkg.sv(208) @ 277080000: uvm_test_top.env.sb [SB] read_reg @03: got 0606 expected 0303
+UVM_ERROR host_pkg.sv(208) @ 295100000: uvm_test_top.env.sb [SB] pop engine 1: got ea80 expected 7540
+UVM_ERROR host_pkg.sv(208) @ 295100000: uvm_test_top.env.sb [SB] pop engine 1: got b28a expected 5945
+UVM_ERROR host_pkg.sv(208) @ 295100000: uvm_test_top.env.sb [SB] pop engine 1: got 6622 expected 3391
+UVM_ERROR host_pkg.sv(208) @ 295100000: uvm_test_top.env.sb [SB] pop engine 1: got c444 expected 62a2
+UVM_ERROR host_pkg.sv(208) @ 455420000: uvm_test_top.env.sb [SB] read_reg @d2: got a4a4 expected d2d2
+UVM_ERROR host_pkg.sv(208) @ 455420000: uvm_test_top.env.sb [SB] read_reg @d3: got a6a6 expected d3d3
+UVM_ERROR host_pkg.sv(208) @ 455420000: uvm_test_top.env.sb [SB] read_reg @d4: got a8a8 expected d4d4
+UVM_ERROR host_pkg.sv(208) @ 484480000: uvm_test_top.env.sb [SB] read_reg @eb: got d6d6 expected ebeb
+UVM_ERROR host_pkg.sv(208) @ 484480000: uvm_test_top.env.sb [SB] read_reg @ec: got d8d8 expected ecec
+UVM_ERROR host_pkg.sv(208) @ 484480000: uvm_test_top.env.sb [SB] read_reg @ed: got dada expected eded
+UVM_ERROR host_pkg.sv(208) @ 602900000: uvm_test_top.env.sb [SB] pop engine 2: got f046 expected f823
+UVM_ERROR host_pkg.sv(208) @ 602900000: uvm_test_top.env.sb [SB] pop engine 2: got 384e expected 1ca7
+UVM_ERROR host_pkg.sv(208) @ 602900000: uvm_test_top.env.sb [SB] pop engine 2: got 803c expected c01e
+UVM_ERROR host_pkg.sv(208) @ 691460000: uvm_test_top.env.sb [SB] read_reg @05: got 0a0a expected 0505
+UVM_ERROR host_pkg.sv(208) @ 691460000: uvm_test_top.env.sb [SB] read_reg @06: got 0c0c expected 0606
+UVM_ERROR host_pkg.sv(208) @ 691460000: uvm_test_top.env.sb [SB] read_reg @07: got 0e0e expected 0707
+UVM_ERROR host_pkg.sv(208) @ 691460000: uvm_test_top.env.sb [SB] read_reg @08: got 1010 expected 0808
+UVM_ERROR host_pkg.sv(208) @ 865140000: uvm_test_top.env.sb [SB] read_reg @e1: got c2c2 expected e1e1
+UVM_ERROR host_pkg.sv(208) @ 898300000: uvm_test_top.env.sb [SB] read_reg @7e: got fcfc expected 7e7e
+UVM_ERROR host_pkg.sv(208) @ 1193960000: uvm_test_top.env.sb [SB] read_imem @48: got 2250 expected 11a8
+UVM_ERROR host_pkg.sv(208) @ 1233600000: uvm_test_top.env.sb [SB] read_reg @37: got 6e6e expected 3737
+UVM_ERROR host_pkg.sv(208) @ 1233600000: uvm_test_top.env.sb [SB] read_reg @38: got 7070 expected 3838
+UVM_ERROR host_pkg.sv(208) @ 1233600000: uvm_test_top.env.sb [SB] read_reg @39: got 7272 expected 3939
+UVM_ERROR host_pkg.sv(208) @ 1233600000: uvm_test_top.env.sb [SB] read_reg @3a: got 7474 expected 3a3a
+UVM_ERROR host_pkg.sv(208) @ 1233600000: uvm_test_top.env.sb [SB] read_reg @3b: got 7676 expected 3b3b
+UVM_ERROR host_pkg.sv(208) @ 1252220000: uvm_test_top.env.sb [SB] pop engine 0: got 44da expected a26d
+UVM_ERROR host_pkg.sv(208) @ 1252220000: uvm_test_top.env.sb [SB] pop engine 0: got 5416 expected 2a0b
+UVM_ERROR host_pkg.sv(208) @ 1252220000: uvm_test_top.env.sb [SB] pop engine 0: got 6222 expected b111
+UVM_ERROR host_pkg.sv(208) @ 1259520000: uvm_test_top.env.sb [SB] pop engine 3: got 70ba expected 385d
+UVM_ERROR host_pkg.sv(208) @ 1305240000: uvm_test_top.env.sb [SB] pop engine 0: got 9c26 expected ce93
+UVM_ERROR host_pkg.sv(208) @ 1494080000: uvm_test_top.env.sb [SB] pop engine 1: got 765e expected 3b2f
+UVM_ERROR host_pkg.sv(208) @ 1494080000: uvm_test_top.env.sb [SB] pop engine 1: got 36ce expected 9be7
+UVM_ERROR host_pkg.sv(208) @ 1494080000: uvm_test_top.env.sb [SB] pop engine 1: got 7898 expected 3c4c
+UVM_ERROR host_pkg.sv(208) @ 1494080000: uvm_test_top.env.sb [SB] pop engine 1: got a4d6 expected 526b
+UVM_ERROR host_pkg.sv(208) @ 1544000000: uvm_test_top.env.sb [SB] pop engine 0: got 325e expected 992f
+UVM_ERROR host_pkg.sv(208) @ 1606280000: uvm_test_top.env.sb [SB] read_reg @ae: got 5c5c expected aeae
+UVM_ERROR host_pkg.sv(208) @ 1606280000: uvm_test_top.env.sb [SB] read_reg @af: got 5e5e expected afaf
+UVM_ERROR host_pkg.sv(208) @ 1606280000: uvm_test_top.env.sb [SB] read_reg @b0: got 6060 expected b0b0
+UVM_ERROR host_pkg.sv(208) @ 1606280000: uvm_test_top.env.sb [SB] read_reg @b1: got 6262 expected b1b1
+UVM_ERROR host_pkg.sv(208) @ 1620780000: uvm_test_top.env.sb [SB] pop engine 2: got 08a6 expected 04d3
+UVM_ERROR host_pkg.sv(208) @ 1620780000: uvm_test_top.env.sb [SB] pop engine 2: got c608 expected e304
+UVM_ERROR host_pkg.sv(208) @ 1620780000: uvm_test_top.env.sb [SB] pop engine 2: got 3e70 expected 9f38
+UVM_ERROR host_pkg.sv(208) @ 1743800000: uvm_test_top.env.sb [SB] pop engine 1: got 3a20 expected 9d10
+UVM_ERROR host_pkg.sv(208) @ 1743800000: uvm_test_top.env.sb [SB] pop engine 1: got 0654 expected 03aa
+UVM_ERROR host_pkg.sv(208) @ 1743800000: uvm_test_top.env.sb [SB] pop engine 1: got 16b0 expected 8b58
+UVM_ERROR host_pkg.sv(208) @ 1805700000: uvm_test_top.env.sb [SB] read_reg @e5: got e46c expected 7236
+UVM_ERROR host_pkg.sv(208) @ 1805700000: uvm_test_top.env.sb [SB] read_reg @e6: got e600 expected 7300
+UVM_ERROR host_pkg.sv(208) @ 1805700000: uvm_test_top.env.sb [SB] read_reg @e7: got cece expected e7e7
+UVM_ERROR host_pkg.sv(208) @ 1805700000: uvm_test_top.env.sb [SB] read_reg @e8: got d0d0 expected e8e8
+UVM_ERROR host_pkg.sv(208) @ 1805700000: uvm_test_top.env.sb [SB] read_reg @e9: got d2d2 expected e9e9
+UVM_ERROR host_pkg.sv(208) @ 1822120000: uvm_test_top.env.sb [SB] read_reg @89: got 1212 expected 8989
+UVM_ERROR host_pkg.sv(208) @ 1822120000: uvm_test_top.env.sb [SB] read_reg @8a: got 1414 expected 8a8a
+UVM_ERROR host_pkg.sv(208) @ 1822120000: uvm_test_top.env.sb [SB] read_reg @8b: got 1616 expected 8b8b
+UVM_ERROR host_pkg.sv(208) @ 1822120000: uvm_test_top.env.sb [SB] read_reg @8c: got 1818 expected 8c8c
+UVM_ERROR host_pkg.sv(208) @ 1943040000: uvm_test_top.env.sb [SB] read_reg @d0: got a0a0 expected d0d0
+UVM_ERROR host_pkg.sv(208) @ 1943040000: uvm_test_top.env.sb [SB] read_reg @d1: got a2a2 expected d1d1
+UVM_ERROR host_pkg.sv(208) @ 1943040000: uvm_test_top.env.sb [SB] read_reg @d2: got a4a4 expected d2d2
+UVM_ERROR host_pkg.sv(208) @ 1943040000: uvm_test_top.env.sb [SB] read_reg @d3: got a6a6 expected d3d3
+UVM_ERROR host_pkg.sv(208) @ 1943040000: uvm_test_top.env.sb [SB] read_reg @d4: got a8a8 expected d4d4
+UVM_ERROR host_pkg.sv(208) @ 2032860000: uvm_test_top.env.sb [SB] pop engine 3: got c402 expected e201
+UVM_ERROR host_pkg.sv(208) @ 2032860000: uvm_test_top.env.sb [SB] pop engine 3: got bc4e expected 5ea7
+UVM_ERROR host_pkg.sv(208) @ 2032860000: uvm_test_top.env.sb [SB] pop engine 3: got 80b8 expected 405c
+UVM_ERROR host_pkg.sv(208) @ 2032860000: uvm_test_top.env.sb [SB] pop engine 3: got 8cb2 expected 4659
+UVM_ERROR host_pkg.sv(208) @ 2076860000: uvm_test_top.env.sb [SB] pop engine 1: got 60b0 expected b058
+UVM_ERROR host_pkg.sv(208) @ 2076860000: uvm_test_top.env.sb [SB] pop engine 1: got 90a4 expected 4852
+UVM_ERROR host_pkg.sv(208) @ 2128340000: uvm_test_top.env.sb [SB] read_reg @ac: got 5858 expected acac
+UVM_ERROR host_pkg.sv(208) @ 2128340000: uvm_test_top.env.sb [SB] read_reg @ad: got 5a5a expected adad
+UVM_ERROR host_pkg.sv(208) @ 2128340000: uvm_test_top.env.sb [SB] read_reg @ae: got 5c5c expected aeae
+UVM_ERROR host_pkg.sv(208) @ 2128340000: uvm_test_top.env.sb [SB] read_reg @af: got 5e5e expected afaf
+UVM_ERROR host_pkg.sv(208) @ 2128340000: uvm_test_top.env.sb [SB] read_reg @b0: got 6060 expected b0b0
+UVM_ERROR host_pkg.sv(208) @ 2159720000: uvm_test_top.env.sb [SB] read_reg @a5: got 4a4a expected a5a5
+UVM_ERROR host_pkg.sv(208) @ 2159720000: uvm_test_top.env.sb [SB] read_reg @a6: got 4c4c expected a6a6
+UVM_ERROR host_pkg.sv(208) @ 2159720000: uvm_test_top.env.sb [SB] read_reg @a7: got 4e4e expected a7a7
+UVM_ERROR host_pkg.sv(208) @ 2159720000: uvm_test_top.env.sb [SB] read_reg @a8: got 5050 expected a8a8
+UVM_ERROR host_pkg.sv(208) @ 2159720000: uvm_test_top.env.sb [SB] read_reg @a9: got 5252 expected a9a9
+UVM_ERROR host_pkg.sv(208) @ 2188580000: uvm_test_top.env.sb [SB] read_imem @3b: got 00b4 expected 805a
+UVM_ERROR host_pkg.sv(208) @ 2267360000: uvm_test_top.env.sb [SB] pop engine 2: got 46da expected 23ed
+UVM_ERROR host_pkg.sv(208) @ 2302900000: uvm_test_top.env.sb [SB] pop engine 1: got 78f8 expected bc7c
+UVM_ERROR host_pkg.sv(208) @ 2302900000: uvm_test_top.env.sb [SB] pop engine 1: got 168c expected 8bc6
+UVM_ERROR host_pkg.sv(208) @ 2350760000: uvm_test_top.env.sb [SB] pop engine 2: got 34f0 expected 9af8
+UVM_ERROR host_pkg.sv(208) @ 2617440000: uvm_test_top.env.sb [SB] read_reg @82: got 0404 expected 8282
+UVM_ERROR host_pkg.sv(208) @ 2617440000: uvm_test_top.env.sb [SB] read_reg @83: got 0606 expected 8383
+UVM_ERROR host_pkg.sv(208) @ 2617440000: uvm_test_top.env.sb [SB] read_reg @84: got 0808 expected 8484
+UVM_ERROR host_pkg.sv(208) @ 2617440000: uvm_test_top.env.sb [SB] read_reg @85: got 0a0a expected 8585
+UVM_ERROR host_pkg.sv(208) @ 2617440000: uvm_test_top.env.sb [SB] read_reg @86: got 0c0c expected 8686
+UVM_ERROR host_pkg.sv(208) @ 2671240000: uvm_test_top.env.sb [SB] read_imem @46: got 54fc expected 2afe
+UVM_ERROR host_pkg.sv(208) @ 2742580000: uvm_test_top.env.sb [SB] pop engine 3: got 5e6a expected 2fb5
+UVM_ERROR host_pkg.sv(208) @ 2742580000: uvm_test_top.env.sb [SB] pop engine 3: got fa4a expected fda5
+UVM_ERROR host_pkg.sv(208) @ 2742580000: uvm_test_top.env.sb [SB] pop engine 3: got f608 expected 7b84
+UVM_ERROR host_pkg.sv(208) @ 2742580000: uvm_test_top.env.sb [SB] pop engine 3: got 9840 expected 4ca0
+UVM_ERROR host_pkg.sv(208) @ 2774860000: uvm_test_top.env.sb [SB] read_imem @4b: got 40f2 expected a0f9
+UVM_ERROR host_pkg.sv(208) @ 2774860000: uvm_test_top.env.sb [SB] read_imem @4c: got 74a6 expected ba53
+UVM_ERROR host_pkg.sv(208) @ 2846440000: uvm_test_top.env.sb [SB] pop engine 1: got 246a expected 12b5
+UVM_ERROR host_pkg.sv(208) @ 2846440000: uvm_test_top.env.sb [SB] pop engine 1: got dc84 expected ee42
+UVM_ERROR host_pkg.sv(208) @ 2846440000: uvm_test_top.env.sb [SB] pop engine 1: got f8e8 expected fcf4
+UVM_ERROR host_pkg.sv(208) @ 2846440000: uvm_test_top.env.sb [SB] pop engine 1: got c6d4 expected e36a
+UVM_ERROR host_pkg.sv(208) @ 2916440000: uvm_test_top.env.sb [SB] pop engine 2: got 7072 expected 38b9
+UVM_ERROR host_pkg.sv(208) @ 2916440000: uvm_test_top.env.sb [SB] pop engine 2: got 8434 expected c21a
+UVM_ERROR host_pkg.sv(208) @ 2993280000: uvm_test_top.env.sb [SB] read_reg @2f: got 5e5e expected 2f2f
+UVM_ERROR host_pkg.sv(208) @ 2993280000: uvm_test_top.env.sb [SB] read_reg @30: got 6060 expected 3030
+UVM_ERROR host_pkg.sv(208) @ 2993280000: uvm_test_top.env.sb [SB] read_reg @31: got 6262 expected 3131
+UVM_ERROR host_pkg.sv(208) @ 3140520000: uvm_test_top.env.sb [SB] read_imem @0e: got e8c8 expected 7464
+UVM_ERROR host_pkg.sv(208) @ 3140520000: uvm_test_top.env.sb [SB] read_imem @0f: got b6c8 expected db64
+UVM_ERROR host_pkg.sv(208) @ 3153860000: uvm_test_top.env.sb [SB] read_imem @3b: got da92 expected 6dc9
+UVM_ERROR host_pkg.sv(208) @ 3181980000: uvm_test_top.env.sb [SB] read_reg @ee: got dcdc expected eeee
+UVM_ERROR host_pkg.sv(208) @ 3221460000: uvm_test_top.env.sb [SB] read_reg @3e: got 7c7c expected 3e3e
+UVM_ERROR host_pkg.sv(208) @ 3221460000: uvm_test_top.env.sb [SB] read_reg @3f: got 7e7e expected 3f3f
+UVM_ERROR host_pkg.sv(208) @ 3221460000: uvm_test_top.env.sb [SB] read_reg @40: got 8080 expected 4040
+UVM_ERROR host_pkg.sv(208) @ 3221460000: uvm_test_top.env.sb [SB] read_reg @41: got 8282 expected 4141
+UVM_ERROR host_pkg.sv(208) @ 3221460000: uvm_test_top.env.sb [SB] read_reg @42: got 8484 expected 4242
+UVM_ERROR host_pkg.sv(208) @ 3279420000: uvm_test_top.env.sb [SB] read_reg @34: got deb0 expected ef58
+UVM_ERROR host_pkg.sv(208) @ 3279420000: uvm_test_top.env.sb [SB] read_reg @35: got 6a6a expected 3535
+UVM_ERROR host_pkg.sv(208) @ 3279420000: uvm_test_top.env.sb [SB] read_reg @36: got 6c6c expected 3636
+UVM_ERROR host_pkg.sv(208) @ 3279420000: uvm_test_top.env.sb [SB] read_reg @37: got 6e6e expected 3737
+UVM_ERROR host_pkg.sv(208) @ 3324020000: uvm_test_top.env.sb [SB] read_reg @01: got b440 expected daa0
+UVM_ERROR host_pkg.sv(208) @ 3347560000: uvm_test_top.env.sb [SB] read_reg @f2: got e4e4 expected f2f2
+UVM_ERROR host_pkg.sv(208) @ 3347560000: uvm_test_top.env.sb [SB] read_reg @f3: got e6e6 expected f3f3
+UVM_ERROR host_pkg.sv(208) @ 3347560000: uvm_test_top.env.sb [SB] read_reg @f4: got e8e8 expected f4f4
+UVM_ERROR host_pkg.sv(208) @ 3347560000: uvm_test_top.env.sb [SB] read_reg @f5: got eaea expected f5f5
+UVM_ERROR host_pkg.sv(208) @ 3347560000: uvm_test_top.env.sb [SB] read_reg @f6: got ecec expected f6f6
+UVM_ERROR host_pkg.sv(208) @ 3503660000: uvm_test_top.env.sb [SB] read_imem @87: got d20e expected 6987
+UVM_ERROR host_pkg.sv(208) @ 3554440000: uvm_test_top.env.sb [SB] pop engine 0: got 42f6 expected a17b
+UVM_ERROR host_pkg.sv(208) @ 3554440000: uvm_test_top.env.sb [SB] pop engine 0: got 1a38 expected 0d1c
+UVM_ERROR host_pkg.sv(208) @ 3554440000: uvm_test_top.env.sb [SB] pop engine 0: got 9ec0 expected 4fe0
+UVM_ERROR host_pkg.sv(208) @ 3561820000: uvm_test_top.env.sb [SB] pop engine 3: got 923c expected 499e
+UVM_ERROR host_pkg.sv(208) @ 3627800000: uvm_test_top.env.sb [SB] pop engine 3: got 7840 expected bca0
+UVM_ERROR host_pkg.sv(208) @ 3627800000: uvm_test_top.env.sb [SB] pop engine 3: got 3c3c expected 9e9e
+UVM_ERROR host_pkg.sv(208) @ 3627800000: uvm_test_top.env.sb [SB] pop engine 3: got 16ee expected 0bf7
+UVM_ERROR host_pkg.sv(208) @ 3779680000: uvm_test_top.env.sb [SB] pop engine 1: got 2448 expected 9224
+UVM_ERROR host_pkg.sv(208) @ 3779680000: uvm_test_top.env.sb [SB] pop engine 1: got 14ca expected 0ae5
+UVM_ERROR host_pkg.sv(208) @ 3779680000: uvm_test_top.env.sb [SB] pop engine 1: got 7098 expected b8cc
+UVM_ERROR host_pkg.sv(208) @ 3779680000: uvm_test_top.env.sb [SB] pop engine 1: got d0d0 expected 6868
+UVM_ERROR host_pkg.sv(208) @ 3800820000: uvm_test_top.env.sb [SB] read_imem @3f: got 2a16 expected 950b
+UVM_ERROR host_pkg.sv(208) @ 3800820000: uvm_test_top.env.sb [SB] read_imem @40: got 4894 expected 244a
+UVM_ERROR host_pkg.sv(208) @ 3839660000: uvm_test_top.env.sb [SB] read_reg @87: got 0e0e expected 8787
+UVM_ERROR host_pkg.sv(208) @ 3839660000: uvm_test_top.env.sb [SB] read_reg @88: got 1010 expected 8888
+UVM_ERROR host_pkg.sv(208) @ 3839660000: uvm_test_top.env.sb [SB] read_reg @89: got 1212 expected 8989
+UVM_ERROR host_pkg.sv(208) @ 3839660000: uvm_test_top.env.sb [SB] read_reg @8a: got 1414 expected 8a8a
+UVM_ERROR host_pkg.sv(208) @ 3854640000: uvm_test_top.env.sb [SB] read_reg @03: got ee4a expected 7725
+UVM_ERROR host_pkg.sv(208) @ 3860900000: uvm_test_top.env.sb [SB] pop engine 2: got fa90 expected 7d48
+UVM_ERROR host_pkg.sv(208) @ 3920160000: uvm_test_top.env.sb [SB] read_reg @25: got 4a4a expected 2525
+UVM_ERROR host_pkg.sv(208) @ 3986920000: uvm_test_top.env.sb [SB] read_imem @7d: got 34ea expected 9af5
+UVM_ERROR host_pkg.sv(208) @ 3986920000: uvm_test_top.env.sb [SB] read_imem @7e: got fcce expected 7e67
+UVM_ERROR host_pkg.sv(208) @ 3986920000: uvm_test_top.env.sb [SB] read_imem @7f: got f4d6 expected fa6b
+UVM_ERROR host_pkg.sv(208) @ 4022220000: uvm_test_top.env.sb [SB] read_reg @45: got 8a8a expected 4545
+UVM_ERROR host_pkg.sv(208) @ 4022220000: uvm_test_top.env.sb [SB] read_reg @46: got 8c8c expected 4646
+UVM_ERROR host_pkg.sv(208) @ 4022220000: uvm_test_top.env.sb [SB] read_reg @47: got 8e8e expected 4747
+UVM_ERROR host_pkg.sv(208) @ 4022220000: uvm_test_top.env.sb [SB] read_reg @48: got 9090 expected 4848
+UVM_ERROR host_pkg.sv(208) @ 4022220000: uvm_test_top.env.sb [SB] read_reg @49: got 9292 expected 4949
+UVM_ERROR host_pkg.sv(208) @ 4186780000: uvm_test_top.env.sb [SB] pop engine 3: got 0c3e expected 861f
+UVM_ERROR host_pkg.sv(208) @ 4226000000: uvm_test_top.env.sb [SB] read_reg @11: got 2222 expected 1111
+UVM_ERROR host_pkg.sv(208) @ 4226000000: uvm_test_top.env.sb [SB] read_reg @12: got 2424 expected 1212
+UVM_ERROR host_pkg.sv(208) @ 4226000000: uvm_test_top.env.sb [SB] read_reg @13: got 2626 expected 1313
+UVM_ERROR host_pkg.sv(208) @ 4226000000: uvm_test_top.env.sb [SB] read_reg @14: got 2828 expected 1414
+UVM_ERROR host_pkg.sv(208) @ 4226000000: uvm_test_top.env.sb [SB] read_reg @15: got 2a2a expected 1515
+UVM_ERROR host_pkg.sv(208) @ 4282680000: uvm_test_top.env.sb [SB] pop engine 2: got f4fc expected 7afe
+UVM_ERROR host_pkg.sv(208) @ 4282680000: uvm_test_top.env.sb [SB] pop engine 2: got ce54 expected 672a
+UVM_ERROR host_pkg.sv(208) @ 4313300000: uvm_test_top.env.sb [SB] read_reg @7a: got e494 expected f24a
+UVM_ERROR host_pkg.sv(208) @ 4313300000: uvm_test_top.env.sb [SB] read_reg @7b: got f6f6 expected 7b7b
+UVM_ERROR host_pkg.sv(208) @ 4313300000: uvm_test_top.env.sb [SB] read_reg @7c: got f8f8 expected 7c7c
+UVM_ERROR host_pkg.sv(208) @ 4437440000: uvm_test_top.env.sb [SB] read_imem @2a: got 6a7e expected b5bf
+UVM_ERROR host_pkg.sv(208) @ 4437440000: uvm_test_top.env.sb [SB] read_imem @2b: got a636 expected d31b
+UVM_ERROR host_pkg.sv(208) @ 4526360000: uvm_test_top.env.sb [SB] pop engine 0: got 087c expected 04be
+UVM_ERROR host_pkg.sv(208) @ 4526360000: uvm_test_top.env.sb [SB] pop engine 0: got e484 expected f242
+UVM_ERROR host_pkg.sv(208) @ 4526360000: uvm_test_top.env.sb [SB] pop engine 0: got d4b0 expected 6ad8
+UVM_ERROR host_pkg.sv(208) @ 4526360000: uvm_test_top.env.sb [SB] pop engine 0: got 7c74 expected beba
+UVM_ERROR host_pkg.sv(208) @ 4599940000: uvm_test_top.env.sb [SB] read_reg @24: got 4848 expected 2424
+UVM_ERROR host_pkg.sv(208) @ 4599940000: uvm_test_top.env.sb [SB] read_reg @25: got 4a4a expected 2525
+UVM_ERROR host_pkg.sv(208) @ 4599940000: uvm_test_top.env.sb [SB] read_reg @26: got 4c4c expected 2626
+UVM_ERROR host_pkg.sv(208) @ 4625160000: uvm_test_top.env.sb [SB] pop engine 1: got 3ea0 expected 1f50
+UVM_ERROR host_pkg.sv(208) @ 4625160000: uvm_test_top.env.sb [SB] pop engine 1: got 3afc expected 9d7e
+UVM_ERROR host_pkg.sv(208) @ 4625160000: uvm_test_top.env.sb [SB] pop engine 1: got fe34 expected ff1a
+UVM_ERROR host_pkg.sv(208) @ 4625160000: uvm_test_top.env.sb [SB] pop engine 1: got 366e expected 1bb7
+UVM_ERROR host_pkg.sv(208) @ 4685980000: uvm_test_top.env.sb [SB] read_reg @e0: got c0c0 expected e0e0
+UVM_ERROR host_pkg.sv(208) @ 4786600000: uvm_test_top.env.sb [SB] read_reg @44: got 8888 expected 4444
+UVM_ERROR host_pkg.sv(208) @ 4786600000: uvm_test_top.env.sb [SB] read_reg @45: got 8a8a expected 4545
+UVM_ERROR host_pkg.sv(208) @ 4786600000: uvm_test_top.env.sb [SB] read_reg @46: got 8c8c expected 4646
+UVM_ERROR host_pkg.sv(208) @ 4786600000: uvm_test_top.env.sb [SB] read_reg @47: got 8e8e expected 4747
+UVM_ERROR host_pkg.sv(208) @ 4786600000: uvm_test_top.env.sb [SB] read_reg @48: got 9090 expected 4848
+UVM_INFO host_pkg.sv(276) @ 4823320000: uvm_test_top.env.sb [SB] checks=309 mismatches=199
+UVM_INFO host_pkg.sv(277) @ 4823320000: uvm_test_top.env.sb [COV] functional coverage = 78.3%
+    write_reg                    27
+    read_reg                     32
+    write_imem                   45
+    read_imem                    39
+    push                         46
+    pop                          36
+    burst_4_plus                 27
+    addr_wrap                    1
+    push_full_error              89
+    pop_empty_error              50
+    abort_mid_command            0
+    abort_mid_address            0
+    abort_mid_word               0
+    abort_after_words            0
+    unknown_command              0
+    max_speed                    38
+    slow_speed                   204
+    engine_0                     18
+    engine_1                     29
+    engine_2                     14
+    engine_3                     21
+    tx_drained                   59
+    rx_filled                    37
+UVM_INFO ./uvm/lib/base/uvm_report_server.svh(1009) @ 4823320000: reporter [UVM/REPORT/SERVER] 
+--- UVM Report Summary ---
+
+** Report counts by severity
+UVM_INFO :    6
+UVM_WARNING :    2
+UVM_ERROR :  199
+UVM_FATAL :    0
+** Report counts by id
+[COV]     1
+[NO_DPI_TSTNAME]     1
+[NO_DPI_USED]     1
+[NO_VISIT_CHECK]     1
+[RNTST]     1
+[SB]   200
+[UVM/COMP/NAMECHECK]     1
+[UVM/RELNOTES]     1
+
+- ./uvm/lib/base/uvm_test_runner.svh:297: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.052 2026-09-05
+- Verilator: $finish at 5ms; walltime 3.961 s; speed 1.218 ms/s
+- Verilator: cpu 0.948 s on 1 threads; allocated 14 MB

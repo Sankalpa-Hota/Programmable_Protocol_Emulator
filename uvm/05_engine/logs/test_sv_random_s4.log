@@ -1,0 +1,181 @@
+%Warning: System has stack size 65520 kb which may be too small; failed to request more using 'ulimit -s 190004052'
+UVM_INFO ./uvm/lib/base/uvm_root.svh(457) @ 0: reporter [UVM/RELNOTES] 
+  ***********       IMPORTANT RELEASE NOTES         ************
+
+  This implementation of the UVM Library deviates from the 1800.2-2020
+  standard.  See the DEVIATIONS.md file contained in the release
+  for more details.
+
+----------------------------------------------------------------
+Accellera:1800.2:UVM:2020.3.2
+
+All copyright owners for this kit are listed in NOTICE.txt
+All Rights Reserved Worldwide
+----------------------------------------------------------------
+
+      (Specify +UVM_NO_RELNOTES to turn off this notice)
+
+UVM_WARNING ./uvm/lib/base/uvm_test_runner.svh(207) @ 0: reporter [NO_DPI_USED] We are thinking of removing support for UVM_NO_DPI.  Please try this test without it and evaluate the impact
+UVM_INFO ./uvm/lib/base/uvm_test_runner.svh(210) @ 0: reporter [NO_DPI_TSTNAME] UVM_NO_DPI defined--getting UVM_TESTNAME directly, without DPI
+UVM_INFO @ 0: reporter [RNTST] Running test test_sv_random...
+UVM_INFO ./uvm/lib/base/uvm_traversal.svh(345) @ 0: reporter [UVM/COMP/NAMECHECK] This implementation of the component name checks requires DPI to be enabled
+UVM_WARNING ./uvm/lib/base/uvm_traversal.svh(314) @ 0: reporter [NO_VISIT_CHECK] Because UVM_REGEX_NO_DPI is defined, no uvm component name constraints will be checked
+UVM_ERROR eng_pkg.sv(129) @ 37350000: uvm_test_top.env.sb [SB] MISMATCH cycle 3255 line_e: got 0x1 expected 0x0
+UVM_ERROR eng_pkg.sv(129) @ 37350000: uvm_test_top.env.sb [SB] MISMATCH cycle 3255 lvl_e: got 0x1 expected 0x0
+UVM_ERROR eng_pkg.sv(129) @ 37350000: uvm_test_top.env.sb [SB] MISMATCH cycle 3256 line_e: got 0x1 expected 0x0
+UVM_ERROR eng_pkg.sv(129) @ 37350000: uvm_test_top.env.sb [SB] MISMATCH cycle 3256 lvl_e: got 0x1 expected 0x0
+UVM_ERROR eng_pkg.sv(129) @ 37350000: uvm_test_top.env.sb [SB] MISMATCH cycle 3257 line_e: got 0x1 expected 0x0
+UVM_ERROR eng_pkg.sv(129) @ 37350000: uvm_test_top.env.sb [SB] MISMATCH cycle 3257 lvl_e: got 0x1 expected 0x0
+UVM_ERROR eng_pkg.sv(129) @ 37350000: uvm_test_top.env.sb [SB] MISMATCH cycle 3258 line_e: got 0x1 expected 0x0
+UVM_ERROR eng_pkg.sv(129) @ 37350000: uvm_test_top.env.sb [SB] MISMATCH cycle 3258 lvl_e: got 0x1 expected 0x0
+UVM_ERROR eng_pkg.sv(129) @ 37350000: uvm_test_top.env.sb [SB] MISMATCH cycle 3259 line_e: got 0x1 expected 0x0
+UVM_ERROR eng_pkg.sv(132) @ 37350000: uvm_test_top.env.sb [SB] MISMATCH cycle 3259 lvl_e: got 0x1 expected 0x0
+UVM_INFO eng_pkg.sv(135) @ 37350000: uvm_test_top.env.sb [SB] test test_sv_random: clocks=3720 checks=171088 mismatches=128
+UVM_INFO eng_pkg.sv(136) @ 37350000: uvm_test_top.env.sb [COV] functional coverage = 81.6%
+    op_0                         263
+    op_1                         400
+    op_2                         174
+    op_3                         172
+    op_4                         35
+    op_5                         34
+    op_6                         156
+    op_7                         69
+    op_8                         23
+    op_9                         13
+    op_10                        6
+    op_11                        16
+    mem_read_done                0
+    mem_read_stall               0
+    mem_write_done               3
+    mem_write_stall              3
+    mem_seek                     3
+    mem_tell                     7
+    jmp0_taken                   175
+    jmp1_taken                   6
+    jmp1_not                     0
+    jmp2_taken                   8
+    jmp2_not                     8
+    jmp3_taken                   0
+    jmp3_not                     1
+    jmp4_taken                   40
+    jmp4_not                     3
+    jmp5_taken                   9
+    jmp5_not                     2
+    jmp6_taken                   0
+    jmp6_not                     0
+    jmp7_taken                   4
+    jmp7_not                     7
+    wait0_done                   6
+    wait0_stall                  9
+    wait1_done                   4
+    wait1_stall                  2
+    wait2_done                   15
+    wait2_stall                  193
+    wait3_done                   15
+    wait3_stall                  156
+    in_src0                      4
+    in_src1                      31
+    in_src2                      20
+    in_src3                      0
+    in_src4                      85
+    in_src5                      20
+    in_src6                      12
+    in_src7                      2
+    out_dst0                     92
+    out_dst1                     23
+    out_dst2                     3
+    out_dst3                     1
+    out_dst4                     30
+    out_dst5                     22
+    out_dst6                     0
+    out_dst7                     1
+    mov_dst0                     1
+    mov_dst1                     1
+    mov_dst2                     10
+    mov_dst3                     6
+    mov_dst4                     0
+    mov_dst5                     7
+    mov_dst6                     3
+    mov_dst7                     6
+    mov_op0                      8
+    mov_op1                      7
+    mov_op2                      8
+    mov_op3                      11
+    push_c0_b0                   1
+    push_c0_b1                   2
+    push_c1_b0                   1
+    push_c1_b1                   3
+    pull_c0_b0                   3
+    pull_c0_b1                   13
+    pull_c1_b0                   6
+    pull_c1_b1                   6
+    irq_mode0                    5
+    irq_mode1                    4
+    irq_mode2                    147
+    set_dst0                     42
+    set_dst1                     1
+    set_dst2                     9
+    set_dst3                     2
+    set_dst4                     5
+    tx_code_bit                  126
+    tx_code_stuff                0
+    tx_code_full                 77
+    tx_code_drain                0
+    tx_code_append               14
+    rx_code_take                 4
+    rx_code_wait                 0
+    rx_code_destuff              27
+    tx_mode_1                    771
+    tx_mode_2                    1158
+    tx_mode_3                    380
+    frac_stretch                 0
+    mov_count                    11
+    coder_release                1
+    side_count_1                 0
+    side_count_2                 505
+    side_count_3                 550
+    delay                        514
+    wrap                         8
+    autopull                     15
+    autopull_stall               4
+    autopush                     10
+    autopush_stall               0
+    crc_busy_stall               141
+    side_dir                     751
+    event                        4
+    clkdiv_gt0                   2317
+    jmp7_boundary                0
+    restart                      18
+    fifo_clear                   17
+    host_push_full               854
+    host_pop_empty               935
+    buffer_unlent_long           0
+    buffer_lend_toggle           0
+    sv_random_cycles             3200
+    manch_rx_invalid_bit         0
+    manch_rx_p5                  0
+    manch_rx_p8                  0
+    rx_nrzi_fast_rate            0
+    rx_nrzi_slow_rate            0
+UVM_INFO ./uvm/lib/base/uvm_report_server.svh(1009) @ 37350000: reporter [UVM/REPORT/SERVER] 
+--- UVM Report Summary ---
+
+** Report counts by severity
+UVM_INFO :    6
+UVM_WARNING :    2
+UVM_ERROR :   10
+UVM_FATAL :    0
+** Report counts by id
+[COV]     1
+[NO_DPI_TSTNAME]     1
+[NO_DPI_USED]     1
+[NO_VISIT_CHECK]     1
+[RNTST]     1
+[SB]    11
+[UVM/COMP/NAMECHECK]     1
+[UVM/RELNOTES]     1
+
+- ./uvm/lib/base/uvm_test_runner.svh:297: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.052 2026-09-05
+- Verilator: $finish at 37us; walltime 42.337 s; speed 882.217 ns/s
+- Verilator: cpu 2.610 s on 1 threads; allocated 52 MB

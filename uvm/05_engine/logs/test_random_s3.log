@@ -1,0 +1,171 @@
+%Warning: System has stack size 65520 kb which may be too small; failed to request more using 'ulimit -s 190004052'
+UVM_INFO ./uvm/lib/base/uvm_root.svh(457) @ 0: reporter [UVM/RELNOTES] 
+  ***********       IMPORTANT RELEASE NOTES         ************
+
+  This implementation of the UVM Library deviates from the 1800.2-2020
+  standard.  See the DEVIATIONS.md file contained in the release
+  for more details.
+
+----------------------------------------------------------------
+Accellera:1800.2:UVM:2020.3.2
+
+All copyright owners for this kit are listed in NOTICE.txt
+All Rights Reserved Worldwide
+----------------------------------------------------------------
+
+      (Specify +UVM_NO_RELNOTES to turn off this notice)
+
+UVM_WARNING ./uvm/lib/base/uvm_test_runner.svh(207) @ 0: reporter [NO_DPI_USED] We are thinking of removing support for UVM_NO_DPI.  Please try this test without it and evaluate the impact
+UVM_INFO ./uvm/lib/base/uvm_test_runner.svh(210) @ 0: reporter [NO_DPI_TSTNAME] UVM_NO_DPI defined--getting UVM_TESTNAME directly, without DPI
+UVM_INFO @ 0: reporter [RNTST] Running test test_random...
+UVM_INFO ./uvm/lib/base/uvm_traversal.svh(345) @ 0: reporter [UVM/COMP/NAMECHECK] This implementation of the component name checks requires DPI to be enabled
+UVM_WARNING ./uvm/lib/base/uvm_traversal.svh(314) @ 0: reporter [NO_VISIT_CHECK] Because UVM_REGEX_NO_DPI is defined, no uvm component name constraints will be checked
+UVM_INFO eng_pkg.sv(135) @ 74550000: uvm_test_top.env.sb [SB] test test_random: clocks=7440 checks=341900 mismatches=0
+UVM_INFO eng_pkg.sv(136) @ 74550000: uvm_test_top.env.sb [COV] functional coverage = 87.2%
+    op_0                         123
+    op_1                         937
+    op_2                         142
+    op_3                         154
+    op_4                         66
+    op_5                         363
+    op_6                         277
+    op_7                         80
+    op_8                         90
+    op_9                         22
+    op_10                        15
+    op_11                        18
+    mem_read_done                4
+    mem_read_stall               9
+    mem_write_done               0
+    mem_write_stall              0
+    mem_seek                     2
+    mem_tell                     3
+    jmp0_taken                   6
+    jmp1_taken                   0
+    jmp1_not                     0
+    jmp2_taken                   1
+    jmp2_not                     4
+    jmp3_taken                   2
+    jmp3_not                     9
+    jmp4_taken                   46
+    jmp4_not                     9
+    jmp5_taken                   4
+    jmp5_not                     5
+    jmp6_taken                   10
+    jmp6_not                     9
+    jmp7_taken                   10
+    jmp7_not                     8
+    wait0_done                   15
+    wait0_stall                  34
+    wait1_done                   27
+    wait1_stall                  73
+    wait2_done                   22
+    wait2_stall                  182
+    wait3_done                   19
+    wait3_stall                  565
+    in_src0                      31
+    in_src1                      9
+    in_src2                      7
+    in_src3                      24
+    in_src4                      26
+    in_src5                      20
+    in_src6                      5
+    in_src7                      20
+    out_dst0                     10
+    out_dst1                     62
+    out_dst2                     15
+    out_dst3                     25
+    out_dst4                     12
+    out_dst5                     6
+    out_dst6                     13
+    out_dst7                     11
+    mov_dst0                     32
+    mov_dst1                     24
+    mov_dst2                     5
+    mov_dst3                     71
+    mov_dst4                     77
+    mov_dst5                     23
+    mov_dst6                     105
+    mov_dst7                     26
+    mov_op0                      91
+    mov_op1                      62
+    mov_op2                      63
+    mov_op3                      147
+    push_c0_b0                   9
+    push_c0_b1                   5
+    push_c1_b0                   9
+    push_c1_b1                   20
+    pull_c0_b0                   11
+    pull_c0_b1                   4
+    pull_c1_b0                   6
+    pull_c1_b1                   2
+    irq_mode0                    19
+    irq_mode1                    5
+    irq_mode2                    237
+    set_dst0                     12
+    set_dst1                     10
+    set_dst2                     10
+    set_dst3                     21
+    set_dst4                     9
+    tx_code_bit                  39
+    tx_code_stuff                6
+    tx_code_full                 0
+    tx_code_drain                0
+    tx_code_append               6
+    rx_code_take                 6
+    rx_code_wait                 9
+    rx_code_destuff              263
+    tx_mode_1                    1554
+    tx_mode_2                    773
+    tx_mode_3                    776
+    frac_stretch                 805
+    mov_count                    147
+    coder_release                3
+    side_count_1                 0
+    side_count_2                 422
+    side_count_3                 569
+    delay                        1172
+    wrap                         22
+    autopull                     22
+    autopull_stall               43
+    autopush                     21
+    autopush_stall               0
+    crc_busy_stall               212
+    side_dir                     554
+    event                        48
+    clkdiv_gt0                   2711
+    jmp7_boundary                2
+    restart                      40
+    fifo_clear                   34
+    host_push_full               1240
+    host_pop_empty               2586
+    buffer_unlent_long           0
+    buffer_lend_toggle           0
+    sv_random_cycles             0
+    manch_rx_invalid_bit         0
+    manch_rx_p5                  0
+    manch_rx_p8                  0
+    rx_nrzi_fast_rate            0
+    rx_nrzi_slow_rate            0
+UVM_INFO ./uvm/lib/base/uvm_report_server.svh(1009) @ 74550000: reporter [UVM/REPORT/SERVER] 
+--- UVM Report Summary ---
+
+** Report counts by severity
+UVM_INFO :    6
+UVM_WARNING :    2
+UVM_ERROR :    0
+UVM_FATAL :    0
+** Report counts by id
+[COV]     1
+[NO_DPI_TSTNAME]     1
+[NO_DPI_USED]     1
+[NO_VISIT_CHECK]     1
+[RNTST]     1
+[SB]     1
+[UVM/COMP/NAMECHECK]     1
+[UVM/RELNOTES]     1
+
+- ./uvm/lib/base/uvm_test_runner.svh:297: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.052 2026-09-05
+- Verilator: $finish at 75us; walltime 6.010 s; speed 12.405 us/s
+- Verilator: cpu 1.066 s on 1 threads; allocated 47 MB

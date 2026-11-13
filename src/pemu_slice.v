@@ -28,7 +28,18 @@ module pemu_slice (
 
     // program memory
     output wire [5:0]  fetch_pc,
+    output wire        fetch_en,
     input  wire [15:0] instr,
+
+    // packet buffer in the partner engine's program memory
+    output wire [5:0]  buf_addr,
+    output wire        buf_we,
+    output wire [15:0] buf_wdata,
+    output wire        buf_act,
+    output wire        buf_rd,
+    input  wire        buf_ok,
+    input  wire        buf_rvalid,
+    input  wire [15:0] buf_q,
 
     // pins
     input  wire [15:0] pins_in,
@@ -61,40 +72,55 @@ module pemu_slice (
   reg [7:0]  r_incfg;   // {jmp_pin, in_base}
   reg [13:0] r_shift;
   reg [15:0] r_own;
-  reg [31:0] r_poly;
+  reg [15:0] r_poly_lo, r_poly_hi;
+  wire [31:0] r_poly = {r_poly_hi, r_poly_lo};
   reg [15:0] r_ev;      // {en, pol, -, -, pin[3:0], -, -, pc[5:0]}
 
-  always @(posedge clk) begin
+  // One clock gate for all configuration registers of the slice: they are clocked only when the
+  // host writes one of them (or during reset), and the address selects which one takes the word.
+  // These ~150 flops change a few times per program load. One gate instead of one per register:
+  // the saving per write is the same, and 11 fewer gates (and their clock-tree branches) per slice.
+`ifdef CG_AS_ENABLE
+  `define PEMU_CG_ON(e) (e)
+`else
+  `define PEMU_CG_ON(e) 1'b1
+`endif
+  wire en_cfg = !rst_n || cfg_we;
+  wire gclk_cfg;
+  pemu_cg u_cg_cfg (.clk(clk), .en(en_cfg), .gclk(gclk_cfg));
+  always @(posedge gclk_cfg) if (`PEMU_CG_ON(en_cfg)) begin
     if (!rst_n) begin
-      r_clkdiv <= 16'd0;
-      r_wrap   <= {6'd63, 6'd0};
-      r_start  <= 10'd0;
-      r_outcfg <= 9'd0;
-      r_setcfg <= 16'd0;
-      r_side   <= 8'd0;
-      r_incfg  <= 8'd0;
-      r_shift  <= 14'd0;
-      r_own    <= 16'd0;
-      r_poly   <= 32'd0;
-      r_ev     <= 16'd0;
-    end else if (cfg_we) begin
+      r_clkdiv  <= 16'd0;
+      r_wrap    <= {6'd63, 6'd0};
+      r_start   <= 10'd0;
+      r_outcfg  <= 9'd0;
+      r_setcfg  <= 16'd0;
+      r_side    <= 8'd0;
+      r_incfg   <= 8'd0;
+      r_shift   <= 14'd0;
+      r_own     <= 16'd0;
+      r_poly_lo <= 16'd0;
+      r_poly_hi <= 16'd0;
+      r_ev      <= 16'd0;
+    end else begin
       case (cfg_addr)
-        4'h0: r_clkdiv       <= cfg_wdata;
-        4'h1: r_wrap         <= {cfg_wdata[13:8], cfg_wdata[5:0]};
-        4'h2: r_start        <= {cfg_wdata[11:8], cfg_wdata[5:0]};
-        4'h3: r_outcfg       <= cfg_wdata[8:0];
-        4'h4: r_setcfg       <= cfg_wdata;
-        4'h5: r_side         <= cfg_wdata[7:0];
-        4'h6: r_incfg        <= cfg_wdata[7:0];
-        4'h7: r_shift        <= cfg_wdata[13:0];
-        4'h8: r_own          <= cfg_wdata;
-        4'h9: r_poly[15:0]   <= cfg_wdata;
-        4'hA: r_poly[31:16]  <= cfg_wdata;
-        4'hE: r_ev           <= cfg_wdata & 16'hCF3F;
+        4'h0: r_clkdiv  <= cfg_wdata;
+        4'h1: r_wrap    <= {cfg_wdata[13:8], cfg_wdata[5:0]};
+        4'h2: r_start   <= {cfg_wdata[11:8], cfg_wdata[5:0]};
+        4'h3: r_outcfg  <= cfg_wdata[8:0];
+        4'h4: r_setcfg  <= cfg_wdata;
+        4'h5: r_side    <= cfg_wdata[7:0];
+        4'h6: r_incfg   <= cfg_wdata[7:0];
+        4'h7: r_shift   <= cfg_wdata[13:0];
+        4'h8: r_own     <= cfg_wdata;
+        4'h9: r_poly_lo <= cfg_wdata;
+        4'hA: r_poly_hi <= cfg_wdata;
+        4'hE: r_ev      <= cfg_wdata & 16'hCF3F;
         default: ;
       endcase
     end
   end
+`undef PEMU_CG_ON
 
   wire [5:0]  e_pc;
   wire [15:0] e_x;
@@ -114,7 +140,9 @@ module pemu_slice (
       .ev_en(r_ev[15]), .ev_pol(r_ev[14]), .ev_pin(r_ev[11:8]), .ev_pc(r_ev[5:0]),
       .tx_mode(r_setcfg[8:7]), .tx_diff(r_setcfg[9]), .stuff_n(r_setcfg[12:10]),
       .stuff_any(r_setcfg[13]), .rx_sync(r_setcfg[14]), .rx_code(r_setcfg[15]), .rx_nrzi(r_side[7]),
-      .fetch_pc(fetch_pc), .instr(instr), .dbg_pc(e_pc),
+      .fetch_pc(fetch_pc), .fetch_en(fetch_en), .instr(instr), .dbg_pc(e_pc),
+      .buf_addr(buf_addr), .buf_we(buf_we), .buf_wdata(buf_wdata), .buf_act(buf_act), .buf_rd(buf_rd),
+      .buf_ok(buf_ok), .buf_rvalid(buf_rvalid), .buf_q(buf_q),
       .pins_in(pins_in), .pins_out(pins_out), .pins_dir(pins_dir),
       .irq_in(irq_in), .irq_set(irq_set), .irq_clr(irq_clr),
       .tx_push(tx_push), .tx_wdata(tx_wdata), .tx_full(tx_full),

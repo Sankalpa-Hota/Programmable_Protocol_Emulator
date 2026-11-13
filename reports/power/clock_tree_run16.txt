@@ -1,0 +1,5 @@
+root buffers                             372
+root flops                               2429
+root sram clocks                         4
+max buffer levels to a flop: {'root': 5}
+0 gates; examples: [] []

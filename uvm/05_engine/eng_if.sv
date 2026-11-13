@@ -1,0 +1,37 @@
+interface eng_if (input logic clk, input logic rst_n);
+  logic        enable, restart, fifo_clear;
+  logic [15:0] clkdiv;
+  logic [3:0]  clkfrac;
+  logic [5:0]  wrap_top, wrap_bot, start_pc;
+  logic [3:0]  out_base;
+  logic [4:0]  out_count;
+  logic [3:0]  set_base;
+  logic [2:0]  set_count;
+  logic [3:0]  side_base;
+  logic [1:0]  side_count;
+  logic        side_dir;
+  logic [3:0]  in_base, jmp_pin;
+  logic [13:0] shiftcfg;
+  logic [31:0] poly;
+  logic [15:0] own;
+  logic        ev_en, ev_pol;
+  logic [3:0]  ev_pin;
+  logic [5:0]  ev_pc;
+  logic [1:0]  tx_mode;
+  logic        tx_diff;
+  logic [2:0]  stuff_n;
+  logic        stuff_any, rx_sync, rx_code, rx_nrzi;
+  logic [15:0] pins_in;
+  logic        imem_we;
+  logic [5:0]  imem_addr;
+  logic [15:0] imem_wdata;
+  logic [7:0]  host_irq_set, host_irq_clr;
+  logic        tx_push;
+  logic [15:0] tx_wdata;
+  logic        rx_pop, buf_lend;
+  logic [15:0] pins_out, pins_dir;
+  logic [7:0]  irq;
+  logic        tx_full, rx_empty;
+  logic [15:0] rx_rdata;
+  string       state;           // RTL state after the last rising edge, built by tb_top
+endinterface

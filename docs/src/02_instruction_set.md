@@ -12,7 +12,7 @@ Every instruction is 16 bits:
 
 | Bits | Field | Meaning |
 |---|---|---|
-| 15-12 | `OP` | opcode (0 to 9 used, 10 to 15 reserved and executed as NOP) |
+| 15-12 | `OP` | opcode (0 to 9 and 11 used, 10 is NOP, 12 to 15 reserved and executed as NOP) |
 | 11-9 | `DS` | delay / side-set field, split by `SIDE_COUNT` |
 | 8-0 | `ARG` | opcode-specific argument |
 
@@ -28,6 +28,7 @@ Every instruction is 16 bits:
 | 7 | `SET dst, data` | [8:6] dst, [5:0] data |
 | 8 | `LDI reg, imm` | [8] 0 = X, 1 = Y; [7:0] imm |
 | 9 | `MARK` | none |
+| 11 | `MEM mode` | [7:6] mode: 0 read, 1 write, 2 seek, 3 tell; [5:0] seek address |
 
 ### The DS field: side-set and delay
 
@@ -158,7 +159,20 @@ Writes a 6-bit constant.
 
 ### LDI reg, imm (OP 8), MARK (OP 9), NOP
 
-`ldi x, 200` loads an 8-bit constant, zero-extended. `mark` restarts the cycle timer: it loads 1, so `in timer, 16` executed k clocks later reads k. The timer counts system clocks (not ticks) while the engine is enabled and stops at 0xFFFF. `nop` assembles to reserved opcode 10.
+`ldi x, 200` loads an 8-bit constant, zero-extended. `mark` restarts the cycle timer: it loads 1, so `in timer, 16` executed k clocks later reads k. The timer counts system clocks (not ticks) while the engine is enabled and stops at 0xFFFF. `nop` assembles to opcode 10.
+
+### MEM mode (OP 11): packet buffer
+
+Engine e can use the 64 x 16 program memory of its partner engine e^1 (0 with 1, 2 with 3) as a data buffer while the partner is stopped. The engine keeps a 6-bit pointer.
+
+| Syntax | Effect | Stalls while |
+|---|---|---|
+| `mem read` | OSR = word at the pointer (OSR count 0, full); pointer + 1 | the word is not yet valid: the memory is not lent, or the pointer moved in the last two clocks |
+| `mem write` | word at the pointer = ISR; ISR and its count cleared; pointer + 1 | the memory is not lent this clock |
+| `mem seek n` | pointer = n (0 to 63) | never |
+| `mem tell` | X = pointer | never |
+
+The first MEM instruction after a restart asks for the memory; lending starts on the next clock if the partner is stopped and the host is not using that memory. A read needs the pointer to be stable for two clocks: one for the SRAM read and one for the capture register that carries the word to the engine (08 explains why the register is there). At 4 or more clocks per bit this costs no line time. The pointer wraps from 63 to 0, so a full buffer of 64 words reports a count of 0 with `mem tell`. The host fills or reads the buffer with WRITE_IMEM and READ_IMEM addressed to the partner, before or after the engine uses it.
 
 ## Timing model
 
@@ -331,7 +345,7 @@ Inside a byte SCK has a clean 4-tick period (2 low, 2 high); between bytes SCK s
 | Choice | Alternatives and why not |
 |---|---|
 | 16-bit instructions | 32 bits would double program memory (the SRAM macro is 64 x 16) for fields no protocol needed; 8 bits cannot hold an opcode, a pin index and a delay. |
-| 4-bit opcode, 10 used | 3 bits would not fit LDI and MARK, which make loop counts and timing measurement single instructions; the 6 spare codes run as NOP, so later extensions do not break old programs. |
+| 4-bit opcode, 11 used | 3 bits would not fit LDI and MARK, which make loop counts and timing measurement single instructions. The spare codes run as NOP, which let MEM be added as opcode 11 without breaking old programs. |
 | 3-bit DS field split by `SIDE_COUNT` | A fixed split wastes bits: an SPI program spends them on a clock pin, a UART program on delays. A separate delay instruction would cost a tick and a word per bit. |
 | One tick per instruction, no pipeline hazards | Exact timing by construction; a CPU-style pipeline would make timing depend on branches. |
 | Stall instead of polling | `pull block`, `wait` and full FIFOs cost no loop instructions and keep the next edge exact. |

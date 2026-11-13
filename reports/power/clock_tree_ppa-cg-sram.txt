@@ -1,0 +1,8 @@
+clock gates                              100
+gated buffers                            734
+gated flops                              2244
+root buffers                             132
+root flops                               173
+root sram clocks                         4
+max buffer levels to a flop: {'root': 10, 'gated': 9}
+100 gates; examples: ['\\eng[0].u_slice.u_cg_cfg0.u_icg', '\\eng[0].u_slice.u_cg_cfg1.u_icg', '\\eng[0].u_slice.u_cg_cfg10.u_icg'] ['\\eng[3].u_slice.u_eng.u_txf.g_word[2].u_cg.u_icg', '\\eng[3].u_slice.u_eng.u_txf.g_word[3].u_cg.u_icg']

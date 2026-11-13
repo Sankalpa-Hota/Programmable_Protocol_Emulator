@@ -91,20 +91,20 @@ Each document teaches one part of the chip in the same order: what it is, where 
 | No. | Title | Read it for |
 |---|---|---|
 | 00 | PEMU at a glance | this overview |
-| 01 | Chip architecture | every block and wire between them, pin map, register map, reset, clocking |
-| 02 | Instruction set and programming | every instruction, the timing model, the assembler, two programs worked tick by tick |
-| 03 | Engine microarchitecture | how one engine executes: tick generation, execute logic, stalls, side-set, event vector |
+| 01 | Architecture | how one architecture covers many protocols, prior work and what is new, every block and wire, pin map, register map, reset, clocking |
+| 02 | Instruction set and programming | every instruction including the MEM packet-buffer instructions, the timing model, the assembler, two programs worked tick by tick |
+| 03 | Engine microarchitecture | how one engine executes: tick generation, execute logic, stalls, side-set, event vector, clock-gate groups, buffer pointer |
 | 04 | Shift registers and FIFOs | OSR, ISR, auto pull and push, data justification, the 4-word FIFOs |
 | 05 | CRC unit | the bit-serial CRC, width taken from the polynomial, feeding from OUT and IN |
-| 06 | Line coder | serializer and deserializer, NRZI, Manchester, bit stuffing, clock recovery |
+| 06 | Line coder | serializer and deserializer, NRZI, Manchester, bit stuffing, clock recovery, edge-timed Manchester receive |
 | 07 | Host interface | the SPI target, its commands, byte timing, error handling |
-| 08 | Program memory and SRAM | the IHP SRAM macros and how a synchronous memory still gives one instruction per clock |
+| 08 | Program memory and SRAM | the IHP SRAM macros, one instruction per clock from a synchronous memory, read enable, lending as packet buffer |
 | 09 | Pins, registers and IRQ | synchronizer, pin crossbar and ownership, open drain, IRQ flags |
 | 10 | Protocol cookbook | every example program explained, and how to write a new protocol |
-| 11 | Verification | benches by level, the reference model, coverage, planted bugs |
+| 11 | Verification | benches by level, the reference model, coverage, planted bugs, UVM and formal results |
 | 12 | Design decisions | every major choice with alternatives and evidence |
 | 13 | Issue log | every problem found, its cause, its fix, how it was caught |
-| 14 | PPA and physical design | power, performance, area, floorplan, timing |
+| 14 | PPA and physical design | power, performance, area, floorplan, timing, the final design's routing fix and results |
 | 15 | Competition checklist | each competition rule and where PEMU meets it |
 | 16 | Tools, commands and reports | every tool, version, command and report |
 | 17 | Place and route journey | every floorplan and flow setting we tried, with drawings: what we expected, what we measured, what we kept |

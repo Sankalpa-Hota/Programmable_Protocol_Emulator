@@ -1,0 +1,2 @@
+BUG CAUGHT  logs/bug_BUG_FIFO_PUSH_FULL.log (errors=81)
+BUG CAUGHT  logs/bug_BUG_FIFO_COUNT.log (errors=48)
