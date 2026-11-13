@@ -15,4 +15,4 @@ Final build: GitHub run 43380493692 (IHP sg13cmos5l, Tiny Tapeout 8x4, 50 MHz).
 | cocotb (earlier flow, kept) | full regression passes | `../sim/summary.txt` |
 | Lint | no errors | `../lint/verilator_lint.txt` |
 
-Issue I8 (docs 13), the TX coder taking its line level one clock late after a raw pin write, is fixed on this branch with one flop.
+Issue I8 (docs 13), the TX coder taking its line level one clock late after a raw pin write, is fixed on this branch with a 4-bit register that keeps the OUT_BASE of the write.

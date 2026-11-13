@@ -198,7 +198,7 @@ Found by the UVM constrained-random engine test (`test_sv_random`, seed 4), not 
 
 Impact: only a program that rewrites OUT_BASE in the clock right after a raw write. No protocol program does this.
 
-Fix: one flop, `line_wr`, captures `nx_pout[out_base]` in the write clock, and `line_e` and `lvl_e` use it instead of `pins_out_r[out_base]`. The reference model already had the right behaviour and is unchanged. Seed 4 now passes, the full UVM regression passes, and Yosys proves the rest of the design equal to the previous RTL with only this change applied.
+Fix: a 4-bit register `ob_q` keeps the OUT_BASE of the raw write, and in the next clock `line_e` and `lvl_e` read `pins_out_r[ob_q]`, which holds the written pins. Capturing the level directly from `nx_pout` failed slow-corner setup by 1.49 ns in the flow, because it hung the pin-write logic and a 16-way mux off the SRAM output. The reference model already had the right behaviour and is unchanged. Seed 4 now passes, the full UVM regression passes, and Yosys proves the rest of the design equal to the previous RTL with only this change applied.
 
 ## PD1. Synthesis used an I/O pad cell as a buffer inside the core
 
