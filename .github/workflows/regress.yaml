@@ -29,3 +29,33 @@ jobs:
           path: |
             reports/sim
             tb/*/logs
+  activity:
+    # Gate activity for the power model (doc 18): every system test (UART, SPI, I2C, PS/2, WS2812, JTAG,
+    # USB, Ethernet) and the four-engine random chip test, one seed, with PEMU_ACTIVITY set.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+      - name: Install iverilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Python environment for the benches
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r test/requirements.txt
+      - name: System tests and the random chip test with activity recording
+        run: |
+          export PEMU_ACTIVITY=$PWD/reports/power/activity
+          (cd tb/06_system && make -s regress SEEDS=1)
+          (cd tb/05_chip && make -s run TEST=test_four_engines_random SEED=1)
+          ls -la reports/power/activity
+      - name: Upload activity
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: activity
+          path: reports/power/activity
