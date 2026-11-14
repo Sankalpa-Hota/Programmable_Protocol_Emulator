@@ -1,0 +1,10 @@
+Protocol coverage checks (docs/src/20), cocotb system tests on the unchanged RTL, seed 1
+
+P1 par8_write  PASS  (4 checks)  8-bit parallel write, WR strobe on side-set, CS on SET
+P2 par8_read   PASS  (4 checks)  8-bit parallel read, RD strobe, bus turned to input
+P3 par8_bus    PASS  (4 checks)  write then read back on one bidirectional bus, turnaround
+C1 can_tx      PASS  (12 checks) CAN-style frames, 11-bit id, STUFF_N=5 STUFF_ANY=1, CRC-15, ACK read back
+C2 can_rx      PASS  (11 checks) CAN-style frames into the chip: event on SOF, clock recovery, destuffing,
+N1 nrz_loop    PASS  (3 checks)  plain NRZ (TX_MODE=1, no stuffing) engine 0 to engine 1, 5 and 10 clocks per bit
+
+Pending: C3 CAN arbitration, P4 parallel capture, P5 READY handshake, S1 SWD, W1 1-Wire

@@ -774,7 +774,20 @@ tdo    | 111111111111111111110011111100
 
 `test_jtag` runs against `JtagTap`, a TAP controller model written from IEEE 1149.1: the 16-state table, a 4-bit IR (IDCODE = 0001 after reset, BYPASS = 1111), TDI and TMS sampled on rising TCK and TDO changed on falling TCK. The test checks the IDCODE 0x1BA00477, then loads BYPASS, shifts the pattern 1, 0, 1, 1, 0, 0, 1, 0 and checks that TDO returns `[0]` followed by the same pattern (one clock of delay). Bins `jtag_idcode`, `jtag_bypass`.
 
-## 10. Running protocols at the same time
+## 10. Parallel bus, CAN-style frames and plain NRZ
+
+These protocols use no feature that was added for them. They are shown by `test_par8_*`, `test_can_*` and `test_nrz_loop` in `tb/06_system`.
+
+**8-bit parallel bus** (`par8_write`, `par8_read`, `par8_bus`). D0 to D7 are `OUT_BASE` to `OUT_BASE + 7` and also `IN_BASE` to `IN_BASE + 7`, WR and RD are two side-set pins (active low) and CS is a `SET` pin. `out pins, 8` puts a byte on the bus in one tick and the side-set of a later instruction drops WR, so setup and hold are counted in ticks with the delay field. For a read, `mov pindirs` turns the bus to inputs one tick before RD falls, and `in pins, 8` samples it while RD is still low. `par8_bus` writes a block, turns the bus around and reads the same number of bytes back, and no tick has both sides driving.
+
+**CAN-style frames** (`can_tx`, `can_rx`). Plain serial coder mode (`TX_MODE = 1`) with `STUFF_N = 5`, `STUFF_ANY = 1` (stuff after five equal bits of either value) and the CRC-15 polynomial 0x4599, written reflected as `POLY = 0x4CD1`. `CLKDIV + 1` is the number of clocks per bit, 49 for 1 Mbit/s at 50 MHz. The sender reads its own pin back for the ACK. The receiver starts on the falling edge of SOF through the pin event, re-phases on every edge (`RX_SYNC = 1`) and checks the CRC residue. Key points:
+- Decoded `in pins, n` puts the first received bit in bit 0. Fields sent MSB first, such as the DLC, are reversed with `mov osr, ::isr` before use.
+- The ACK is driven by the instruction right after the last CRC `in`. The CRC residue is read afterwards, which is safe because only `IN` feeds the CRC.
+- At 1 Mbit/s the host packs two data bytes per 16-bit word. One byte per word cannot keep the serializer fed through the host SPI port.
+
+**Plain NRZ** (`nrz_tx`, `nrz_rx`). A start bit, 16 data bits MSB first and at least 5 idle bit times, at 5 or 10 clocks per bit, from engine 0 to engine 1. The sender takes both words of a frame before it starts, so a slow host only lengthens the idle time. The receiver starts on the start-bit edge and reverses the word with `mov isr, ::isr`.
+
+## 11. Running protocols at the same time
 
 The four engines are independent. Each has its own program memory (64 words), its own registers (X, Y, OSR, ISR, timer, CRC), its own clock divider and its own 4-word TX and RX FIFOs. Nothing is time-shared, so one engine's protocol never changes another engine's timing. What they share:
 
@@ -798,7 +811,7 @@ rx     | 100000100010
 
 The chip-level bench `tb/05_chip` `test_four_engines_random` runs random programs on all four engines at once while the host pushes, pops and toggles pins, with four reference models checked every clock (see 11 Verification). A system test with three or four real protocols at once (for example UART, SPI and I2C together against their device models) is not yet written.
 
-## 11. Writing a new protocol
+## 12. Writing a new protocol
 
 A recipe, in the order the examples above were written.
 
@@ -812,7 +825,7 @@ A recipe, in the order the examples above were written.
 8. **Check it against an independent device model** in `tb/06_system`, written from the protocol's standard, not from the program: use `PinBus` for the pins, add coverage bins for each setting (speeds, modes, error cases), and end the test with the `HOST_ERR` check.
 9. **Add a helper to `sw/pemu/library.py`** if the host words are not plain bytes.
 
-## 12. Limits worth knowing
+## 13. Limits worth knowing
 
 | Limit | Value | Where it shows |
 |---|---|---|

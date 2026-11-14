@@ -49,7 +49,7 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 
 | Criterion | Our answer | Status |
 |---|---|---|
-| Flexibility: protocols the chip was not designed for | Generic instruction set; system tests beyond the core set: JTAG, PS/2, WS2812 LEDs, UART auto-baud, low-speed USB, 10BASE-T | done for these; SWD and CAN-style framing planned |
+| Flexibility: protocols the chip was not designed for | Generic instruction set; system tests beyond the core set: JTAG, PS/2, WS2812 LEDs, UART auto-baud, low-speed USB, 10BASE-T, 8-bit parallel bus, CAN-style frames both ways, plain NRZ | done for these; SWD and 1-Wire planned |
 | Core protocols: UART, SPI, I2C | Example programs + system tests with independent protocol models (`tb/06_system`) | done |
 | Standard settings: common UART baud rates, SPI modes 0-3, I2C 100 and 400 kHz | System tests: UART at 115200 and 1 Mbaud and auto-baud, SPI modes 0 to 3, I2C at 100 and 400 kHz with clock stretching, NACK and repeated start | done |
 | Concurrent protocols, controller and target roles | 4 engines run at once (UART TX and RX together, four random programs at chip level, two engines exchanging Ethernet frames); SPI target with re-arm and abort; I2C controller | done for these; a UART + SPI + I2C at-once system test is planned |

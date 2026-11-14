@@ -50,18 +50,25 @@ Each check is a program in `sw/examples/`, a cocotb system test in `tb/06_system
 
 ## 5. Results
 
-Filled in as the checks run.
+All results are on the unchanged RTL. Notes per check, with the observations below, are in `tb/06_system/logs/protocol_gaps_results.txt`.
 
 | # | Result | Notes |
 |---|---|---|
-| P1 | | |
-| P2 | | |
-| P3 | | |
-| P4 | | |
-| P5 | | |
-| C1 | | |
-| C2 | | |
-| C3 | | |
-| N1 | | |
-| S1 | | |
-| W1 | | |
+| P1 | PASS, 4 checks | `test_par8_write`: every byte latched on the WR rising edge, data stable while WR is low |
+| P2 | PASS, 4 checks | `test_par8_read`: the chip releases the bus, samples the byte in the RD strobe clock and pushes it |
+| P3 | PASS, 4 checks | `test_par8_bus`: write then read back on one bus, no cycle where both sides drive |
+| P4 | pending |  |
+| P5 | pending |  |
+| C1 | PASS, 12 checks | `test_can_tx`: stuffing after five equal bits, CRC-15, ACK read back, missing ACK detected |
+| C2 | PASS, 11 checks | `test_can_rx`: event on SOF, clock recovery, destuffing, CRC residue, ACK driven in the ACK slot, bad CRC detected |
+| C3 | pending |  |
+| N1 | PASS, 3 checks | `test_nrz_loop`: engine 0 to engine 1 in plain NRZ at 5 and 10 clocks per bit |
+| S1 | pending |  |
+| W1 | pending |  |
+
+Observations from the passing checks:
+
+- Decoded `IN pins, n` puts the first received bit in bit 0. A program receiving an MSB-first field (the CAN DLC, an NRZ word) reverses it with `mov isr, ::isr` or the host reverses it.
+- At 1 Mbit/s CAN and at 5 to 10 clocks per bit NRZ, one byte per FIFO word is more than the host SPI port can refill. These programs pack two bytes per 16-bit word.
+- The CAN receiver drives ACK in the instruction right after the last CRC `IN` and reads the CRC residue afterwards. The CRC only changes on `IN`, so the residue is the same.
+- The ACK pulse the chip drives is about 0.58 bit long, because its own edge re-phases clock recovery (`RX_SYNC`). It still covers the 75% sample point of the other nodes.
