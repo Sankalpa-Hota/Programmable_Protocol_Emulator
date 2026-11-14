@@ -773,3 +773,197 @@ async def eth10_send(bus, tdp, tdn, data, bit_ns=100.0, idle_ns=300.0):
     bus.drive(tdp, 0)
     bus.drive(tdn, 0)
 
+
+
+class Par8Device:
+    """8-bit parallel bus device on D0..D7 (engine pins 0 to 7) with active-low WR and RD strobes and CS.
+
+    WR: the bus is latched on the rising edge of WR; the data must not change while WR is low.
+    RD: the device drives the next response (or, with readback, the bytes it was given) t_drive ns after RD
+    falls and releases the bus when RD rises. The chip must not drive while the device does (bus fight).
+    """
+
+    def __init__(self, bus, wr, rd, cs, responses=(), readback=False, t_drive_ns=40):
+        self.bus, self.wr, self.rd, self.cs = bus, wr, rd, cs
+        self.responses, self.readback, self.t_drive = list(responses), readback, t_drive_ns
+        self.written, self.read, self.errors = [], [], []
+        self.task = cocotb.start_soon(self._run())
+
+    def stop(self):
+        self.task.cancel()
+        self._release()
+
+    def data(self):
+        return sum(self.bus.line(p) << p for p in range(8))
+
+    def chip_oe(self):
+        return to_int(self.bus.dut.uio_oe) & 0xFF
+
+    def _release(self):
+        for p in range(8):
+            self.bus.model_drive.pop(p, None)
+        self.bus._update()
+
+    async def _run(self):
+        b = self.bus
+        wr, rd = b.line(self.wr), b.line(self.rd)
+        latched, driving, t_low, nrd = None, False, 0, 0
+        while True:
+            await Timer(10, unit="ns")
+            w, r = b.line(self.wr), b.line(self.rd)
+            if w != wr:
+                if b.line(self.cs) != 0:
+                    self.errors.append("WR strobe with CS high")
+                if w == 0:
+                    latched = self.data()
+                    nrd = 0                                 # a write starts a new block for readback
+                else:
+                    if latched is not None:
+                        self.written.append(latched)
+                    latched = None
+                wr = w
+            elif w == 0 and latched is not None and self.data() != latched:
+                self.errors.append("data changed while WR low: 0x%02X then 0x%02X" % (latched, self.data()))
+                latched = self.data()
+            if r != rd:
+                if b.line(self.cs) != 0:
+                    self.errors.append("RD strobe with CS high")
+                if r == 0:
+                    t_low = 0
+                else:
+                    if driving:
+                        self.read.append(self.data())
+                    self._release()
+                    driving = False
+                    nrd += 1
+                rd = r
+            elif r == 0 and b.line(self.cs) == 0:
+                t_low += 10
+                if not driving and t_low >= self.t_drive:
+                    src = self.written if self.readback else self.responses
+                    v = src[nrd % len(src)] if src else 0xFF
+                    for p in range(8):
+                        b.drive(p, (v >> p) & 1)
+                    driving = True
+            if driving and self.chip_oe():
+                self.errors.append("bus fight: chip output enable 0x%02X while the device drives" % self.chip_oe())
+                driving = False
+
+
+def can_crc15(bits):
+    """CRC-15/CAN (polynomial 0x4599, start 0, MSB first) over a list of bits."""
+    crc = 0
+    for b in bits:
+        top = (crc >> 14) & 1
+        crc = (crc << 1) & 0x7FFF
+        if top ^ b:
+            crc ^= 0x4599
+    return crc
+
+
+def can_frame_bits(ident, data):
+    """Bits of a standard data frame from SOF to the end of the CRC, before stuffing."""
+    bits = [0] + [(ident >> k) & 1 for k in range(10, -1, -1)] + [0, 0, 0]
+    bits += [(len(data) >> k) & 1 for k in range(3, -1, -1)]
+    for d in data:
+        bits += [(d >> k) & 1 for k in range(7, -1, -1)]
+    crc = can_crc15(bits)
+    return bits + [(crc >> k) & 1 for k in range(14, -1, -1)]
+
+
+def can_stuff(bits):
+    out, run, last = [], 0, None
+    for b in bits:
+        out.append(b)
+        if b == last:
+            run += 1
+        else:
+            run, last = 1, b
+        if run == 5:
+            out.append(1 - b)
+            run, last = 1, 1 - b
+    return out
+
+
+async def can_send(bus, pin, ident, data, bitrate=1e6, result=None):
+    """Send one data frame as the other node on a wired-AND bus (dominant = pull low). Records in result
+    whether the ACK slot was dominant at its sample point (75 percent of the bit)."""
+    bit_ns = 1e9 / bitrate
+    for b in can_stuff(can_frame_bits(ident, data)):
+        bus.pull_low(pin, b == 0)
+        await Timer(int(bit_ns), unit="ns")
+    bus.pull_low(pin, False)                        # CRC delimiter
+    await Timer(int(bit_ns), unit="ns")
+    await Timer(int(bit_ns * 0.75), unit="ns")      # ACK slot: sample
+    acked = bus.line(pin) == 0
+    await Timer(int(bit_ns * 0.25), unit="ns")
+    await Timer(int(bit_ns * 10), unit="ns")        # ACK delimiter, EOF, intermission
+    if result is not None:
+        result.append(acked)
+    return acked
+
+
+class CanMonitor:
+    """The other node on a CAN-style bus: finds the start of frame, samples at 75 percent of each bit, removes
+    stuff bits, checks the CRC-15 and the delimiters and, with ack, pulls the ACK slot dominant.
+    frames: (identifier, data, crc_ok). errors: strings."""
+
+    def __init__(self, bus, pin, bitrate=1e6, ack=True):
+        self.bus, self.pin, self.bit_ns, self.ack = bus, pin, 1e9 / bitrate, ack
+        self.frames, self.errors = [], []
+        self.task = cocotb.start_soon(self._run())
+
+    def stop(self):
+        self.task.cancel()
+        self.bus.pull_low(self.pin, False)
+
+    async def _run(self):
+        b, p = self.bus, self.pin
+        while True:
+            await wait_level(b, p, 1)
+            await wait_level(b, p, 0)                               # start of frame
+            t_edge = cocotb.utils.get_sim_time("ns")
+            raw, bits, run, last, n = [], [], 0, None, 0
+            need = 15 + 4                                           # up to and including the DLC
+
+            async def sample():
+                nonlocal n
+                n += 1
+                target = t_edge + (n - 1) * self.bit_ns + 0.75 * self.bit_ns
+                await Timer(int(target - cocotb.utils.get_sim_time("ns")), unit="ns")
+                return b.line(p)
+
+            while len(bits) < need:
+                v = await sample()
+                if run == 5:
+                    if v == last:
+                        self.errors.append("stuff error at bit %d" % n)
+                    run, last = 1, v
+                    continue
+                bits.append(v)
+                if v == last:
+                    run += 1
+                else:
+                    run, last = 1, v
+                if len(bits) == 19:
+                    dlc = int("".join(map(str, bits[15:19])), 2)
+                    need = 19 + 8 * dlc + 15
+            ident = int("".join(map(str, bits[1:12])), 2)
+            dlc = int("".join(map(str, bits[15:19])), 2)
+            data = [int("".join(map(str, bits[19 + 8 * k:27 + 8 * k])), 2) for k in range(dlc)]
+            crc = int("".join(map(str, bits[-15:])), 2)
+            crc_ok = crc == can_crc15(bits[:-15])
+            if await sample() != 1:
+                self.errors.append("CRC delimiter not recessive")
+            n += 1                                                  # ACK slot
+            if self.ack:
+                await Timer(int(t_edge + (n - 1) * self.bit_ns - cocotb.utils.get_sim_time("ns")), unit="ns")
+                b.pull_low(p, True)
+                await Timer(int(self.bit_ns), unit="ns")
+                b.pull_low(p, False)
+            else:
+                await Timer(int(t_edge + n * self.bit_ns - cocotb.utils.get_sim_time("ns")), unit="ns")
+            for k in range(8):                                      # ACK delimiter and EOF
+                if await sample() != 1:
+                    self.errors.append("bit %d after the ACK slot not recessive" % k)
+            self.frames.append((ident, data, crc_ok))

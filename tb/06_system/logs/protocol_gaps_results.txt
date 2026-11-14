@@ -1,0 +1,58 @@
+Protocol coverage checks (docs/src/20 plan), cocotb system tests on the RTL, seed 1.
+No RTL change was made. No check found an RTL failure: every first-run failure was in a program,
+a device model or the test, and the RTL behaved as docs 02, 04 and 06 describe.
+
+P1 par8_write  PASS  (4 checks)  8-bit parallel write, WR strobe on side-set, CS on SET
+  First run: "bus fight: chip output enable 0xFF while the device drives".
+  Cause: the bus model drove the data bus whenever RD was low, even with CS high, and started
+  before the strobe pins had settled after the program started.
+  Fix (model + test): the model drives only while RD and CS are both low; the test waits for the
+  strobes to idle before the device starts.
+
+P2 par8_read   PASS  (4 checks)  8-bit parallel read, RD strobe, bus turned to input
+  First run: same bus-fight error as P1.
+  Fix: the same model and test fix as P1.
+
+P3 par8_bus    PASS  (4 checks)  write then read back on one bidirectional bus, turnaround
+  First run: read back [0, 129, 255], expected [255, 0, 129].
+  Cause: the model kept its read-back index across a new write block.
+  Fix (model): the index restarts at every new write.
+
+C1 can_tx      PASS  (12 checks) CAN-style frames, 11-bit id, STUFF_N=5 STUFF_ANY=1, CRC-15, ACK read back
+  First run: id correct but data bytes wrong, CRC and ACK failed
+  (frame 0x123 decoded as [17, 145, 4], expected [17, 34, 51]).
+  Cause: one data byte per FIFO word; the host SPI port could not keep the 4-word TX FIFO ahead of a
+  1 Mbit/s line, so the serializer ran dry mid-frame. The reference model, fed instantly, produced the
+  correct bits. Also the monitor took the dominant level before the program started as a start of frame.
+  Fix (program + test): two data bytes per word; the test waits 8 us before starting the monitor.
+
+C2 can_rx      PASS  (11 checks) CAN-style frames into the chip: event on SOF, clock recovery, destuffing,
+                                 CRC-15 residue, ACK slot driven by the program, one frame with a bad CRC
+  First run: Python IndexError in the test.
+  Causes and fixes:
+  - Test: the unpack helper indexed by the DLC the chip sent; a wrong DLC crashed it. It now reports
+    the mismatch.
+  - Program: assumed MSB first, but decoded IN delivers the first-received bit in bit 0 (doc 02).
+    DLC 3 (0011) arrived as 12 (1100) and broke the byte loop. The program now reverses the DLC
+    (mov osr, ::isr; out x, 4); the host reverses the header and data bits.
+  - Program: the ACK came 1.58 bits after the ACK slot opened, in the delimiter, on every frame.
+    A decoded bit reaches IN one tick after it is sampled, and the program spent one more tick on
+    mov isr, crc before set pins, 0. The ACK now follows the CRC IN directly and the CRC register
+    (fed only by IN, so the residue is unchanged) is read after the ACK.
+  Observation (not a failure): the ACK pulse is about 0.58 bit wide, not 1 bit, because the chip's
+  own edge on the pin re-phases the clock recovery (RX_SYNC, doc 06). It covers the node's sample
+  point at 75 percent of the slot. A full-bit ACK would need the program to time it differently.
+
+N1 nrz_loop    PASS  (3 checks)  plain NRZ (TX_MODE=1, no stuffing) engine 0 to engine 1, 5 and 10 clocks per bit
+  First run: wrong and missing words (got [0, 0, 0, 57344, 0]).
+  Causes and fixes:
+  - Program (TX): waited for the host word after sending the start bit (line low for about 55 bits).
+  - Program (TX): an OUT into an empty serializer starts one tick late, so separate start-bit and data
+    OUTs stretched the start bit to 2 bits. The host now sends each frame as two words (start bit and
+    data 15..1, then data bit 0); the program pulls both before sending, so the second OUT is queued
+    behind 15 bits.
+  - Program (RX): reversed for MSB first (decoded IN puts the first-received bit in bit 0).
+  - Test: pushed every word before popping, so the receiver's 4-word FIFO filled and frames were missed.
+    One host loop now pushes and pops in turn.
+
+Not run: C3 (arbitration), P4, P5, S1, W1.
