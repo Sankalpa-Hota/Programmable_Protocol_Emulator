@@ -55,4 +55,15 @@ N1 nrz_loop    PASS  (3 checks)  plain NRZ (TX_MODE=1, no stuffing) engine 0 to 
   - Test: pushed every word before popping, so the receiver's 4-word FIFO filled and frames were missed.
     One host loop now pushes and pops in turn.
 
-Not run: C3 (arbitration), P4, P5, S1, W1.
+C3 can_arb: PASS (engine 0 sends with can_arb, engine 1 watches TX against the bus with can_arb_watch)
+  Lost at identifier bit 10 (0x123 against 0x120) and at bit 1 (0x7F0 against 0x0F0): the chip sends the
+  same bits until the loss, is recessive from the next bit and the winner's frame arrives intact.
+  Won (0x100 against 0x101): the other node backs off and the chip's frame is received and acknowledged.
+  First run: the win case failed (stuff error at bit 42, frame decoded as id 0).
+  Cause and fix:
+  - Test (host flow): a loss at bit 1 comes while the host is still pushing that frame's words, so the
+    program read a leftover word as the next frame's byte count and the following frame was garbage.
+    After a loss the host now clears engine 0's FIFOs and restarts it (CMD), as CAN firmware drops the
+    rest of a lost frame before retrying.
+
+Not run yet: P4, P5, S1, W1.

@@ -7,7 +7,7 @@ import cocotb
 from cocotb.triggers import Timer, ClockCycles
 
 from pemu_tb import setup, EventWave, Coverage, Checker, to_int
-from chip import Chip, REG_IRQ, REG_STATUS
+from chip import Chip, REG_IRQ, REG_STATUS, REG_CMD
 from protocols import (Par8Device, CanMonitor, can_send, can_crc15, eth10_send, Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
                        ps2_device_send, Ws2812Monitor, JtagTap)
 from pemu.iss import Config
@@ -27,7 +27,7 @@ BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "usb_ls_
         "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
         "jtag_idcode", "jtag_bypass",
         "par8_write", "par8_read", "par8_bus_turnaround", "can_tx_ack", "can_tx_stuffing", "can_tx_noack",
-        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk"]
+        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won"]
 
 # engine pin assignment used by the system tests
 TX, RX = 9, 11              # uo[1], ui[3]
@@ -970,4 +970,61 @@ async def test_nrz_loop(dut):
         chk.check("%d clocks per bit" % (div + 1), got, data)
         cov.hit(bin_, got == data)
         await chip.stop(0b0011)
+    await end(chip, wave, chk, cov)
+
+
+CAN_RX, CAN_LOST = 5, 7
+
+
+@cocotb.test()
+async def test_can_arb(dut):
+    """CAN arbitration against an independent node behind its own transceiver model. Engine 0 sends (can_arb),
+    engine 1 compares the engine's TX with the bus at every sample point (can_arb_watch) and pulls LOST, which
+    is engine 0's event pin. When the other node wins, the chip must be recessive from the bit after the loss
+    and the winner's frame must arrive intact. When the chip wins, the other node backs off and acknowledges."""
+    from protocols import CanArbNode
+    chip, bus, chk, cov = await start(dut)
+    wave = EventWave([("tx", lambda: bus.line(CAN_PIN)), ("rx", lambda: bus.line(CAN_RX)), ("lost", lambda: bus.line(CAN_LOST))])
+    wave.start()
+    bus.drive(CAN_RX, 1)
+    await chip.load(1, load_example("can_arb_watch"), Config(in_base=CAN_PIN, in_right=0, set_base=CAN_LOST, set_count=1),
+                    own=1 << CAN_LOST, clkdiv=4)
+    await chip.start(0b0010)
+    prog = load_example("can_arb")
+    await chip.load(0, prog, Config(out_base=CAN_PIN, set_base=CAN_PIN, set_count=1, jmp_pin=CAN_RX, out_right=0,
+                                    tx_mode=1, stuff_n=5, stuff_any=1, poly=0x4CD1, crc_on_out=1,
+                                    ev_en=1, ev_pol=0, ev_pin=CAN_LOST, ev_pc=prog.labels["lost"]),
+                    own=1 << CAN_PIN, clkdiv=49)
+    await Timer(2000, unit="ns")
+    await chip.start(0b0001)
+    await Timer(8000, unit="ns")                      # the pin is dominant from the OWN write until the first instruction
+    cases = [(0x123, 0x120, [0x5A], "can_arb_lost"), (0x7F0, 0x0F0, [0x00, 0xFF], "can_arb_lost"),
+             (0x100, 0x101, [0x33], "can_arb_won")]
+    for mine, other, odata, bin_ in cases:
+        await chip.wr(REG_IRQ, 0x0007)
+        node = CanArbNode(bus, CAN_PIN, CAN_RX, other, odata, CAN_BITRATE)
+        await chip.push(1, [0xFFFF])
+        await chip.push_flow(0, can_tx_words(mine, []))
+        await Timer(int((48 + 8 * len(odata)) * 1.25 * 1000) + 15_000, unit="ns")
+        irq = await chip.rd(REG_IRQ) & 7
+        chk.check("0x%03X vs 0x%03X: node finished the frame" % (mine, other), node.done, True)
+        chk.check("0x%03X vs 0x%03X: node errors" % (mine, other), node.errors, [])
+        if bin_ == "can_arb_lost":
+            loss = next((k for k, (c, o, v) in enumerate(node.samples) if c == 1 and o == 0), None)
+            same = loss is not None and all(c == o for c, o, v in node.samples[:loss])
+            quiet = loss is not None and all(c == 1 for c, o, v in node.samples[loss + 1:])
+            chk.check("0x%03X vs 0x%03X: chip sent the same bits until it lost" % (mine, other), same, True)
+            chk.check("0x%03X vs 0x%03X: chip recessive from the bit after the loss" % (mine, other), quiet, True)
+            chk.check("0x%03X vs 0x%03X: winner frame intact" % (mine, other), node.frame, (other, odata, True))
+            chk.check("0x%03X vs 0x%03X: IRQ (2 = lost)" % (mine, other), irq, 4)
+            ok = same and quiet and node.frame == (other, odata, True) and irq == 4
+            await chip.wr(REG_CMD, (1 << 4) | 1)        # host firmware after a loss: drop the rest of the frame, restart
+        else:
+            chk.check("0x%03X vs 0x%03X: node backed off" % (mine, other), node.lost_at is not None, True)
+            chk.check("0x%03X vs 0x%03X: chip frame received" % (mine, other), node.frame, (mine, [], True))
+            chk.check("0x%03X vs 0x%03X: IRQ (0 = acknowledged)" % (mine, other), irq, 1)
+            ok = node.lost_at is not None and node.frame == (mine, [], True) and irq == 1
+        cov.hit(bin_, ok and node.done and not node.errors)
+        node.stop()
+    await chip.stop(0b0011)
     await end(chip, wave, chk, cov)

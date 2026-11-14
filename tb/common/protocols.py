@@ -967,3 +967,105 @@ class CanMonitor:
                 if await sample() != 1:
                     self.errors.append("bit %d after the ACK slot not recessive" % k)
             self.frames.append((ident, data, crc_ok))
+
+
+def can_bits(v, n):
+    return [(v >> (n - 1 - k)) & 1 for k in range(n)]
+
+
+def can_stuffed(ident, data):
+    """Bits a CAN node sends for a data frame (11-bit identifier): SOF to CRC with stuff bits after five equal
+    bits, then CRC delimiter, ACK slot, ACK delimiter and EOF, all recessive."""
+    bits = [0] + can_bits(ident, 11) + [0, 0, 0] + can_bits(len(data), 4)
+    for d in data:
+        bits += can_bits(d, 8)
+    bits += can_bits(can_crc15(bits), 15)
+    out, run, last = [], 0, None
+    for b in bits:
+        out.append(b)
+        run, last = (run + 1, b) if b == last else (1, b)
+        if run == 5:
+            out.append(1 - b)
+            run, last = 1, 1 - b
+    return out + [1] * 10
+
+
+class CanArbNode:
+    """A second CAN node behind its own transceiver: the bus is the AND of the chip's TX pin and this node's
+    output, and the result is driven onto the chip's RX pin. The node hard-syncs on the chip's start of frame,
+    sends its own frame in the same bit times and arbitrates like a CAN controller: it backs off when it sends
+    recessive and samples dominant during SOF, identifier and RTR. As a receiver it destuffs the bus, checks the
+    CRC-15 and acknowledges. samples: (chip TX, node TX, bus) at 75 percent of every bit.
+    frame: (identifier, data, crc_ok) of the frame that was on the bus. lost_at: bit where this node backed off."""
+
+    def __init__(self, bus, tx, rx, ident, data, bitrate=1e6):
+        self.bus, self.tx, self.rx, self.bit_ns = bus, tx, rx, 1e9 / bitrate
+        self.stream = can_stuffed(ident, data)
+        self.node = 1
+        self.samples, self.errors = [], []
+        self.frame, self.lost_at, self.done = None, None, False
+        self.bus.drive(rx, 1)
+        self.link = cocotb.start_soon(self._link())
+        self.task = cocotb.start_soon(self._run())
+
+    def _set(self, v):
+        self.node = v
+        self.bus.drive(self.rx, self.bus.line(self.tx) & v)
+
+    async def _link(self):
+        while True:
+            v = self.bus.line(self.tx) & self.node
+            if self.bus.model_drive.get(self.rx) != v:
+                self.bus.drive(self.rx, v)
+            await self.bus.wait_change()
+
+    def stop(self):
+        self.task.cancel()
+        self.link.cancel()
+        self.bus.drive(self.rx, 1)
+
+    async def _run(self):
+        b, T = self.bus, self.bit_ns
+        await wait_level(b, self.tx, 1)
+        await wait_level(b, self.tx, 0)                           # the chip's SOF: hard sync, start our frame
+        t0 = cocotb.utils.get_sim_time("ns")
+        bits, run, last, need, n = [], 0, None, 19, 0
+
+        async def at(t):
+            d = int(t0 + t - cocotb.utils.get_sim_time("ns"))
+            if d > 0:
+                await Timer(d, unit="ns")
+
+        while len(bits) < need:
+            await at(n * T)
+            self._set(self.stream[n] if self.lost_at is None and n < len(self.stream) else 1)
+            await at(n * T + 0.75 * T)
+            chip, v = b.line(self.tx), b.line(self.tx) & self.node
+            self.samples.append((chip, self.node, v))
+            n += 1
+            if run == 5:                                          # stuff bit
+                if v == last:
+                    self.errors.append("stuff error at bit %d" % n)
+                run, last = 1, v
+                continue
+            if self.lost_at is None and len(bits) <= 12 and self.node == 1 and v == 0:
+                self.lost_at = n - 1                              # arbitration lost: receiver from now on
+                self._set(1)
+            bits.append(v)
+            run, last = (run + 1, v) if v == last else (1, v)
+            if len(bits) == 19:
+                need = 19 + 8 * int("".join(map(str, bits[15:19])), 2) + 15
+        ident = int("".join(map(str, bits[1:12])), 2)
+        dlc = int("".join(map(str, bits[15:19])), 2)
+        data = [int("".join(map(str, bits[19 + 8 * k:27 + 8 * k])), 2) for k in range(dlc)]
+        self.frame = (ident, data, int("".join(map(str, bits[-15:])), 2) == can_crc15(bits[:-15]))
+        await at(n * T)                                           # CRC delimiter
+        self._set(1)
+        await at((n + 1) * T)                                     # ACK slot
+        self._set(0 if self.lost_at is not None else 1)
+        await at((n + 2) * T)
+        self._set(1)
+        for k in range(8):                                        # ACK delimiter and EOF: chip TX recessive
+            await at((n + 2 + k) * T + 0.75 * T)
+            self.samples.append((b.line(self.tx), 1, b.line(self.tx)))
+        self.done = True
