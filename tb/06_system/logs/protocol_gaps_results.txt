@@ -83,4 +83,13 @@ P5 par8_ready: PASS (4 checks)
   - Test: the busy times (up to 3 us) were shorter than the host needs to push a word, so READY was always
     back before the next byte and the wait path was never exercised. Busy times now go up to 15 us.
 
-Not run yet: S1, W1.
+S1 swd: PASS (13 checks)
+  Pins: SWCLK = 9 (side-set), SWDIO = engine pin 0 (bidirectional, pull-up), 4 ticks per SWCLK at CLKDIV 4.
+  Against an SW-DP model: read DPIDR (0x2BA01477, ACK OK, parity correct), then write and read back a DP
+  register with 0xCAFEF00D, 0x00000001, 0x80000000 and 0xFFFFFFFF. The model checked request parity, stop
+  and park, the write-data parity and both turnarounds (no bus fight).
+  First run: passed.
+  Note: the 32-bit data parity is computed by the host (pushed as a third word) and the read parity is checked
+  by the host; the CRC unit starts at 5 bits, so it cannot do a 1-bit parity.
+
+Not run yet: W1.

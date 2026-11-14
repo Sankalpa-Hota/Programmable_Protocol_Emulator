@@ -8,7 +8,7 @@ from cocotb.triggers import Timer, ClockCycles
 
 from pemu_tb import setup, EventWave, Coverage, Checker, to_int
 from chip import Chip, REG_IRQ, REG_STATUS, REG_CMD
-from protocols import (Par8Device, Par8Camera, Par8ReadyDevice, CanMonitor, can_send, can_crc15, eth10_send, Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
+from protocols import (Par8Device, Par8Camera, Par8ReadyDevice, SwdTarget, swd_request, parity32, CanMonitor, can_send, can_crc15, eth10_send, Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
                        ps2_device_send, Ws2812Monitor, JtagTap)
 from pemu.iss import Config
 from pemu.library import (load_example, clkdiv_for, clkdiv_frac_for, i2c_start, i2c_rstart, i2c_stop, i2c_write, i2c_read,
@@ -27,7 +27,7 @@ BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "usb_ls_
         "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
         "jtag_idcode", "jtag_bypass",
         "par8_write", "par8_read", "par8_bus_turnaround", "can_tx_ack", "can_tx_stuffing", "can_tx_noack",
-        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast", "par8_ready_wait", "par8_ready_back_to_back"]
+        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast", "par8_ready_wait", "par8_ready_back_to_back", "swd_read", "swd_write_read"]
 
 # engine pin assignment used by the system tests
 TX, RX = 9, 11              # uo[1], ui[3]
@@ -1093,5 +1093,54 @@ async def test_par8_ready(dut):
     cov.hit("par8_ready_wait", ok and dev.waited > 0)
     cov.hit("par8_ready_back_to_back", ok)
     dev.stop()
+    await chip.stop(0b0001)
+    await end(chip, wave, chk, cov)
+
+
+SWD_CLK, SWD_DIO = 9, 0
+
+
+async def swd_xfer(chip, rnw, addr, data=0):
+    """One SWD DP transfer through the swd program. Returns (ack, data, parity_ok)."""
+    req = swd_request(0, rnw, addr) | (rnw << 8)
+    if rnw:
+        await chip.push_flow(0, [req])
+        ack = (await chip.pop_wait(0, 1))[0]
+        lo, hi, par = await chip.pop_wait(0, 3)
+        v = (hi << 16) | lo
+        return ack, v, (par & 1) == parity32(v)
+    await chip.push_flow(0, [req, data & 0xFFFF, data >> 16, parity32(data)])
+    ack = (await chip.pop_wait(0, 1))[0]
+    return ack, None, True
+
+
+@cocotb.test()
+async def test_swd(dut):
+    """SWD against an independent SW-DP model: read DPIDR, write a DP register and read it back. The model
+    checks request parity, stop and park, the write-data parity and the turnarounds (no bus fight)."""
+    chip, bus, chk, cov = await start(dut)
+    tgt = SwdTarget(bus, SWD_CLK, SWD_DIO)
+    wave = EventWave([("swclk", lambda: bus.line(SWD_CLK)), ("swdio", lambda: bus.line(SWD_DIO))])
+    wave.start()
+    cfg = Config(out_base=SWD_DIO, set_base=SWD_DIO, set_count=1, in_base=SWD_DIO, side_base=SWD_CLK, out_right=1,
+                 in_right=1, autopull=1, pull_thresh=16, autopush=1, push_thresh=16)
+    await chip.load(0, load_example("swd"), cfg, own=(1 << SWD_DIO) | (1 << SWD_CLK), clkdiv=4)
+    await chip.start(0b0001)
+    await Timer(2000, unit="ns")
+    ack, v, pok = await swd_xfer(chip, 1, 0x0)
+    chk.check("read DPIDR: ACK", ack, 1)
+    chk.check("read DPIDR: value", v, 0x2BA01477)
+    chk.check("read DPIDR: parity", pok, True)
+    cov.hit("swd_read", ack == 1 and v == 0x2BA01477 and pok)
+    ok = True
+    for d in (0xCAFEF00D, 0x00000001, 0x80000000, 0xFFFFFFFF):
+        ack_w, _, _ = await swd_xfer(chip, 0, 0x8, d)
+        ack_r, v, pok = await swd_xfer(chip, 1, 0x8)
+        chk.check("write 0x%08X: ACK" % d, ack_w, 1)
+        chk.check("read back 0x%08X" % d, (ack_r, v, pok), (1, d, True))
+        ok = ok and ack_w == 1 and (ack_r, v, pok) == (1, d, True)
+    chk.check("target errors", tgt.errors, [])
+    cov.hit("swd_write_read", ok and not tgt.errors)
+    tgt.stop()
     await chip.stop(0b0001)
     await end(chip, wave, chk, cov)

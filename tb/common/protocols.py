@@ -1170,3 +1170,92 @@ class Par8ReadyDevice:
 
     def stop(self):
         self.task.cancel()
+
+
+def swd_request(apndp, rnw, addr):
+    """8-bit SWD request, bit 0 first: start, APnDP, RnW, A2, A3, parity, stop, park."""
+    a2, a3 = (addr >> 2) & 1, (addr >> 3) & 1
+    bits = [1, apndp, rnw, a2, a3, apndp ^ rnw ^ a2 ^ a3, 0, 1]
+    return sum(b << i for i, b in enumerate(bits))
+
+
+def parity32(v):
+    return bin(v & 0xFFFFFFFF).count("1") & 1
+
+
+class SwdTarget:
+    """SW-DP target model. On every rising SWCLK edge it samples SWDIO, or, when it owns the line, drives the next
+    bit right after the edge. It checks the request (start, parity, stop, park) and the write-data parity, answers
+    ACK OK, and holds DP registers: DPIDR (0x0, read only) and a read/write register at 0x8.
+    errors: protocol errors and bus fights. log: (op, addr, data) of every transfer it accepted."""
+
+    def __init__(self, bus, clk, dio, dpidr=0x2BA01477):
+        self.bus, self.clk, self.dio = bus, clk, dio
+        self.regs = {0x0: dpidr, 0x8: 0}
+        self.errors, self.log = [], []
+        self.task = cocotb.start_soon(self._run())
+
+    async def _rise(self):
+        await wait_level(self.bus, self.clk, 0)
+        await wait_level(self.bus, self.clk, 1)
+
+    def _chip_drives(self):
+        return (to_int(self.bus.dut.uio_oe) >> self.dio) & 1
+
+    def _drive(self, v):
+        if self._chip_drives():
+            self.errors.append("bus fight on SWDIO at %d ns" % cocotb.utils.get_sim_time("ns"))
+        self.bus.drive(self.dio, v)
+
+    def _release(self):
+        self.bus.model_drive.pop(self.dio, None)
+        self.bus._update()
+
+    async def _run(self):
+        b = self.bus
+        while True:
+            await self._rise()
+            if b.line(self.dio) != 1:                     # wait for a start bit
+                continue
+            req = [1]
+            for _ in range(7):
+                await self._rise()
+                req.append(b.line(self.dio))
+            apndp, rnw, a2, a3, par, stop, park = req[1:]
+            addr = (a3 << 3) | (a2 << 2)
+            if par != apndp ^ rnw ^ a2 ^ a3 or stop != 0 or park != 1:
+                self.errors.append("bad request %s" % req)
+                continue
+            await self._rise()                            # turnaround
+            for bit in (1, 0, 0):                         # ACK OK, first bit first
+                await self._rise()
+                self._drive(bit)
+            if rnw:
+                v = self.regs.get(addr, 0)
+                for k in range(32):
+                    await self._rise()
+                    self._drive((v >> k) & 1)
+                await self._rise()
+                self._drive(parity32(v))
+                await self._rise()                        # turnaround: give the line back
+                self._release()
+                self.log.append(("read", addr, v))
+            else:
+                await self._rise()                        # turnaround
+                self._release()
+                v = 0
+                for k in range(32):
+                    await self._rise()
+                    v |= b.line(self.dio) << k
+                await self._rise()
+                if b.line(self.dio) != parity32(v):
+                    self.errors.append("write parity error for 0x%08X" % v)
+                elif addr == 0x0:
+                    self.errors.append("write to read-only DPIDR")
+                else:
+                    self.regs[addr] = v
+                self.log.append(("write", addr, v))
+
+    def stop(self):
+        self.task.cancel()
+        self._release()
