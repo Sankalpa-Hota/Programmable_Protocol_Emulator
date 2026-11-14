@@ -74,4 +74,13 @@ P4 par8_capture: PASS (11 checks)
   Limit to note: the loop needs 5 ticks per pixel (PCLK up to f/10), and the 4-word RX FIFO holds 8 pixels,
   so the host must drain it between lines. Longer lines at full rate would need a faster host link.
 
-Not run yet: P5, S1, W1.
+P5 par8_ready: PASS (4 checks)
+  Pins: D0..D7 = engine pins 0-7, WR = 9, RD = 10 (held high), CS = 11, READY = 14 (input).
+  10 bytes; the device model drops READY after each byte for 0 to 15 us. No WR strobe while READY was low,
+  data stable while WR was low, every byte in order, and the writer held its data waiting for READY.
+  First run: bytes and handshake correct, but the "writer waited" check failed.
+  Cause and fix:
+  - Test: the busy times (up to 3 us) were shorter than the host needs to push a word, so READY was always
+    back before the next byte and the wait path was never exercised. Busy times now go up to 15 us.
+
+Not run yet: S1, W1.

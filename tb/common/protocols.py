@@ -1120,3 +1120,53 @@ class Par8Camera:
 
     def stop(self):
         self.task.cancel()
+
+
+class Par8ReadyDevice:
+    """Write-only 8-bit bus device with a READY output. It latches D0..D7 on the rising edge of WR (while CS is
+    low), then drops READY for a busy time chosen per byte and raises it again. Errors: WR falling while READY
+    is low, data changing while WR is low. waited: bytes where the writer held its data until READY rose."""
+
+    def __init__(self, bus, wr, cs, ready, busy_ns):
+        self.bus, self.wr, self.cs, self.ready = bus, wr, cs, ready
+        self.busy = list(busy_ns)
+        self.got, self.errors = [], []
+        self.waited = 0
+        self.t_ready = 0
+        self.bus.drive(ready, 1)
+        self.task = cocotb.start_soon(self._run())
+
+    def data(self):
+        v = 0
+        for p in range(8):
+            v |= self.bus.line(p) << p
+        return v
+
+    async def _run(self):
+        b = self.bus
+        while True:
+            await wait_level(b, self.wr, 1)
+            await wait_level(b, self.wr, 0)
+            if b.line(self.cs):
+                continue
+            now = cocotb.utils.get_sim_time("ns")
+            if b.ui_drive.get(self.ready, 1) == 0:
+                self.errors.append("WR fell while READY was low at %d ns" % now)
+            if self.t_ready and now - self.t_ready < 300:
+                self.waited += 1
+            v = self.data()
+            while b.line(self.wr) == 0:
+                if self.data() != v:
+                    self.errors.append("data changed while WR was low at %d ns" % cocotb.utils.get_sim_time("ns"))
+                    break
+                await Timer(10, unit="ns")
+            self.got.append(v)
+            t = self.busy[(len(self.got) - 1) % len(self.busy)]
+            if t:
+                b.drive(self.ready, 0)
+                await Timer(t, unit="ns")
+                b.drive(self.ready, 1)
+                self.t_ready = cocotb.utils.get_sim_time("ns")
+
+    def stop(self):
+        self.task.cancel()

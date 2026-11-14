@@ -8,7 +8,7 @@ from cocotb.triggers import Timer, ClockCycles
 
 from pemu_tb import setup, EventWave, Coverage, Checker, to_int
 from chip import Chip, REG_IRQ, REG_STATUS, REG_CMD
-from protocols import (Par8Device, Par8Camera, CanMonitor, can_send, can_crc15, eth10_send, Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
+from protocols import (Par8Device, Par8Camera, Par8ReadyDevice, CanMonitor, can_send, can_crc15, eth10_send, Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
                        ps2_device_send, Ws2812Monitor, JtagTap)
 from pemu.iss import Config
 from pemu.library import (load_example, clkdiv_for, clkdiv_frac_for, i2c_start, i2c_rstart, i2c_stop, i2c_write, i2c_read,
@@ -27,7 +27,7 @@ BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "usb_ls_
         "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
         "jtag_idcode", "jtag_bypass",
         "par8_write", "par8_read", "par8_bus_turnaround", "can_tx_ack", "can_tx_stuffing", "can_tx_noack",
-        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast"]
+        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast", "par8_ready_wait", "par8_ready_back_to_back"]
 
 # engine pin assignment used by the system tests
 TX, RX = 9, 11              # uo[1], ui[3]
@@ -1064,4 +1064,34 @@ async def test_par8_capture(dut):
         ok_all = ok_all and ok
         cam.stop()
         await chip.stop(0b0001)
+    await end(chip, wave, chk, cov)
+
+
+PAR_READY = 14
+
+
+@cocotb.test()
+async def test_par8_ready(dut):
+    """Parallel writes with a READY handshake: the device model drops READY for a different busy time after
+    every byte (0 to 15 us, longer than the host needs per word, so the chip really waits). The chip must never strobe WR while READY is low, must keep its data stable while
+    WR is low, and every byte must arrive in order."""
+    chip, bus, chk, cov = await start(dut)
+    await chip.load(0, load_example("par8_ready"), par_cfg(), own=PAR_OWN, clkdiv=PAR_DIV)
+    await chip.start(0b0001)
+    await Timer(1000, unit="ns")                      # the strobes are idle once the program runs
+    dev = Par8ReadyDevice(bus, PAR_WR, PAR_CS, PAR_READY, [0, 12000, 150, 0, 9000, 0, 0, 15000])
+    wave = EventWave([("wr", lambda: bus.line(PAR_WR)), ("cs", lambda: bus.line(PAR_CS)),
+                      ("ready", lambda: bus.ui_drive.get(PAR_READY, 1)), ("d", lambda: dev.data())])
+    wave.start()
+    data = [0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA]
+    await chip.push_flow(0, [len(data) - 1] + data)
+    await Timer(60_000, unit="ns")
+    chk.check("bytes latched by the device", dev.got, data)
+    chk.check("device errors (strobe while busy, data unstable)", dev.errors, [])
+    chk.check("writer waited for READY at least once", dev.waited > 0, True)
+    ok = dev.got == data and not dev.errors
+    cov.hit("par8_ready_wait", ok and dev.waited > 0)
+    cov.hit("par8_ready_back_to_back", ok)
+    dev.stop()
+    await chip.stop(0b0001)
     await end(chip, wave, chk, cov)
