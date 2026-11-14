@@ -8,7 +8,7 @@ from cocotb.triggers import Timer, ClockCycles
 
 from pemu_tb import setup, EventWave, Coverage, Checker, to_int
 from chip import Chip, REG_IRQ, REG_STATUS, REG_CMD
-from protocols import (Par8Device, CanMonitor, can_send, can_crc15, eth10_send, Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
+from protocols import (Par8Device, Par8Camera, CanMonitor, can_send, can_crc15, eth10_send, Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
                        ps2_device_send, Ws2812Monitor, JtagTap)
 from pemu.iss import Config
 from pemu.library import (load_example, clkdiv_for, clkdiv_frac_for, i2c_start, i2c_rstart, i2c_stop, i2c_write, i2c_read,
@@ -27,7 +27,7 @@ BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "usb_ls_
         "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
         "jtag_idcode", "jtag_bypass",
         "par8_write", "par8_read", "par8_bus_turnaround", "can_tx_ack", "can_tx_stuffing", "can_tx_noack",
-        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won"]
+        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast"]
 
 # engine pin assignment used by the system tests
 TX, RX = 9, 11              # uo[1], ui[3]
@@ -1027,4 +1027,41 @@ async def test_can_arb(dut):
         cov.hit(bin_, ok and node.done and not node.errors)
         node.stop()
     await chip.stop(0b0011)
+    await end(chip, wave, chk, cov)
+
+
+PCLK, HSYNC = 12, 13
+
+
+@cocotb.test()
+async def test_par8_capture(dut):
+    """Parallel capture: 8-bit pixels on every rising PCLK edge while HSYNC is high, two pixels per RX word.
+    An independent sensor model sends lines of random pixels with junk on the bus between lines; every line
+    must arrive exactly, at a slow and at the fastest supported pixel clock (10 clocks per pixel)."""
+    import random
+    chip, bus, chk, cov = await start(dut)
+    wave = EventWave([("pclk", lambda: bus.line(PCLK)), ("hsync", lambda: bus.line(HSYNC))])
+    wave.start()
+    cfg = Config(in_base=0, in_right=0, jmp_pin=HSYNC, autopush=1, push_thresh=16)
+    ok_all = True
+    for period, bin_ in ((PERIOD_NS * 40, "par8_capture"), (PERIOD_NS * 10, "par8_capture_fast")):
+        cam = Par8Camera(bus, PCLK, HSYNC, period)
+        await chip.load(0, load_example("par8_capture"), cfg, own=0, clkdiv=0)
+        await chip.start(0b0001)
+        await Timer(2000, unit="ns")
+        ok = True
+        for n in (8, 2, 6, 8):
+            pix = [random.randrange(256) for _ in range(n)]
+            cam.send_line(pix, 4000)
+            got = await chip.pop_wait(0, n // 2)
+            want = [(pix[2 * k] << 8) | pix[2 * k + 1] for k in range(n // 2)]
+            chk.check("%d ns pixel clock, %d-pixel line" % (period, n), got, want)
+            ok = ok and got == want
+        await Timer(2000, unit="ns")
+        extra = (await chip.rd(REG_STATUS) >> 4) & 1     # engine 0 RX data waiting: must be 0
+        chk.check("%d ns: no extra words after the lines" % period, extra, 0)
+        cov.hit(bin_, ok and extra == 0)
+        ok_all = ok_all and ok
+        cam.stop()
+        await chip.stop(0b0001)
     await end(chip, wave, chk, cov)

@@ -66,4 +66,12 @@ C3 can_arb: PASS (engine 0 sends with can_arb, engine 1 watches TX against the b
     After a loss the host now clears engine 0's FIFOs and restarts it (CMD), as CAN firmware drops the
     rest of a lost frame before retrying.
 
-Not run yet: P4, P5, S1, W1.
+P4 par8_capture: PASS (11 checks)
+  Pins: D0..D7 = engine pins 0-7 (inputs), PCLK = 12, HSYNC (line valid) = 13 = JMP_PIN.
+  Lines of 8, 2, 6 and 8 random pixels from a sensor model with junk on the bus between lines, at a
+  40-clock and at a 10-clock pixel period; two pixels per RX word; no extra words after the lines.
+  First run: passed.
+  Limit to note: the loop needs 5 ticks per pixel (PCLK up to f/10), and the 4-word RX FIFO holds 8 pixels,
+  so the host must drain it between lines. Longer lines at full rate would need a faster host link.
+
+Not run yet: P5, S1, W1.

@@ -1069,3 +1069,54 @@ class CanArbNode:
             await at((n + 2 + k) * T + 0.75 * T)
             self.samples.append((b.line(self.tx), 1, b.line(self.tx)))
         self.done = True
+
+
+class Par8Camera:
+    """Camera-style source: D0..D7 on engine pins 0-7, a free-running pixel clock and a line-valid signal.
+    Data changes on the falling PCLK edge and is stable around the rising edge. HSYNC rises on a falling edge
+    before the first pixel and falls on the falling edge after the last one, so it is low at the next rise."""
+
+    def __init__(self, bus, pclk, hsync, period_ns):
+        self.bus, self.pclk, self.hsync, self.half = bus, pclk, hsync, period_ns // 2
+        self.lines = []
+        self.queue = []
+        self.done = cocotb.triggers.Event()
+        self.bus.drive(pclk, 0)
+        self.bus.drive(hsync, 0)
+        for p in range(8):
+            self.bus.drive(p, 0)
+        self.task = cocotb.start_soon(self._run())
+
+    def send_line(self, pixels, gap_clocks):
+        self.queue.append((list(pixels), gap_clocks))
+
+    def _data(self, v):
+        for p in range(8):
+            self.bus.drive(p, (v >> p) & 1)
+
+    async def _cycle(self):
+        await Timer(self.half, unit="ns")
+        self.bus.drive(self.pclk, 1)              # rising edge: the chip samples
+        await Timer(self.half, unit="ns")
+        self.bus.drive(self.pclk, 0)              # falling edge: data and HSYNC may change
+
+    async def _run(self):
+        while True:
+            if not self.queue:
+                await self._cycle()
+                continue
+            pixels, gap = self.queue.pop(0)
+            for v in pixels:
+                self.bus.drive(self.hsync, 1)
+                self._data(v)
+                await self._cycle()
+            self.bus.drive(self.hsync, 0)
+            self._data(0xA5)                      # junk on the bus between lines
+            self.lines.append(pixels)
+            for _ in range(gap):
+                await self._cycle()
+            if not self.queue:
+                self.done.set()
+
+    def stop(self):
+        self.task.cancel()
