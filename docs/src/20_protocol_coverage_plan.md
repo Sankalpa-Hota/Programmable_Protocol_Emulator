@@ -1,0 +1,67 @@
+# 20. Protocol coverage plan: parallel buses, CAN framing and the untested coder modes
+
+Every protocol demonstrated so far is serial, and the line coder has been exercised only in the USB and Ethernet settings. This document lists what the RTL should be able to do beyond that, how each claim is checked, and the result of each check. The checks are programs and system tests only; the RTL is not changed unless a check fails.
+
+## 1. What is missing today
+
+| Area | What exists | What is not shown |
+|---|---|---|
+| Parallel data | `OUT pins, n` and `IN pins, n` move up to 16 pins in one clock, side-set toggles a strobe in the same clock | no parallel-bus program, no test with a bus and strobes |
+| NRZ (plain) coder, `TX_MODE = 1` | the mode is in the RTL and the engine coder tests touch it | no protocol program uses it; no receive test with `RX_CODE = 1` in mode 1 |
+| CAN-style framing | `STUFF_N = 5` with `STUFF_ANY = 1` (stuff after five equal bits), CRC-15 from the polynomial | never configured in a test; no CAN frame sent or received; arbitration (read back while writing, stop on loss) not shown |
+| SWD | bidirectional single data pin with turnaround, `pindirs` from the program | no program |
+| 1-Wire | open drain, `mark` and `in timer` for slot timing | no program |
+| Pin budget | 15 outputs and 13 inputs free after the host port, 8 of them bidirectional | not stated anywhere |
+
+## 2. Pin budget for a parallel bus
+
+| Resource | Pins | Use in the parallel examples |
+|---|---|---|
+| `uio[7:0]` | 8 bidirectional | data bus D0 to D7 |
+| `uo_out[7:1]` | 7 outputs | strobes: WR, RD, CS, ALE or PCLK |
+| `ui_in[7:3]` | 5 inputs | handshake inputs: READY, HSYNC, pixel clock |
+
+A 16-bit data bus does not fit while the host port occupies 4 pins. An 8-bit bus with up to 7 control outputs and 5 control inputs does.
+
+## 3. Checks
+
+Each check is a program in `sw/examples/`, a cocotb system test in `tb/06_system/` with an independent model of the peripheral, and a UVM counterpart in `uvm/07_system/`. A check passes when the model and the chip agree on every transfer and the coverage bins for it are hit.
+
+| # | Check | Program | What the model verifies | RTL feature exercised |
+|---|---|---|---|---|
+| P1 | 8-bit parallel write with WR strobe | `par8_write.pasm` | each byte present on D0 to D7 while WR is low, data stable one clock before and after the strobe edge | `out pins, 8` with side-set strobe |
+| P2 | 8-bit parallel read with RD strobe | `par8_read.pasm` | the model drives a byte while RD is low; the chip pushes the same byte | `pindirs` to input, `in pins, 8` in the same clock as the strobe |
+| P3 | 8-bit bidirectional bus, write then read back | `par8_bus.pasm` | turnaround: no cycle where both sides drive | direction change through `set pindirs` |
+| P4 | Parallel capture with pixel clock and line sync | `par8_capture.pasm` | 8 bits captured on every rising PCLK edge while HSYNC is high; byte count per line matches | `wait 1 edge`, `in pins, 8`, autopush |
+| P5 | Handshake bus with READY | `par8_ready.pasm` | the writer holds data until READY, then strobes once | `wait 1 pin`, side-set |
+| C1 | CAN-style frame transmit | `can_tx.pasm` | the model destuffs and checks CRC-15 on an 11-bit identifier data frame at 1 Mbit/s (50 clocks per bit) | `TX_MODE = 1`, `STUFF_N = 5`, `STUFF_ANY = 1`, CRC poly 0x4599 |
+| C2 | CAN-style frame receive | `can_rx.pasm` | the model sends a stuffed frame; the chip delivers the destuffed fields with a correct CRC | `RX_CODE = 1` in mode 1, destuffing after five equal bits |
+| C3 | Arbitration loss | `can_arb.pasm` | the model drives a dominant bit while the chip sends a recessive one; the chip stops sending within one bit | read back of the own pin while transmitting, `jmp pin` |
+| N1 | Plain NRZ at a fixed rate, both directions | `nrz_loop.pasm` | engine 0 sends through the coder in mode 1, engine 1 receives with `RX_CODE = 1`, data matches at 5 and 10 clocks per bit | `TX_MODE = 1` without stuffing |
+| S1 | SWD write and read of one register | `swd.pasm` | the model is a SW-DP: parity, ACK and the turnaround cycle | single bidirectional data pin, `pindirs` from the program |
+| W1 | 1-Wire reset, presence, write byte, read byte | `onewire.pasm` | slot timing within the standard windows | `mark`, `in timer`, open drain |
+
+## 4. Order
+
+1. P1 to P3 first. They answer the parallel question with the least work and share one bus model.
+2. C1 and C2 next, then C3. These show the CAN stuffing rule and CRC-15 that the coder was built for.
+3. N1 closes the untested coder mode.
+4. P4, P5, S1 and W1 as time allows.
+
+## 5. Results
+
+Filled in as the checks run.
+
+| # | Result | Notes |
+|---|---|---|
+| P1 | | |
+| P2 | | |
+| P3 | | |
+| P4 | | |
+| P5 | | |
+| C1 | | |
+| C2 | | |
+| C3 | | |
+| N1 | | |
+| S1 | | |
+| W1 | | |
