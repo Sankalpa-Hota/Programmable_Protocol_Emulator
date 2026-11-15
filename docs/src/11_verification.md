@@ -30,7 +30,7 @@ PEMU verification | layered, bottom up | root
   Chip level | the Tiny Tapeout top, real pins only | comp
     tb/05_chip | four engines in lock step with four models | obj
   System level | protocol programs against device models | comp
-    tb/06_system | UART, SPI, I2C, PS/2, WS2812, JTAG | obj
+    tb/06_system | UART, SPI, I2C, PS/2, WS2812, JTAG, parallel bus, CAN-style, NRZ, SWD, 1-Wire | obj
   Gate level | the routed netlist | comp
     test/ | Tiny Tapeout test on RTL and netlist | obj
 ```
@@ -42,7 +42,7 @@ PEMU verification | layered, bottom up | root
 | `tb/03_engine` | `pemu_engine` with its FIFOs and SRAM | `sw/pemu/iss.py`, every register, every clock, plus outside standards | 14 tests | 3 | 42 | 106 |
 | `tb/04_host_spi` | `pemu_host_spi` behind the synchronizer | a Python model of registers, program memory, FIFOs and error counter | 6 tests | 3 | 18 | 16 |
 | `tb/05_chip` | `tt_um_pemu_protocol_emulator` | four reference models every clock, crossbar model, register map | 6 tests | 3 | 18 | 19 |
-| `tb/06_system` | `tt_um_pemu_protocol_emulator` | independent protocol device models in real time | 10 tests | 1 | 10 | 23 |
+| `tb/06_system` | `tt_um_pemu_protocol_emulator` | independent protocol device models in real time | 21 tests | 1 | 21 | 45 |
 
 ### Why layers and not only system tests
 
@@ -111,6 +111,7 @@ The model and the RTL were written by the same team from the same specification.
 | Measured times | `test_wait_irq_timer`, `test_side_set_delay`, `test_wrap_restart_clkdiv` | hand-computed pulse width (30 clocks), SCK period (4 clocks), divider spacing (every 3 clocks) |
 | JTAG | `tb/06_system` `test_jtag` | a TAP model written from IEEE 1149.1 (16-state table, IDCODE and BYPASS) |
 | UART, SPI modes 0 to 3, I2C, PS/2, WS2812 | `tb/06_system` | device models in `tb/common/protocols.py`, written from each protocol's rules and timed in nanoseconds (see 10 Protocol cookbook) |
+| 8-bit parallel bus, CAN-style frames, plain NRZ | `tb/06_system` | a bus device that flags any tick where both sides drive, a CAN node that destuffs, checks CRC-15 and acknowledges, an NRZ loop between two engines |
 
 The device models never import the PEMU model or assembler. They see only pin levels in time.
 
@@ -139,7 +140,7 @@ Random stimulus is only useful if it actually reaches the interesting cases. **F
 | `tb/03_engine` | 106 | every opcode; every jump condition taken and not taken; every wait source done and stalled; every IN source, OUT destination, MOV destination and operation, SET destination, IRQ mode; PUSH and PULL with each if-full / block combination; autopull and autopush with and without stall; CRC busy stall; every line-coder event; side-set counts 1 to 3; delay; wrap; event; restart; `jmp7_boundary` |
 | `tb/04_host_spi` | 16 | each command, bursts of 4 or more, push to a full FIFO, pop from an empty one, abort in the middle of a byte and of a word, slowest and fastest SCK, address wrap at 0xFF |
 | `tb/05_chip` | 19 | register reset values and masks, program memory readback, write refused while running, pin priority, `uio_oe` follows direction, unowned pin is an input, host and engine IRQs, CMD restart and FIFO clear, HOST_ERR set and clear, random programs |
-| `tb/06_system` | 23 | one per protocol setting: two UART speeds each way, framing error, concurrent UART, SPI modes 0 to 3, I2C 100 and 400 kHz, stretching, NACK, repeated START, SPI target and its filler, auto-baud, PS/2 and bad parity, WS2812, JTAG IDCODE and BYPASS |
+| `tb/06_system` | 45 | one per protocol setting: two UART speeds each way, framing error, concurrent UART, SPI modes 0 to 3, I2C 100 and 400 kHz, stretching, NACK, repeated START, SPI target and its filler, auto-baud, PS/2 and bad parity, WS2812, JTAG IDCODE and BYPASS, 8-bit parallel write, read and bus turnaround, CAN-style send (with and without ACK) and receive (including a bad CRC), plain NRZ at 5 and 10 clocks per bit |
 
 **Merging.** Each run writes its hits to `logs/<test>_s<seed>.cov` (JSON). `scripts/merge_coverage.py` adds all runs of a bench (skipping the planted-bug runs), prints `merged functional coverage = X% (hit/total bins)` and lists every unhit bin by name. A bin that only a directed test hits still counts, which is the point: directed and random tests together must close coverage.
 

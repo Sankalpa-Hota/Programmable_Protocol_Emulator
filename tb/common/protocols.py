@@ -773,3 +773,609 @@ async def eth10_send(bus, tdp, tdn, data, bit_ns=100.0, idle_ns=300.0):
     bus.drive(tdp, 0)
     bus.drive(tdn, 0)
 
+
+
+class Par8Device:
+    """8-bit parallel bus device on D0..D7 (engine pins 0 to 7) with active-low WR and RD strobes and CS.
+
+    WR: the bus is latched on the rising edge of WR; the data must not change while WR is low.
+    RD: the device drives the next response (or, with readback, the bytes it was given) t_drive ns after RD
+    falls and releases the bus when RD rises. The chip must not drive while the device does (bus fight).
+    """
+
+    def __init__(self, bus, wr, rd, cs, responses=(), readback=False, t_drive_ns=40):
+        self.bus, self.wr, self.rd, self.cs = bus, wr, rd, cs
+        self.responses, self.readback, self.t_drive = list(responses), readback, t_drive_ns
+        self.written, self.read, self.errors = [], [], []
+        self.task = cocotb.start_soon(self._run())
+
+    def stop(self):
+        self.task.cancel()
+        self._release()
+
+    def data(self):
+        return sum(self.bus.line(p) << p for p in range(8))
+
+    def chip_oe(self):
+        return to_int(self.bus.dut.uio_oe) & 0xFF
+
+    def _release(self):
+        for p in range(8):
+            self.bus.model_drive.pop(p, None)
+        self.bus._update()
+
+    async def _run(self):
+        b = self.bus
+        wr, rd = b.line(self.wr), b.line(self.rd)
+        latched, driving, t_low, nrd = None, False, 0, 0
+        while True:
+            await Timer(10, unit="ns")
+            w, r = b.line(self.wr), b.line(self.rd)
+            if w != wr:
+                if b.line(self.cs) != 0:
+                    self.errors.append("WR strobe with CS high")
+                if w == 0:
+                    latched = self.data()
+                    nrd = 0                                 # a write starts a new block for readback
+                else:
+                    if latched is not None:
+                        self.written.append(latched)
+                    latched = None
+                wr = w
+            elif w == 0 and latched is not None and self.data() != latched:
+                self.errors.append("data changed while WR low: 0x%02X then 0x%02X" % (latched, self.data()))
+                latched = self.data()
+            if r != rd:
+                if b.line(self.cs) != 0:
+                    self.errors.append("RD strobe with CS high")
+                if r == 0:
+                    t_low = 0
+                else:
+                    if driving:
+                        self.read.append(self.data())
+                    self._release()
+                    driving = False
+                    nrd += 1
+                rd = r
+            elif r == 0 and b.line(self.cs) == 0:
+                t_low += 10
+                if not driving and t_low >= self.t_drive:
+                    src = self.written if self.readback else self.responses
+                    v = src[nrd % len(src)] if src else 0xFF
+                    for p in range(8):
+                        b.drive(p, (v >> p) & 1)
+                    driving = True
+            if driving and self.chip_oe():
+                self.errors.append("bus fight: chip output enable 0x%02X while the device drives" % self.chip_oe())
+                driving = False
+
+
+def can_crc15(bits):
+    """CRC-15/CAN (polynomial 0x4599, start 0, MSB first) over a list of bits."""
+    crc = 0
+    for b in bits:
+        top = (crc >> 14) & 1
+        crc = (crc << 1) & 0x7FFF
+        if top ^ b:
+            crc ^= 0x4599
+    return crc
+
+
+def can_frame_bits(ident, data):
+    """Bits of a standard data frame from SOF to the end of the CRC, before stuffing."""
+    bits = [0] + [(ident >> k) & 1 for k in range(10, -1, -1)] + [0, 0, 0]
+    bits += [(len(data) >> k) & 1 for k in range(3, -1, -1)]
+    for d in data:
+        bits += [(d >> k) & 1 for k in range(7, -1, -1)]
+    crc = can_crc15(bits)
+    return bits + [(crc >> k) & 1 for k in range(14, -1, -1)]
+
+
+def can_stuff(bits):
+    out, run, last = [], 0, None
+    for b in bits:
+        out.append(b)
+        if b == last:
+            run += 1
+        else:
+            run, last = 1, b
+        if run == 5:
+            out.append(1 - b)
+            run, last = 1, 1 - b
+    return out
+
+
+async def can_send(bus, pin, ident, data, bitrate=1e6, result=None):
+    """Send one data frame as the other node on a wired-AND bus (dominant = pull low). Records in result
+    whether the ACK slot was dominant at its sample point (75 percent of the bit)."""
+    bit_ns = 1e9 / bitrate
+    for b in can_stuff(can_frame_bits(ident, data)):
+        bus.pull_low(pin, b == 0)
+        await Timer(int(bit_ns), unit="ns")
+    bus.pull_low(pin, False)                        # CRC delimiter
+    await Timer(int(bit_ns), unit="ns")
+    await Timer(int(bit_ns * 0.75), unit="ns")      # ACK slot: sample
+    acked = bus.line(pin) == 0
+    await Timer(int(bit_ns * 0.25), unit="ns")
+    await Timer(int(bit_ns * 10), unit="ns")        # ACK delimiter, EOF, intermission
+    if result is not None:
+        result.append(acked)
+    return acked
+
+
+class CanMonitor:
+    """The other node on a CAN-style bus: finds the start of frame, samples at 75 percent of each bit, removes
+    stuff bits, checks the CRC-15 and the delimiters and, with ack, pulls the ACK slot dominant.
+    frames: (identifier, data, crc_ok). errors: strings."""
+
+    def __init__(self, bus, pin, bitrate=1e6, ack=True):
+        self.bus, self.pin, self.bit_ns, self.ack = bus, pin, 1e9 / bitrate, ack
+        self.frames, self.errors = [], []
+        self.task = cocotb.start_soon(self._run())
+
+    def stop(self):
+        self.task.cancel()
+        self.bus.pull_low(self.pin, False)
+
+    async def _run(self):
+        b, p = self.bus, self.pin
+        while True:
+            await wait_level(b, p, 1)
+            await wait_level(b, p, 0)                               # start of frame
+            t_edge = cocotb.utils.get_sim_time("ns")
+            raw, bits, run, last, n = [], [], 0, None, 0
+            need = 15 + 4                                           # up to and including the DLC
+
+            async def sample():
+                nonlocal n
+                n += 1
+                target = t_edge + (n - 1) * self.bit_ns + 0.75 * self.bit_ns
+                await Timer(int(target - cocotb.utils.get_sim_time("ns")), unit="ns")
+                return b.line(p)
+
+            while len(bits) < need:
+                v = await sample()
+                if run == 5:
+                    if v == last:
+                        self.errors.append("stuff error at bit %d" % n)
+                    run, last = 1, v
+                    continue
+                bits.append(v)
+                if v == last:
+                    run += 1
+                else:
+                    run, last = 1, v
+                if len(bits) == 19:
+                    dlc = int("".join(map(str, bits[15:19])), 2)
+                    need = 19 + 8 * dlc + 15
+            ident = int("".join(map(str, bits[1:12])), 2)
+            dlc = int("".join(map(str, bits[15:19])), 2)
+            data = [int("".join(map(str, bits[19 + 8 * k:27 + 8 * k])), 2) for k in range(dlc)]
+            crc = int("".join(map(str, bits[-15:])), 2)
+            crc_ok = crc == can_crc15(bits[:-15])
+            if await sample() != 1:
+                self.errors.append("CRC delimiter not recessive")
+            n += 1                                                  # ACK slot
+            if self.ack:
+                await Timer(int(t_edge + (n - 1) * self.bit_ns - cocotb.utils.get_sim_time("ns")), unit="ns")
+                b.pull_low(p, True)
+                await Timer(int(self.bit_ns), unit="ns")
+                b.pull_low(p, False)
+            else:
+                await Timer(int(t_edge + n * self.bit_ns - cocotb.utils.get_sim_time("ns")), unit="ns")
+            for k in range(8):                                      # ACK delimiter and EOF
+                if await sample() != 1:
+                    self.errors.append("bit %d after the ACK slot not recessive" % k)
+            self.frames.append((ident, data, crc_ok))
+
+
+def can_bits(v, n):
+    return [(v >> (n - 1 - k)) & 1 for k in range(n)]
+
+
+def can_stuffed(ident, data):
+    """Bits a CAN node sends for a data frame (11-bit identifier): SOF to CRC with stuff bits after five equal
+    bits, then CRC delimiter, ACK slot, ACK delimiter and EOF, all recessive."""
+    bits = [0] + can_bits(ident, 11) + [0, 0, 0] + can_bits(len(data), 4)
+    for d in data:
+        bits += can_bits(d, 8)
+    bits += can_bits(can_crc15(bits), 15)
+    out, run, last = [], 0, None
+    for b in bits:
+        out.append(b)
+        run, last = (run + 1, b) if b == last else (1, b)
+        if run == 5:
+            out.append(1 - b)
+            run, last = 1, 1 - b
+    return out + [1] * 10
+
+
+class CanArbNode:
+    """A second CAN node behind its own transceiver: the bus is the AND of the chip's TX pin and this node's
+    output, and the result is driven onto the chip's RX pin. The node hard-syncs on the chip's start of frame,
+    sends its own frame in the same bit times and arbitrates like a CAN controller: it backs off when it sends
+    recessive and samples dominant during SOF, identifier and RTR. As a receiver it destuffs the bus, checks the
+    CRC-15 and acknowledges. samples: (chip TX, node TX, bus) at 75 percent of every bit.
+    frame: (identifier, data, crc_ok) of the frame that was on the bus. lost_at: bit where this node backed off."""
+
+    def __init__(self, bus, tx, rx, ident, data, bitrate=1e6):
+        self.bus, self.tx, self.rx, self.bit_ns = bus, tx, rx, 1e9 / bitrate
+        self.stream = can_stuffed(ident, data)
+        self.node = 1
+        self.samples, self.errors = [], []
+        self.frame, self.lost_at, self.done = None, None, False
+        self.bus.drive(rx, 1)
+        self.link = cocotb.start_soon(self._link())
+        self.task = cocotb.start_soon(self._run())
+
+    def _set(self, v):
+        self.node = v
+        self.bus.drive(self.rx, self.bus.line(self.tx) & v)
+
+    async def _link(self):
+        while True:
+            v = self.bus.line(self.tx) & self.node
+            if self.bus.model_drive.get(self.rx) != v:
+                self.bus.drive(self.rx, v)
+            await self.bus.wait_change()
+
+    def stop(self):
+        self.task.cancel()
+        self.link.cancel()
+        self.bus.drive(self.rx, 1)
+
+    async def _run(self):
+        b, T = self.bus, self.bit_ns
+        await wait_level(b, self.tx, 1)
+        await wait_level(b, self.tx, 0)                           # the chip's SOF: hard sync, start our frame
+        t0 = cocotb.utils.get_sim_time("ns")
+        bits, run, last, need, n = [], 0, None, 19, 0
+
+        async def at(t):
+            d = int(t0 + t - cocotb.utils.get_sim_time("ns"))
+            if d > 0:
+                await Timer(d, unit="ns")
+
+        while len(bits) < need:
+            await at(n * T)
+            self._set(self.stream[n] if self.lost_at is None and n < len(self.stream) else 1)
+            await at(n * T + 0.75 * T)
+            chip, v = b.line(self.tx), b.line(self.tx) & self.node
+            self.samples.append((chip, self.node, v))
+            n += 1
+            if run == 5:                                          # stuff bit
+                if v == last:
+                    self.errors.append("stuff error at bit %d" % n)
+                run, last = 1, v
+                continue
+            if self.lost_at is None and len(bits) <= 12 and self.node == 1 and v == 0:
+                self.lost_at = n - 1                              # arbitration lost: receiver from now on
+                self._set(1)
+            bits.append(v)
+            run, last = (run + 1, v) if v == last else (1, v)
+            if len(bits) == 19:
+                need = 19 + 8 * int("".join(map(str, bits[15:19])), 2) + 15
+        ident = int("".join(map(str, bits[1:12])), 2)
+        dlc = int("".join(map(str, bits[15:19])), 2)
+        data = [int("".join(map(str, bits[19 + 8 * k:27 + 8 * k])), 2) for k in range(dlc)]
+        self.frame = (ident, data, int("".join(map(str, bits[-15:])), 2) == can_crc15(bits[:-15]))
+        await at(n * T)                                           # CRC delimiter
+        self._set(1)
+        await at((n + 1) * T)                                     # ACK slot
+        self._set(0 if self.lost_at is not None else 1)
+        await at((n + 2) * T)
+        self._set(1)
+        for k in range(8):                                        # ACK delimiter and EOF: chip TX recessive
+            await at((n + 2 + k) * T + 0.75 * T)
+            self.samples.append((b.line(self.tx), 1, b.line(self.tx)))
+        self.done = True
+
+
+class Par8Camera:
+    """Camera-style source: D0..D7 on engine pins 0-7, a free-running pixel clock and a line-valid signal.
+    Data changes on the falling PCLK edge and is stable around the rising edge. HSYNC rises on a falling edge
+    before the first pixel and falls on the falling edge after the last one, so it is low at the next rise."""
+
+    def __init__(self, bus, pclk, hsync, period_ns):
+        self.bus, self.pclk, self.hsync, self.half = bus, pclk, hsync, period_ns // 2
+        self.lines = []
+        self.queue = []
+        self.done = cocotb.triggers.Event()
+        self.bus.drive(pclk, 0)
+        self.bus.drive(hsync, 0)
+        for p in range(8):
+            self.bus.drive(p, 0)
+        self.task = cocotb.start_soon(self._run())
+
+    def send_line(self, pixels, gap_clocks):
+        self.queue.append((list(pixels), gap_clocks))
+
+    def _data(self, v):
+        for p in range(8):
+            self.bus.drive(p, (v >> p) & 1)
+
+    async def _cycle(self):
+        await Timer(self.half, unit="ns")
+        self.bus.drive(self.pclk, 1)              # rising edge: the chip samples
+        await Timer(self.half, unit="ns")
+        self.bus.drive(self.pclk, 0)              # falling edge: data and HSYNC may change
+
+    async def _run(self):
+        while True:
+            if not self.queue:
+                await self._cycle()
+                continue
+            pixels, gap = self.queue.pop(0)
+            for v in pixels:
+                self.bus.drive(self.hsync, 1)
+                self._data(v)
+                await self._cycle()
+            self.bus.drive(self.hsync, 0)
+            self._data(0xA5)                      # junk on the bus between lines
+            self.lines.append(pixels)
+            for _ in range(gap):
+                await self._cycle()
+            if not self.queue:
+                self.done.set()
+
+    def stop(self):
+        self.task.cancel()
+
+
+class Par8ReadyDevice:
+    """Write-only 8-bit bus device with a READY output. It latches D0..D7 on the rising edge of WR (while CS is
+    low), then drops READY for a busy time chosen per byte and raises it again. Errors: WR falling while READY
+    is low, data changing while WR is low. waited: bytes where the writer held its data until READY rose."""
+
+    def __init__(self, bus, wr, cs, ready, busy_ns):
+        self.bus, self.wr, self.cs, self.ready = bus, wr, cs, ready
+        self.busy = list(busy_ns)
+        self.got, self.errors = [], []
+        self.waited = 0
+        self.t_ready = 0
+        self.bus.drive(ready, 1)
+        self.task = cocotb.start_soon(self._run())
+
+    def data(self):
+        v = 0
+        for p in range(8):
+            v |= self.bus.line(p) << p
+        return v
+
+    async def _run(self):
+        b = self.bus
+        while True:
+            await wait_level(b, self.wr, 1)
+            await wait_level(b, self.wr, 0)
+            if b.line(self.cs):
+                continue
+            now = cocotb.utils.get_sim_time("ns")
+            if b.ui_drive.get(self.ready, 1) == 0:
+                self.errors.append("WR fell while READY was low at %d ns" % now)
+            if self.t_ready and now - self.t_ready < 300:
+                self.waited += 1
+            v = self.data()
+            while b.line(self.wr) == 0:
+                if self.data() != v:
+                    self.errors.append("data changed while WR was low at %d ns" % cocotb.utils.get_sim_time("ns"))
+                    break
+                await Timer(10, unit="ns")
+            self.got.append(v)
+            t = self.busy[(len(self.got) - 1) % len(self.busy)]
+            if t:
+                b.drive(self.ready, 0)
+                await Timer(t, unit="ns")
+                b.drive(self.ready, 1)
+                self.t_ready = cocotb.utils.get_sim_time("ns")
+
+    def stop(self):
+        self.task.cancel()
+
+
+def swd_request(apndp, rnw, addr):
+    """8-bit SWD request, bit 0 first: start, APnDP, RnW, A2, A3, parity, stop, park."""
+    a2, a3 = (addr >> 2) & 1, (addr >> 3) & 1
+    bits = [1, apndp, rnw, a2, a3, apndp ^ rnw ^ a2 ^ a3, 0, 1]
+    return sum(b << i for i, b in enumerate(bits))
+
+
+def parity32(v):
+    return bin(v & 0xFFFFFFFF).count("1") & 1
+
+
+class SwdTarget:
+    """SW-DP target model. On every rising SWCLK edge it samples SWDIO, or, when it owns the line, drives the next
+    bit right after the edge. It checks the request (start, parity, stop, park) and the write-data parity, answers
+    ACK OK, and holds DP registers: DPIDR (0x0, read only) and a read/write register at 0x8.
+    errors: protocol errors and bus fights. log: (op, addr, data) of every transfer it accepted."""
+
+    def __init__(self, bus, clk, dio, dpidr=0x2BA01477):
+        self.bus, self.clk, self.dio = bus, clk, dio
+        self.regs = {0x0: dpidr, 0x8: 0}
+        self.errors, self.log = [], []
+        self.task = cocotb.start_soon(self._run())
+
+    async def _rise(self):
+        await wait_level(self.bus, self.clk, 0)
+        await wait_level(self.bus, self.clk, 1)
+
+    def _chip_drives(self):
+        return (to_int(self.bus.dut.uio_oe) >> self.dio) & 1
+
+    def _drive(self, v):
+        if self._chip_drives():
+            self.errors.append("bus fight on SWDIO at %d ns" % cocotb.utils.get_sim_time("ns"))
+        self.bus.drive(self.dio, v)
+
+    def _release(self):
+        self.bus.model_drive.pop(self.dio, None)
+        self.bus._update()
+
+    async def _run(self):
+        b = self.bus
+        while True:
+            await self._rise()
+            if b.line(self.dio) != 1:                     # wait for a start bit
+                continue
+            req = [1]
+            for _ in range(7):
+                await self._rise()
+                req.append(b.line(self.dio))
+            apndp, rnw, a2, a3, par, stop, park = req[1:]
+            addr = (a3 << 3) | (a2 << 2)
+            if par != apndp ^ rnw ^ a2 ^ a3 or stop != 0 or park != 1:
+                self.errors.append("bad request %s" % req)
+                continue
+            await self._rise()                            # turnaround
+            for bit in (1, 0, 0):                         # ACK OK, first bit first
+                await self._rise()
+                self._drive(bit)
+            if rnw:
+                v = self.regs.get(addr, 0)
+                for k in range(32):
+                    await self._rise()
+                    self._drive((v >> k) & 1)
+                await self._rise()
+                self._drive(parity32(v))
+                await self._rise()                        # turnaround: give the line back
+                self._release()
+                self.log.append(("read", addr, v))
+            else:
+                await self._rise()                        # turnaround
+                self._release()
+                v = 0
+                for k in range(32):
+                    await self._rise()
+                    v |= b.line(self.dio) << k
+                await self._rise()
+                if b.line(self.dio) != parity32(v):
+                    self.errors.append("write parity error for 0x%08X" % v)
+                elif addr == 0x0:
+                    self.errors.append("write to read-only DPIDR")
+                else:
+                    self.regs[addr] = v
+                self.log.append(("write", addr, v))
+
+    def stop(self):
+        self.task.cancel()
+        self._release()
+
+
+def crc8_maxim(data):
+    """Dallas/Maxim 1-Wire CRC-8 (x^8 + x^5 + x^4 + 1, reflected 0x8C)."""
+    c = 0
+    for b in data:
+        for _ in range(8):
+            mix = (c ^ b) & 1
+            c >>= 1
+            if mix:
+                c ^= 0x8C
+            b >>= 1
+    return c
+
+
+class OneWireDevice:
+    """1-Wire slave at standard speed, a DS18B20-like scratchpad. It times every low pulse on the open-drain
+    line: 480 us or more is a reset (answered with a 120 us presence pulse 30 us after the release when present),
+    1 to 15 us starts a write-1 or read slot, 60 to 120 us is a write 0. It samples writes 30 us into the slot and
+    holds the line low until 30 us for a 0 it sends. Commands: 0xCC skip ROM, 0x4E write scratchpad (3 bytes),
+    0xBE read scratchpad (9 bytes, last one the CRC). errors: timing and protocol errors."""
+
+    def __init__(self, bus, pin, present=True):
+        self.bus, self.pin, self.present = bus, pin, present
+        self.scratch = [0x50, 0x05, 0x4B, 0x46, 0x7F, 0xFF, 0x0C, 0x10]
+        self.errors, self.got = [], []
+        self.tx = []
+        self.task = cocotb.start_soon(self._run())
+
+    def now(self):
+        return cocotb.utils.get_sim_time("ns")
+
+    def pad(self):
+        return self.scratch + [crc8_maxim(self.scratch)]
+
+    async def _byte_in(self):
+        v = 0
+        for k in range(8):
+            v |= (await self._slot(None)) << k
+        return v
+
+    async def _slot(self, send):
+        """One time slot. send: None to receive a bit, else the bit to send. Returns the received bit."""
+        b = self.bus
+        await wait_level(b, self.pin, 0)
+        t0 = self.now()
+        if send == 0:
+            b.pull_low(self.pin, True)
+            await Timer(30_000, unit="ns")
+            b.pull_low(self.pin, False)
+            await wait_level(b, self.pin, 1)
+            low = self.now() - t0
+            bit = 0
+        else:
+            t_rise = None
+            while self.now() - t0 < 30_000:               # time the controller's low pulse
+                await Timer(10, unit="ns")
+                if t_rise is None and b.line(self.pin) == 1:
+                    t_rise = self.now()
+            bit = b.line(self.pin) if send is None else send   # sample 30 us into the slot
+            if t_rise is None:
+                await wait_level(b, self.pin, 1)
+                t_rise = self.now()
+            low = t_rise - t0
+        if send is None and not (1000 <= low <= 15_000 or 60_000 <= low <= 120_000):
+            self.errors.append("write slot with a %d ns low pulse" % low)
+        if send is not None and not 1000 <= low <= 15_000 + (30_000 if send == 0 else 0):
+            self.errors.append("read slot with a %d ns low pulse" % low)
+        if 400_000 <= low:
+            raise _Reset()
+        return bit
+
+    async def _run(self):
+        b = self.bus
+        while True:
+            await wait_level(b, self.pin, 0)
+            t0 = self.now()
+            await wait_level(b, self.pin, 1)
+            low = self.now() - t0
+            if low < 480_000:
+                continue                                  # not a reset: ignore until the next reset
+            while True:
+                try:
+                    await self._transaction()
+                    break
+                except _Reset:
+                    continue
+
+    async def _transaction(self):
+        b = self.bus
+        if self.present:
+            await Timer(30_000, unit="ns")
+            b.pull_low(self.pin, True)
+            await Timer(120_000, unit="ns")
+            b.pull_low(self.pin, False)
+        else:
+            return
+        rom = await self._byte_in()
+        if rom != 0xCC:
+            self.errors.append("ROM command 0x%02X, expected 0xCC" % rom)
+            return
+        fn = await self._byte_in()
+        if fn == 0x4E:
+            vals = [await self._byte_in() for _ in range(3)]
+            self.scratch[2:5] = vals
+            self.got.append(vals)
+        elif fn == 0xBE:
+            for v in self.pad():
+                for k in range(8):
+                    await self._slot((v >> k) & 1)
+        else:
+            self.errors.append("function command 0x%02X" % fn)
+
+    def stop(self):
+        self.task.cancel()
+        self.bus.pull_low(self.pin, False)
+
+
+class _Reset(Exception):
+    pass

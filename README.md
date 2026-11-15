@@ -107,13 +107,26 @@ python -m pemu sim examples/tutorial_pulse_tx.pasm --cfg set_base=0,set_count=1,
 
 | Method | What we did |
 |---|---|
-| Simulation, UVM-style (cocotb) | A separate Python reference model runs beside the RTL and is compared every clock. Stimulus is constrained random: programs, configurations and pin traffic. Functional coverage is 100%. Six benches cover the FIFO up to the whole chip, 125 runs in all, and run on GitHub on every push. |
+| Simulation, UVM-style (cocotb) | A separate Python reference model runs beside the RTL and is compared every clock. Stimulus is constrained random: programs, configurations and pin traffic. Functional coverage is 100%. Six benches cover the FIFO up to the whole chip and run on GitHub on every push. |
 | Independent checks | Protocol devices are modelled from their standards: UART, SPI, I2C EEPROM, JTAG TAP, PS/2, WS2812, USB and 10BASE-T. CRCs are checked against published values. |
+| Beyond the core set | The system bench has 28 protocol tests. Eleven of them show protocols the chip has no special support for: an 8-bit parallel bus (write with WR strobe, read with RD strobe, write then read back on one bidirectional bus, capture with a pixel clock and line sync, and a writer that waits for READY), CAN-style frames in both directions (stuffing after five equal bits, CRC-15, ACK in the ACK slot) with arbitration loss and win, plain NRZ between two engines, SWD register write and read, and 1-Wire reset, presence, write and read. All pass on the same RTL. |
 | Error cases | UART framing errors, USB packets with a bad CRC, Ethernet frames with a bad frame check, I2C NACK, aborted SPI frames, FIFO overflow and underflow |
 | Planted bugs | 25 deliberate bugs. Each one must make a test fail, and all are caught. |
 | UVM (SystemVerilog, Verilator) | Seven benches from FIFO to the whole chip, a superset of the cocotb flow. The reference model runs inside UVM through a DPI-C bridge. Functional and code coverage per bench. Logs in `uvm/*/logs`. |
 | Formal (Yosys, SMT) | FIFO, host SPI, clock gate, packet buffer and engine properties proven by induction; clock gating and known state after reset checked with bounded miters; 39 reachability covers |
 | Gate level | The routed netlist is simulated on every build |
+
+## Serial and parallel
+
+The engines move 1 to 16 pins per instruction, so a parallel bus is the same program as a serial one with a wider `OUT pins` or `IN pins`. The pin budget after the host SPI port:
+
+| Pins | Count | Typical use on a parallel bus |
+|---|---|---|
+| `uio[7:0]` | 8 bidirectional | data D0 to D7 |
+| `uo_out[7:1]` | 7 outputs | strobes such as WR, RD, CS |
+| `ui_in[7:3]` | 5 inputs | handshake inputs such as READY |
+
+An 8-bit bus with its strobes fits. A 16-bit bus does not, while the host port uses 4 pins.
 
 ## Verification results
 
@@ -127,7 +140,7 @@ python -m pemu sim examples/tutorial_pulse_tx.pasm --cfg set_base=0,set_count=1,
 | 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 96.2% / 78.8% / 85.4% | none planted |
 | 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 89.6% / 90.2% / 66.7% | none planted |
 
-Every cocotb test, coverage bin and planted bug has a UVM counterpart of the same name; the UVM benches add error cases (UART break, Ethernet bad frame check and runt frame, USB bad PID, FIFO overflow and underflow through the pins, restart during a byte, packet-buffer lending with host access). Engine and chip checks run the Python reference model every clock through a DPI-C bridge: 7.1 million checks in the engine bench and 6.0 million in the chip bench, with no mismatch.
+Every cocotb test, coverage bin and planted bug up to the protocol tests above has a UVM counterpart of the same name; the UVM benches add error cases (UART break, Ethernet bad frame check and runt frame, USB bad PID, FIFO overflow and underflow through the pins, restart during a byte, packet-buffer lending with host access). Engine and chip checks run the Python reference model every clock through a DPI-C bridge: 7.1 million checks in the engine bench and 6.0 million in the chip bench, with no mismatch.
 
 | Formal check | Method | Result |
 |---|---|---|

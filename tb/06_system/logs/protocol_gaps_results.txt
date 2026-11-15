@@ -1,0 +1,107 @@
+Protocol coverage checks (docs/src/20 plan), cocotb system tests on the RTL, seed 1.
+No RTL change was made. No check found an RTL failure: every first-run failure was in a program,
+a device model or the test, and the RTL behaved as docs 02, 04 and 06 describe.
+
+P1 par8_write  PASS  (4 checks)  8-bit parallel write, WR strobe on side-set, CS on SET
+  First run: "bus fight: chip output enable 0xFF while the device drives".
+  Cause: the bus model drove the data bus whenever RD was low, even with CS high, and started
+  before the strobe pins had settled after the program started.
+  Fix (model + test): the model drives only while RD and CS are both low; the test waits for the
+  strobes to idle before the device starts.
+
+P2 par8_read   PASS  (4 checks)  8-bit parallel read, RD strobe, bus turned to input
+  First run: same bus-fight error as P1.
+  Fix: the same model and test fix as P1.
+
+P3 par8_bus    PASS  (4 checks)  write then read back on one bidirectional bus, turnaround
+  First run: read back [0, 129, 255], expected [255, 0, 129].
+  Cause: the model kept its read-back index across a new write block.
+  Fix (model): the index restarts at every new write.
+
+C1 can_tx      PASS  (12 checks) CAN-style frames, 11-bit id, STUFF_N=5 STUFF_ANY=1, CRC-15, ACK read back
+  First run: id correct but data bytes wrong, CRC and ACK failed
+  (frame 0x123 decoded as [17, 145, 4], expected [17, 34, 51]).
+  Cause: one data byte per FIFO word; the host SPI port could not keep the 4-word TX FIFO ahead of a
+  1 Mbit/s line, so the serializer ran dry mid-frame. The reference model, fed instantly, produced the
+  correct bits. Also the monitor took the dominant level before the program started as a start of frame.
+  Fix (program + test): two data bytes per word; the test waits 8 us before starting the monitor.
+
+C2 can_rx      PASS  (11 checks) CAN-style frames into the chip: event on SOF, clock recovery, destuffing,
+                                 CRC-15 residue, ACK slot driven by the program, one frame with a bad CRC
+  First run: Python IndexError in the test.
+  Causes and fixes:
+  - Test: the unpack helper indexed by the DLC the chip sent; a wrong DLC crashed it. It now reports
+    the mismatch.
+  - Program: assumed MSB first, but decoded IN delivers the first-received bit in bit 0 (doc 02).
+    DLC 3 (0011) arrived as 12 (1100) and broke the byte loop. The program now reverses the DLC
+    (mov osr, ::isr; out x, 4); the host reverses the header and data bits.
+  - Program: the ACK came 1.58 bits after the ACK slot opened, in the delimiter, on every frame.
+    A decoded bit reaches IN one tick after it is sampled, and the program spent one more tick on
+    mov isr, crc before set pins, 0. The ACK now follows the CRC IN directly and the CRC register
+    (fed only by IN, so the residue is unchanged) is read after the ACK.
+  Observation (not a failure): the ACK pulse is about 0.58 bit wide, not 1 bit, because the chip's
+  own edge on the pin re-phases the clock recovery (RX_SYNC, doc 06). It covers the node's sample
+  point at 75 percent of the slot. A full-bit ACK would need the program to time it differently.
+
+N1 nrz_loop    PASS  (3 checks)  plain NRZ (TX_MODE=1, no stuffing) engine 0 to engine 1, 5 and 10 clocks per bit
+  First run: wrong and missing words (got [0, 0, 0, 57344, 0]).
+  Causes and fixes:
+  - Program (TX): waited for the host word after sending the start bit (line low for about 55 bits).
+  - Program (TX): an OUT into an empty serializer starts one tick late, so separate start-bit and data
+    OUTs stretched the start bit to 2 bits. The host now sends each frame as two words (start bit and
+    data 15..1, then data bit 0); the program pulls both before sending, so the second OUT is queued
+    behind 15 bits.
+  - Program (RX): reversed for MSB first (decoded IN puts the first-received bit in bit 0).
+  - Test: pushed every word before popping, so the receiver's 4-word FIFO filled and frames were missed.
+    One host loop now pushes and pops in turn.
+
+C3 can_arb: PASS (engine 0 sends with can_arb, engine 1 watches TX against the bus with can_arb_watch)
+  Lost at identifier bit 10 (0x123 against 0x120) and at bit 1 (0x7F0 against 0x0F0): the chip sends the
+  same bits until the loss, is recessive from the next bit and the winner's frame arrives intact.
+  Won (0x100 against 0x101): the other node backs off and the chip's frame is received and acknowledged.
+  First run: the win case failed (stuff error at bit 42, frame decoded as id 0).
+  Cause and fix:
+  - Test (host flow): a loss at bit 1 comes while the host is still pushing that frame's words, so the
+    program read a leftover word as the next frame's byte count and the following frame was garbage.
+    After a loss the host now clears engine 0's FIFOs and restarts it (CMD), as CAN firmware drops the
+    rest of a lost frame before retrying.
+
+P4 par8_capture: PASS (11 checks)
+  Pins: D0..D7 = engine pins 0-7 (inputs), PCLK = 12, HSYNC (line valid) = 13 = JMP_PIN.
+  Lines of 8, 2, 6 and 8 random pixels from a sensor model with junk on the bus between lines, at a
+  40-clock and at a 10-clock pixel period; two pixels per RX word; no extra words after the lines.
+  First run: passed.
+  Limit to note: the loop needs 5 ticks per pixel (PCLK up to f/10), and the 4-word RX FIFO holds 8 pixels,
+  so the host must drain it between lines. Longer lines at full rate would need a faster host link.
+
+P5 par8_ready: PASS (4 checks)
+  Pins: D0..D7 = engine pins 0-7, WR = 9, RD = 10 (held high), CS = 11, READY = 14 (input).
+  10 bytes; the device model drops READY after each byte for 0 to 15 us. No WR strobe while READY was low,
+  data stable while WR was low, every byte in order, and the writer held its data waiting for READY.
+  First run: bytes and handshake correct, but the "writer waited" check failed.
+  Cause and fix:
+  - Test: the busy times (up to 3 us) were shorter than the host needs to push a word, so READY was always
+    back before the next byte and the wait path was never exercised. Busy times now go up to 15 us.
+
+S1 swd: PASS (13 checks)
+  Pins: SWCLK = 9 (side-set), SWDIO = engine pin 0 (bidirectional, pull-up), 4 ticks per SWCLK at CLKDIV 4.
+  Against an SW-DP model: read DPIDR (0x2BA01477, ACK OK, parity correct), then write and read back a DP
+  register with 0xCAFEF00D, 0x00000001, 0x80000000 and 0xFFFFFFFF. The model checked request parity, stop
+  and park, the write-data parity and both turnarounds (no bus fight).
+  First run: passed.
+  Note: the 32-bit data parity is computed by the host (pushed as a third word) and the read parity is checked
+  by the host; the CRC unit starts at 5 bits, so it cannot do a 1-bit parity.
+
+W1 onewire: PASS (9 checks)
+  Pins: DQ = engine pin 1, open drain with a pull-up; 1 us per tick (CLKDIV + 1 = 50).
+  Against a DS18B20-like model: reset and presence, skip ROM, write scratchpad (0x12, 0x34, 0x56), reset,
+  read the 9-byte scratchpad with a correct CRC-8, and a reset with no device (no presence reported).
+  The model timed every reset, write slot and read slot against the standard-speed windows.
+  First run: all data and the CRC correct, but the model reported "write slot with a 30000 ns low pulse".
+  Cause and fix:
+  - Model: in a receive slot it measured the low pulse only after its 30 us sample point, so every short
+    pulse read as 30 us. It now times the rising edge itself while waiting for the sample point.
+  Note: the delay field holds at most 7, so the long 1-Wire times (480 us reset, 60 us slots) are counted
+  loops at 1 us per tick.
+
+All checks in the plan have run: P1-P5, C1-C3, N1, S1 and W1 pass on the unchanged RTL. No RTL failure.
