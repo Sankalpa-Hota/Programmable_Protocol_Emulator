@@ -787,6 +787,16 @@ These protocols use no feature that was added for them. They are shown by `test_
 
 **Plain NRZ** (`nrz_tx`, `nrz_rx`). A start bit, 16 data bits MSB first and at least 5 idle bit times, at 5 or 10 clocks per bit, from engine 0 to engine 1. The sender takes both words of a frame before it starts, so a slow host only lengthens the idle time. The receiver starts on the start-bit edge and reverses the word with `mov isr, ::isr`.
 
+### More protocols from the same instructions
+
+| Program | Pins | What it shows |
+|---|---|---|
+| `can_arb.pasm` | TX on `OUT_BASE`, RX from the transceiver on `JMP_PIN` | CAN arbitration: each identifier bit is read back with `jmp pin` and the engine stops within one bit when another node wins. After a loss the host clears the FIFOs and restarts the engine before retrying. |
+| `par8_capture.pasm` | D0 to D7 on `IN_BASE`, PCLK on pin 12, HSYNC on pin 13 (`JMP_PIN`) | camera-style capture: `wait 1 edge` on PCLK, `in pins, 8` while HSYNC is high, autopush packs two pixels per word. Up to one pixel per 10 clocks; the host drains the RX FIFO between lines. |
+| `par8_ready.pasm` | D0 to D7 on `OUT_BASE`, WR and RD on side-set, CS on `SET_BASE`, READY on pin 14 | the writer waits on `wait 1 pin` for READY and then strobes once |
+| `swd.pasm` | SWCLK on side-set, SWDIO on `OUT_BASE` = `SET_BASE` = `IN_BASE` | Arm SWD request, turnaround, ACK and data on one bidirectional pin. The host computes the 32-bit data parity. |
+| `onewire.pasm` | DQ on `SET_BASE` = `IN_BASE`, open drain | 1-Wire reset and presence, byte write and read at 1 us per tick. Long slot times use counted loops because the delay field goes up to 7. |
+
 ## 11. Running protocols at the same time
 
 The four engines are independent. Each has its own program memory (64 words), its own registers (X, Y, OSR, ISR, timer, CRC), its own clock divider and its own 4-word TX and RX FIFOs. Nothing is time-shared, so one engine's protocol never changes another engine's timing. What they share:

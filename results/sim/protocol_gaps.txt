@@ -7,4 +7,8 @@ C1 can_tx      PASS  (12 checks) CAN-style frames, 11-bit id, STUFF_N=5 STUFF_AN
 C2 can_rx      PASS  (11 checks) CAN-style frames into the chip: event on SOF, clock recovery, destuffing,
 N1 nrz_loop    PASS  (3 checks)  plain NRZ (TX_MODE=1, no stuffing) engine 0 to engine 1, 5 and 10 clocks per bit
 
-Pending: C3 CAN arbitration, P4 parallel capture, P5 READY handshake, S1 SWD, W1 1-Wire
+C3 can_arb      PASS  (3 cases)   CAN arbitration: loses at bit 10 and bit 1 and stops within one bit, wins when the other node backs off
+P4 par8_capture PASS  (11 checks) 8-bit capture on rising PCLK while HSYNC is high, 40 and 10 clocks per pixel
+P5 par8_ready   PASS  (4 checks)  parallel writer holds each byte until READY, then strobes once
+S1 swd          PASS  (13 checks) SWD DPIDR read, write and read back of 4 values, ACK and turnaround
+W1 onewire      PASS  (9 checks)  1-Wire reset and presence, byte write and read, CRC-8, standard slot timing
