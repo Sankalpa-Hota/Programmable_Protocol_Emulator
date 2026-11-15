@@ -8,7 +8,7 @@ from cocotb.triggers import Timer, ClockCycles
 
 from pemu_tb import setup, EventWave, Coverage, Checker, to_int
 from chip import Chip, REG_IRQ, REG_STATUS, REG_CMD
-from protocols import (Par8Device, Par8Camera, Par8ReadyDevice, SwdTarget, swd_request, parity32, OneWireDevice, crc8_maxim, CanMonitor, can_send, can_crc15, eth10_send, Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
+from protocols import (Ps2Device, Par8Device, Par8Camera, Par8ReadyDevice, SwdTarget, swd_request, parity32, OneWireDevice, crc8_maxim, CanMonitor, can_send, can_crc15, eth10_send, Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
                        ps2_device_send, Ws2812Monitor, JtagTap)
 from pemu.iss import Config
 from pemu.library import (load_example, clkdiv_for, clkdiv_frac_for, i2c_start, i2c_rstart, i2c_stop, i2c_write, i2c_read,
@@ -27,7 +27,7 @@ BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "usb_ls_
         "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
         "jtag_idcode", "jtag_bypass",
         "par8_write", "par8_read", "par8_bus_turnaround", "can_tx_ack", "can_tx_stuffing", "can_tx_noack",
-        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast", "par8_ready_wait", "par8_ready_back_to_back", "swd_read", "swd_write_read", "onewire_presence", "onewire_no_device", "onewire_write_read"]
+        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast", "par8_ready_wait", "par8_ready_back_to_back", "swd_read", "swd_write_read", "onewire_presence", "onewire_no_device", "onewire_write_read", "jtag_user_dr", "ps2_host_rx", "ps2_host_reset", "ps2_host_leds"]
 
 # engine pin assignment used by the system tests
 TX, RX = 9, 11              # uo[1], ui[3]
@@ -394,6 +394,98 @@ async def test_jtag(dut):
     shifted = tdo[len(pairs) + first2: len(pairs) + first2 + len(pattern) + 1]
     chk.check("BYPASS: TDO is TDI delayed by one clock", shifted, [0] + pattern)
     cov.hit("jtag_bypass", shifted == [0] + pattern)
+    await end(chip, wave, chk, cov)
+
+
+@cocotb.test()
+async def test_jtag_user_dr(dut):
+    """JTAG: select a 16-bit user data register, write it, and read the old value back on the next scan.
+    The TAP model loads the register on Update-DR, so the second scan shows the first value."""
+    chip, bus, chk, cov = await start(dut)
+    tap = JtagTap(bus, TCK, TMS, TDI, TDO, idcode=0x1BA0_0477)
+    wave = EventWave([("tck", lambda: bus.line(TCK)), ("tms", lambda: bus.line(TMS)),
+                      ("tdi", lambda: bus.line(TDI)), ("tdo", lambda: bus.line(TDO))])
+    wave.start()
+    div, _ = clkdiv_for(F_CLK, 4 * 1_000_000)
+    await chip.load(0, load_example("jtag"), Config(out_base=TDI, side_base=TCK, in_base=TDO, autopull=1,
+                                                    out_right=1, pull_thresh=0, autopush=1, in_right=1,
+                                                    push_thresh=8), own=(1 << TDI) | (1 << TMS) | (1 << TCK), clkdiv=div)
+    await chip.start(0b0001)
+    reset = [(1, 0)] * 5 + [(0, 0)] * 3                 # Test-Logic-Reset, then Run-Test/Idle
+    pairs = reset + jtag_shift_ir_sequence(0b1000)
+    words = jtag_words(pairs)
+    await chip.push_flow(0, words)
+    await chip.pop_wait(0, len(words))
+    reads = []
+    for value in (0xA5C3, 0x1234, 0x0000):
+        bits = [(value >> k) & 1 for k in range(16)]
+        p, first = jtag_shift_dr_sequence(16, bits, from_reset=False)
+        words = jtag_words(p)
+        await chip.push_flow(0, words)
+        tdo = jtag_tdo_bits(await chip.pop_wait(0, len(words)), len(p))
+        reads.append(sum(b << k for k, b in enumerate(tdo[first:first + 16])))
+    chk.check("each scan reads the value written by the scan before", [hex(r) for r in reads],
+              [hex(0), hex(0xA5C3), hex(0x1234)])
+    chk.check("TAP user register after the last scan", tap.user, 0)
+    cov.hit("jtag_user_dr", reads == [0, 0xA5C3, 0x1234])
+    await end(chip, wave, chk, cov)
+
+
+PS2H_DATA, PS2H_CLK = 6, 7
+
+
+def ps2_word(byte):
+    return byte | ((1 ^ (bin(byte).count("1") & 1)) << 8)        # odd parity in bit 8
+
+
+def ps2_byte(frame):
+    """Data byte of an 11-bit frame, or None when start, parity or stop is wrong."""
+    ok = (frame & 1) == 0 and (frame >> 10) & 1 == 1 and (bin(frame & 0x3FE).count("1") & 1) == 1
+    return (frame >> 1) & 0xFF if ok else None
+
+
+@cocotb.test()
+async def test_ps2_host(dut):
+    """PS/2 in both directions on open-drain lines against a keyboard model: scancodes in, then the host
+    commands reset (0xFF) and set LEDs (0xED, 0x07). The model checks the inhibit time, request to send,
+    parity and stop of every host byte, and answers with ACK and its reply bytes."""
+    chip, bus, chk, cov = await start(dut, open_drain=(1 << PS2H_DATA) | (1 << PS2H_CLK))
+    dev = Ps2Device(bus, PS2H_DATA, PS2H_CLK)
+    wave = EventWave([("clk", lambda: bus.line(PS2H_CLK)), ("data", lambda: bus.line(PS2H_DATA))])
+    wave.start()
+    cfg = Config(in_base=PS2H_DATA, set_base=PS2H_DATA, set_count=2, out_base=PS2H_DATA, jmp_pin=PS2H_CLK,
+                 in_right=1, out_right=1)
+    await chip.load(0, load_example("ps2_host"), cfg, own=(1 << PS2H_DATA) | (1 << PS2H_CLK), clkdiv=49)
+    await chip.start(0b0001)
+    await Timer(5000, unit="ns")
+    T = 5_000_000
+    keys = [0x1C, 0xF0, 0x1C]
+    for k in keys:
+        dev.send(k)
+    got = [ps2_byte(f) for f in await chip.pop_wait(0, 3, timeout_cycles=T)]
+    chk.check("scancodes from the keyboard", got, keys)
+    cov.hit("ps2_host_rx", got == keys)
+
+    async def command(byte, replies):
+        await chip.push_flow(0, [ps2_word(byte)])
+        ack = (await chip.pop_wait(0, 1, timeout_cycles=T))[0] & 1
+        r = [ps2_byte(f) for f in await chip.pop_wait(0, replies, timeout_cycles=T)]
+        return ack, r
+
+    ack, r = await command(0xFF, 2)
+    chk.check("reset: device ACK bit", ack, 0)
+    chk.check("reset: replies", r, [0xFA, 0xAA])
+    cov.hit("ps2_host_reset", ack == 0 and r == [0xFA, 0xAA])
+    ack1, r1 = await command(0xED, 1)
+    ack2, r2 = await command(0x07, 1)
+    chk.check("set LEDs: ACK bits", (ack1, ack2), (0, 0))
+    chk.check("set LEDs: replies", r1 + r2, [0xFA, 0xFA])
+    chk.check("keyboard LEDs", dev.leds, 0x07)
+    chk.check("bytes the keyboard received", dev.cmds, [0xFF, 0xED, 0x07])
+    chk.check("keyboard errors (inhibit time, parity, stop)", dev.errors, [])
+    cov.hit("ps2_host_leds", dev.leds == 0x07 and not dev.errors)
+    dev.stop()
+    await chip.stop(0b0001)
     await end(chip, wave, chk, cov)
 
 
