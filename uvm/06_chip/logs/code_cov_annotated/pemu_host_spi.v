@@ -20,7 +20,7 @@
  108464     input  wire        sck,
  000825     input  wire        csn,
  017491     input  wire        mosi,
- 003909     output wire        miso,
+ 003916     output wire        miso,
         
             // register bus
  001180     output wire        reg_we,
@@ -61,7 +61,7 @@
 ~000196   reg [7:0] cmd;
  003139   reg [7:0] addr;
  001313   reg [7:0] hold;
- 003960   reg [7:0] out_sh;
+ 003967   reg [7:0] out_sh;
  001536   reg       ld;          // load the next 16-bit read word in this cycle
  000825   reg       ld2;         // program memory reads: the synchronous memory answers one clock later
  000159   reg       pend_pop;    // a POP word is loaded but not yet consumed by the host

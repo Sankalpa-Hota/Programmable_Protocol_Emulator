@@ -47,6 +47,7 @@ async def test_sv_random(dut):
         c = b.cfg
         c.clkdiv = random.choice([0, 0, 1, 2, 5])
         c.out_base, c.out_count = random.getrandbits(4), random.randint(0, 16)
+        c.out_phase = int(segment % 3 == 2)               # every third segment: pins at the half tick
         c.set_base, c.set_count = random.getrandbits(4), random.randint(0, 5)
         c.side_base, c.in_base, c.jmp_pin = random.getrandbits(4), random.getrandbits(4), random.getrandbits(4)
         c.out_right, c.in_right = random.getrandbits(1), random.getrandbits(1)

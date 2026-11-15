@@ -233,7 +233,7 @@ class Runner:
         cfg = (c.clkdiv, c.clkfrac, c.wrap_top, c.wrap_bot, c.start, c.out_base, c.out_count, c.set_base, c.set_count,
                c.side_base, c.side_count, c.side_dir, c.in_base, c.jmp_pin, c.shiftcfg(), c.poly & 0xFFFFFFFF,
                c.own, c.ev_en, c.ev_pol, c.ev_pin, c.ev_pc, c.tx_mode, c.tx_diff, c.stuff_n, c.stuff_any,
-               c.rx_sync, c.rx_code, c.rx_nrzi)
+               c.rx_sync, c.rx_code, c.rx_nrzi, c.out_phase)
         return " ".join(str(int(v)) for v in tuple(b.req) + tuple(cfg))
 
     def set_rtl(self, text):

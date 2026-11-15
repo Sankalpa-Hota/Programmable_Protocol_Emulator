@@ -70,9 +70,9 @@ Observations from the passing checks:
 
 - Decoded `IN pins, n` puts the first received bit in bit 0. A program receiving an MSB-first field (the CAN DLC, an NRZ word) reverses it with `mov isr, ::isr` or the host reverses it.
 - At 1 Mbit/s CAN and at 5 to 10 clocks per bit NRZ, one byte per FIFO word is more than the host SPI port can refill. These programs pack two bytes per 16-bit word.
-- The CAN receiver drives ACK in the instruction right after the last CRC `IN` and reads the CRC residue afterwards. The CRC only changes on `IN`, so the residue is the same.
+- The CAN receiver reads 14 CRC bits, drives ACK, then reads the 15th CRC bit from the decoder and the residue. The CRC only changes on `IN`, so the residue is the same.
 - Parallel capture runs at up to one pixel per 10 clocks. The 4-word RX FIFO holds 8 pixels, so the host drains it between lines.
 - SWD data parity over 32 bits is computed by the host, since the CRC unit starts at 5 bits.
 - The delay field is 3 bits, so the long 1-Wire times use counted loops at 1 us per tick.
 - After losing CAN arbitration the host clears the engine's FIFOs and restarts it before retrying.
-- The ACK pulse the chip drives is about 0.58 bit long, because its own edge re-phases clock recovery (`RX_SYNC`). It still covers the 75% sample point of the other nodes.
+- The ACK must be dominant at every sample point another node may use (50 to 90 percent of the bit). The first version started at 58 percent of the slot, because with `RX_SYNC` every pin write lands mid-bit; the old test sampled only at 75 percent and missed it. `OUT_PHASE` (OUTCFG bit 9) moves pin writes to the bit boundary, and the ACK is now dominant from 8 to 114 percent of the slot, one bit delayed only by the input synchroniser (issue I9). `test_can_rx` checks the whole profile.

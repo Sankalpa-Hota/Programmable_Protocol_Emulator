@@ -5,6 +5,7 @@ interface eng_if (input logic clk, input logic rst_n);
   logic [5:0]  wrap_top, wrap_bot, start_pc;
   logic [3:0]  out_base;
   logic [4:0]  out_count;
+  logic        out_phase;
   logic [3:0]  set_base;
   logic [2:0]  set_count;
   logic [3:0]  side_base;

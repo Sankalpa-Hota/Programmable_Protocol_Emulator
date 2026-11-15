@@ -8,13 +8,13 @@
                                                             10BASE-T normal link pulses at 40 MHz: one 100 ns positive pulse per period of 3 + 8 x (G + 1)
      0.00ns WARNING  py.warnings                        ./tb/common/protocols.py:65: DeprecationWarning: Use `signal.value_change` instead.
                                                           await First(Edge(self.dut.uio_out), Edge(self.dut.uio_oe))
-431187.50ns INFO     test                               coverage this run: 2 of 39 bins
+431187.50ns INFO     test                               coverage this run: 2 of 75 bins
 431187.50ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=6 errors=0
 431187.50ns INFO     cocotb.regression                  test_system.test_eth10_link_pulses passed
 431187.50ns INFO     cocotb.regression                  ********************************************************************************************
                                                         ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         ********************************************************************************************
-                                                        ** test_system.test_eth10_link_pulses   PASS      431187.50           2.02     213691.66  **
+                                                        ** test_system.test_eth10_link_pulses   PASS      431187.50           1.31     327969.33  **
                                                         ********************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                   431187.50           2.03     212387.13  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                   431187.50           1.33     324575.97  **
                                                         ********************************************************************************************

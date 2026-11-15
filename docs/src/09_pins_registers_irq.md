@@ -144,7 +144,7 @@ The top level keeps only the global registers (CTRL, CMD, IRQ, HOST_ERR), decode
 | 0x0 | CLKDIV | tick every CLKDIV + 1 clocks |
 | 0x1 | WRAP | [13:8] WRAP_TOP, [5:0] WRAP_BOTTOM (reset: 63 and 0) |
 | 0x2 | START | [5:0] start address used by restart |
-| 0x3 | OUTCFG | [8:4] OUT_COUNT, [3:0] OUT_BASE |
+| 0x3 | OUTCFG | [9] OUT_PHASE, [8:4] OUT_COUNT, [3:0] OUT_BASE. OUT_PHASE = 1: the engine's pins and directions change half a tick after the instruction instead of at once. With RX_SYNC the ticks sit mid-bit, so a pin write lands on the bit boundary of the received clock (used by `can_rx` for the ACK slot). 0 (reset) keeps the old timing exactly |
 | 0x4 | SETCFG | [15:7] line coder (see 06 Line coder), [6:4] SET_COUNT, [3:0] SET_BASE |
 | 0x5 | SIDECFG | [6] SIDE_DIR, [5:4] SIDE_COUNT, [3:0] SIDE_BASE |
 | 0x6 | INCFG | [7:4] JMP_PIN, [3:0] IN_BASE |

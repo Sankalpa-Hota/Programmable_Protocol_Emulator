@@ -30,6 +30,7 @@
 ~000001     input  wire [5:0]  start_pc,
 ~000010     input  wire [3:0]  out_base,
 ~000001     input  wire [4:0]  out_count,
+%000000     input  wire        out_phase,    // pins change half a tick after the instruction (bit boundary with RX_SYNC)
 ~000007     input  wire [3:0]  set_base,
 ~000006     input  wire [2:0]  set_count,
 ~000002     input  wire [3:0]  side_base,
@@ -62,7 +63,7 @@
             // pins
 ~178624     input  wire [15:0] pins_in,
 ~001888     output wire [15:0] pins_out,
-~000222     output reg  [15:0] pins_dir,
+~000222     output wire [15:0] pins_dir,
         
             // shared IRQ flags
 ~000032     input  wire [7:0]  irq_in,
@@ -160,6 +161,8 @@
  004458   reg        ev_last;              // event pin level at the previous clock
  000041   reg        ev_arm;               // event vector armed (one-shot)
 ~000101   reg [15:0] pins_out_r;           // pin values written by instructions and side-set
+~000222   reg [15:0] pins_dir_r;           // pin directions written by instructions and side-set
+%000000   reg [15:0] po_q, pd_q;           // pin values and directions as driven, with OUT_PHASE
  000225   reg [5:0]  bptr;                 // packet buffer pointer
  000567   reg        bmoved;               // the pointer changed at the last clock edge: buf_q is not yet its word
  000567   reg        bmoved2;              // ... or at the edge before (the top level captures the word one clock later)
@@ -418,8 +421,8 @@
  2841208     nx_isr         = isr;
  2841208     nx_isr_cnt     = isr_cnt;
  2841208     nx_pout        = pins_out_r;
- 2841208     nx_pdir        = pins_dir;
- 2841208     side_pdir      = pins_dir;
+ 2841208     nx_pdir        = pins_dir_r;
+ 2841208     side_pdir      = pins_dir_r;
  2841208     nx_crc         = crc;
  2841208     crc_load       = 1'b0;
  2841208     crc_load_bits  = 16'd0;
@@ -488,7 +491,7 @@
         
  2626056     if (exec) begin
               // side-set is applied every time the instruction is tried
- 215152       side_res = put_bits(side_dir ? pins_dir : pins_out_r, {13'd0, side_val}, side_base, {3'd0, side_count});
+ 215152       side_res = put_bits(side_dir ? pins_dir_r : pins_out_r, {13'd0, side_val}, side_base, {3'd0, side_count});
  213595       if (side_dir) side_pdir = side_res;
  213595       else          nx_pout   = side_res;
  215152       nx_pdir = side_pdir;
@@ -865,7 +868,20 @@
 ~000080   wire [15:0] cm0 = 16'd1 << out_base;
 ~000788   wire [15:0] cm1 = tx_diff_e ? (16'd1 << (out_base + 4'd1)) : 16'd0;
           // the coder owns its pins from its first bit until a raw pin write (so SET can make USB SE0 or J)
- 372076   assign pins_out = (tx_on && coder_own) ? ((pins_out_r & ~(cm0 | cm1)) | (coder_lvl ? cm0 : cm1)) : pins_out_r;
+~372076   wire [15:0] pins_out_c = (tx_on && coder_own) ? ((pins_out_r & ~(cm0 | cm1)) | (coder_lvl ? cm0 : cm1)) : pins_out_r;
+        
+          // Output phase (OUT_PHASE). The pins take the new values only when the divider is half a tick past the
+          // instruction. With RX_SYNC the ticks sit mid-bit, so this is the bit boundary of the received clock: a
+          // receiver can answer in a bit slot (CAN ACK) from the slot's start. Off (the default), the registers are
+          // not clocked and the pins follow the engine directly, as before.
+        `ifdef BUG_OUT_PHASE_EVERY_CLOCK
+          wire        ph_half  = 1'b1;                                         // planted bug: no half-tick wait
+        `else
+ 043413   wire        ph_half  = (div_cnt == {2'b0, clkdiv[15:1]});
+        `endif
+ 000080   wire        en_pin   = !rst_n || (out_phase && (!enable || restart || ph_half));
+~390026   assign pins_out = out_phase ? po_q : pins_out_c;
+~224031   assign pins_dir = out_phase ? pd_q : pins_dir_r;
         
           // ------------------------------------------------------------------
           // registers
@@ -885,13 +901,14 @@
  000114   wire en_txc = !rst_n || restart || ev_fire || tx_on || line_pend || (coder_lvl != line);   // TX coder
  000114   wire en_rxc = !rst_n || restart || ev_fire || rx_code;              // RX decoder
  000575   wire en_buf = !rst_n || (HAS_PBUF && (restart || bmoved || bmoved2 || (exec && (op == OP_MEM)))); // packet buffer pointer
- 598171   wire gclk_ins, gclk_tmr, gclk_crc, gclk_txc, gclk_rxc, gclk_buf;
+ 598171   wire gclk_ins, gclk_tmr, gclk_crc, gclk_txc, gclk_rxc, gclk_buf, gclk_pin;
           pemu_cg u_cg_ins (.clk(clk), .en(en_ins), .gclk(gclk_ins));
           pemu_cg u_cg_tmr (.clk(clk), .en(en_tmr), .gclk(gclk_tmr));
           pemu_cg u_cg_crc (.clk(clk), .en(en_crc), .gclk(gclk_crc));
           pemu_cg u_cg_txc (.clk(clk), .en(en_txc), .gclk(gclk_txc));
           pemu_cg u_cg_rxc (.clk(clk), .en(en_rxc), .gclk(gclk_rxc));
           pemu_cg u_cg_buf (.clk(clk), .en(en_buf), .gclk(gclk_buf));
+          pemu_cg u_cg_pin (.clk(clk), .en(en_pin), .gclk(gclk_pin));
         
           // always clocked: four 1-bit flags
  2841128   always @(posedge clk) begin
@@ -936,7 +953,7 @@
  000400       irq_waiting <= 1'b0;
  000400       stall_q     <= 1'b0;
  000400       pins_out_r  <= 16'd0;
- 000400       pins_dir    <= 16'd0;
+ 000400       pins_dir_r  <= 16'd0;
  000029     end else if (restart) begin
  000029       pc          <= start_pc;
  000029       x           <= 16'd0;
@@ -949,7 +966,7 @@
  000029       last_pins   <= pins_in;
  000029       irq_waiting <= 1'b0;
  000029       stall_q     <= 1'b0;
- 000029       pins_dir    <= own;
+ 000029       pins_dir_r  <= own;
  000019     end else if (ev_fire) begin
               // pin-event vector: resynchronise to the vector, like a restart that keeps the data
  000019       pc          <= ev_pc;
@@ -971,7 +988,7 @@
         `endif
  215149         irq_waiting <= nx_irq_waiting;
  215149         stall_q     <= !done;
- 215149         pins_dir    <= nx_pdir;                // equals side_pdir while stalled: direction writes only come with done
+ 215149         pins_dir_r  <= nx_pdir;                // equals side_pdir while stalled: direction writes only come with done
  189570         if (done) begin
  025579           pc       <= nx_pc;
  025579           x        <= nx_x;
@@ -1130,6 +1147,17 @@
           end
         
           // packet buffer pointer: clocked only around MEM instructions
+          // output phase registers: clocked only with OUT_PHASE (see above)
+~000400   always @(posedge gclk_pin) if (`PEMU_CG_ON(en_pin)) begin
+~000400     if (!rst_n) begin
+ 000400       po_q <= 16'd0;
+ 000400       pd_q <= 16'd0;
+%000000     end else begin
+%000000       po_q <= pins_out_c;
+%000000       pd_q <= pins_dir_r;
+            end
+          end
+        
 ~002029   always @(posedge gclk_buf) if (`PEMU_CG_ON(en_buf)) begin
  001600     if (!rst_n || restart) begin
  000429       bptr    <= 6'd0;

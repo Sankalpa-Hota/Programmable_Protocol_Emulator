@@ -38,7 +38,7 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 |---|---|---|
 | Public repo link | GitHub, public | done |
 | RTL | `src/` | done |
-| Tests | `tb/` (cocotb: block, engine, chip and system levels, 126 runs), `uvm/` (UVM benches), `formal/`, `test/` (template test, also used for gate level) | done: cocotb 126 runs (including 11 protocol checks, the PS/2 host and a JTAG data register test), UVM 7 benches (147 of 147 runs pass), formal 8 items |
+| Tests | `tb/` (cocotb: block, engine, chip and system levels, 139 runs), `uvm/` (UVM benches), `formal/`, `test/` (template test, also used for gate level) | done: cocotb 139 runs (including 11 protocol checks, the PS/2 host and a JTAG data register test), UVM 7 benches (147 of 147 runs pass), formal 8 items |
 | Passing GDS / precheck from the Tiny Tapeout flow | Final build (GitHub run 43494829944), confirmed on `main` (run 43694980556, commit `f505ecc`): GDS, precheck (all checks), gate-level test and LVS pass, setup +1.155 ns and hold +0.075 ns worst slack; reports in `results/` | done |
 | Architecture and instruction set documentation | 01 Architecture, 02 Instruction set and the per-block documents, built into PDFs | done |
 | Assembler or toolchain with example programs | `sw/pemu/asm.py`, reference model `sw/pemu/iss.py`, 33 example programs in `sw/examples/` | done |
@@ -56,7 +56,7 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 | Stretch: low-speed USB and 10 Mbit Ethernet, with line coding, CRC and clock recovery on chip | USB send and receive, 10BASE-T full frames both ways (packet buffer, Manchester receive), checked against independent models (19) | done |
 | Unique capabilities | Line coder in every engine, edge-timed Manchester receive, CRC width from the polynomial, packet buffer by SRAM lending, pin-event vector, cycle timer (01) | done |
 | What we do differently from RP2040 PIO, TI PRU, NXP FlexIO and XMOS | 01 Architecture, prior work | done |
-| Design and verification quality: formal, constrained random | Reference model compared every clock, constrained random, functional and code coverage, planted bugs, standards-based protocol models, formal equivalence, UVM benches, formal properties, gate-level runs of every UVM bench (11) | done: UVM with DPI-C reference model, functional and code coverage, 25 planted bugs caught, formal proofs, 147 of 147 UVM runs on gates |
+| Design and verification quality: formal, constrained random | Reference model compared every clock, constrained random, functional and code coverage, planted bugs, standards-based protocol models, formal equivalence, UVM benches, formal properties, gate-level runs of every UVM bench (11) | done: UVM with DPI-C reference model, functional and code coverage, 26 planted bugs caught, formal proofs, 147 of 147 UVM runs on gates |
 | Run synthesis early, check mapped cell area, leave room for clock tree and routing | Yosys area studies and the flow runs (14, 17) | done |
 | SRAM may be more area-efficient for instruction memory | Evaluated against flip-flops in the area study: four 64 x 16 SRAM macros, 27% smaller and 4x the memory (D4 in 12 Design decisions) | done |
 | Gate-level simulation strongly recommended | The `gl_test` job runs `test/` on the routed netlist: both tests pass (`main` run 43694980556, `results/gl/results.xml`). All seven UVM benches also run on gates: 147 of 147 runs pass (`results/gls/`, 11 section 10) | done |

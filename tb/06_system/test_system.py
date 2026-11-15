@@ -8,7 +8,7 @@ from cocotb.triggers import Timer, ClockCycles
 
 from pemu_tb import setup, EventWave, Coverage, Checker, to_int
 from chip import Chip, REG_IRQ, REG_STATUS, REG_CMD
-from protocols import (Ps2Device, Par8Device, Par8Camera, Par8ReadyDevice, SwdTarget, swd_request, parity32, OneWireDevice, crc8_maxim, CanMonitor, can_send, can_crc15, eth10_send, Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
+from protocols import (can_ack_window, Ps2Device, Par8Device, Par8Camera, Par8ReadyDevice, SwdTarget, swd_request, parity32, OneWireDevice, crc8_maxim, CanMonitor, can_send, can_crc15, eth10_send, Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
                        ps2_device_send, Ws2812Monitor, JtagTap)
 from pemu.iss import Config
 from pemu.library import (load_example, clkdiv_for, clkdiv_frac_for, i2c_start, i2c_rstart, i2c_stop, i2c_write, i2c_read,
@@ -27,7 +27,7 @@ BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "usb_ls_
         "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
         "jtag_idcode", "jtag_bypass",
         "par8_write", "par8_read", "par8_bus_turnaround", "can_tx_ack", "can_tx_stuffing", "can_tx_noack",
-        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast", "par8_ready_wait", "par8_ready_back_to_back", "swd_read", "swd_write_read", "onewire_presence", "onewire_no_device", "onewire_write_read", "jtag_user_dr", "ps2_host_rx", "ps2_host_reset", "ps2_host_leds", "concurrent_four_protocols"]
+        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast", "par8_ready_wait", "par8_ready_back_to_back", "swd_read", "swd_write_read", "onewire_presence", "onewire_no_device", "onewire_write_read", "jtag_user_dr", "ps2_host_rx", "ps2_host_reset", "ps2_host_leds", "concurrent_four_protocols", "can_rx_ack_full_slot"]
 
 # engine pin assignment used by the system tests
 TX, RX = 9, 11              # uo[1], ui[3]
@@ -1076,15 +1076,15 @@ async def test_can_rx(dut):
     wave = EventWave([("can", lambda: bus.line(CAN_PIN))])
     wave.start()
     prog = load_example("can_rx")
-    await chip.load(0, prog, can_cfg(rx_sync=1, rx_code=1, crc_on_in=1, ev_en=1, ev_pol=0, ev_pin=CAN_PIN, ev_pc=prog.labels["sof"]),
+    await chip.load(0, prog, can_cfg(rx_sync=1, rx_code=1, crc_on_in=1, ev_en=1, ev_pol=0, ev_pin=CAN_PIN, ev_pc=prog.labels["sof"], out_phase=1),
                     own=1 << CAN_PIN, clkdiv=49)
     await chip.start(0b0001)
     await Timer(3000, unit="ns")
     cases = [(0x123, [0x11, 0x22, 0x33], "can_rx"), (0x000, [0x00, 0x00, 0xFF, 0xFF, 0x0F], "can_rx_stuffing"),
              (0x7FF, [0xAA, 0x55, 0x80, 0x01, 0xFE, 0x7F, 0x00, 0xFF], "can_rx_stuffing"), (0x2A5, [], "can_rx")]
     for ident, data, bin_ in cases:
-        acks = []
-        sender = cocotb.start_soon(can_send(bus, CAN_PIN, ident, data, CAN_BITRATE, acks))
+        acks, prof = [], []
+        sender = cocotb.start_soon(can_send(bus, CAN_PIN, ident, data, CAN_BITRATE, acks, prof))
         got = await chip.pop_wait(0, can_rx_words(len(data)))
         await sender
         if len(got) < can_rx_words(len(data)):
@@ -1093,6 +1093,10 @@ async def test_can_rx(dut):
         rid, rdata, crc = can_rx_unpack(got)
         chk.check("frame 0x%03X received" % ident, (rid, rdata, crc), (ident, data, 0))
         chk.check("frame 0x%03X acknowledged" % ident, acks, [True])
+        first, last, robust = can_ack_window(prof)
+        dut._log.info("frame 0x%03X: ACK dominant from %s to %s of the slot" % (ident, first, last))
+        chk.check("frame 0x%03X: ACK right at every sample point (50-90%%), one bit long" % ident, robust, True)
+        cov.hit("can_rx_ack_full_slot", robust)
         cov.hit(bin_, (rid, rdata, crc) == (ident, data, 0) and acks == [True])
     await end_can_rx_bad_crc(chip, bus, chk, cov)
     await chip.stop(0b0001)

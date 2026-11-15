@@ -111,7 +111,7 @@ python -m pemu sim examples/tutorial_pulse_tx.pasm --cfg set_base=0,set_count=1,
 | Independent checks | Protocol devices are modelled from their standards: UART, SPI, I2C EEPROM, JTAG TAP, PS/2, WS2812, USB, 10BASE-T, a parallel bus device, a CAN node, an SW-DP and a 1-Wire device. CRCs are checked against published values. |
 | Beyond the core set | The system bench has 28 protocol tests. Eleven of them show protocols the chip has no special support for: an 8-bit parallel bus (write with WR strobe, read with RD strobe, write then read back on one bidirectional bus, capture with a pixel clock and line sync, and a writer that waits for READY), CAN-style frames in both directions (stuffing after five equal bits, CRC-15, ACK in the ACK slot) with arbitration loss and win, plain NRZ between two engines, SWD register write and read, and 1-Wire reset, presence, write and read. All pass on the same RTL. |
 | Error cases | UART framing errors, USB packets with a bad CRC, Ethernet frames with a bad frame check, I2C NACK, aborted SPI frames, FIFO overflow and underflow |
-| Planted bugs | 25 deliberate bugs. Each one must make a test fail, and all are caught. |
+| Planted bugs | 26 deliberate bugs. Each one must make a test fail, and all are caught. |
 | UVM (SystemVerilog, Verilator) | Seven benches from FIFO to the whole chip, a superset of the cocotb flow. The reference model runs inside UVM through a DPI-C bridge. Functional and code coverage per bench. Logs in `uvm/*/logs`. |
 | Formal (Yosys, SMT) | FIFO, host SPI, clock gate, packet buffer and engine properties proven by induction; clock gating and known state after reset checked with bounded miters; 39 reachability covers |
 | Gate level | The template test runs on the routed netlist on every build, and all seven UVM benches run on gates (147 of 147 pass, [results/gls](results/gls/README.md)) |
@@ -138,7 +138,7 @@ An 8-bit bus with its strobes fits. A 16-bit bus does not, while the host port u
 | 02 Synchronizer | 1 x 3 | 3/3 | 100% (8 bins) | 100% / 100% / 99.0% | 1/1 |
 | 03 Host SPI | 2 x 3 | 6/6 | 100% (23 bins) | 96.2% / 98.1% / 99.0% | 4/4 |
 | 04 Memory + clock gate | 1 x 3 | 3/3 | 100% (9 bins) | 100% / 100% / 100% | none planted |
-| 05 Engine | 24 tests, up to 8 seeds | 82/82 | 100% (128 bins) | 99.2% / 93.0% / 91.3% | 18/18 |
+| 05 Engine | 24 tests, up to 8 seeds | 82/82 | 100% (128 bins) | 100% / 92.5% / 93.1% | 19/19 |
 | 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 96.2% / 78.8% / 85.4% | none planted |
 | 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 89.6% / 90.2% / 66.7% | none planted |
 

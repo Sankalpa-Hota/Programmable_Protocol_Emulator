@@ -27,7 +27,7 @@ class Obs:
         c.clkdiv = r[0]
         c.wrap_top, c.wrap_bot = r[1] >> 6, r[1] & 63
         c.start, c.clkfrac = r[2] & 63, r[2] >> 6
-        c.out_count, c.out_base = r[3] >> 4, r[3] & 15
+        c.out_phase, c.out_count, c.out_base = (r[3] >> 9) & 1, (r[3] >> 4) & 31, r[3] & 15
         s = r[4]
         c.set_count, c.set_base = (s >> 4) & 7, s & 15
         c.tx_mode, c.tx_diff, c.stuff_n = (s >> 7) & 3, (s >> 9) & 1, (s >> 10) & 7

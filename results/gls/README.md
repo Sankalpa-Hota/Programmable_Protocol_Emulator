@@ -2,6 +2,8 @@
 
 Every UVM bench was run again on gates instead of RTL. These results are kept apart from the RTL results in `../uvm/`.
 
+**Netlist version.** These runs use the netlist of commit `f505ecc`, before the `OUT_PHASE` option was added for the CAN ACK (issue I9). They will be repeated on the netlist of the next GDS run.
+
 ## Result
 
 | Bench | Gate-level view | Runs | Pass | Coverage |

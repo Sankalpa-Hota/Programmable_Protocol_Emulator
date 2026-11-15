@@ -33,17 +33,17 @@
 809960.00ns INFO     cocotb.tb_host                     checks=3 errors=3
 809960.00ns WARNING  cocotb.Test test_abort.test_abort  3 mismatches
                                                         assert 3 == 0
-                                                         +  where 3 = <pemu_tb.Checker object at 0x10bf030d0>.errors
+                                                         +  where 3 = <pemu_tb.Checker object at 0x10b9f2fd0>.errors
                                                         Traceback (most recent call last):
-                                                          File "./tb/04_host_spi/test_host_spi.py", line 218, in test_abort
+                                                          File "./tb/04_host_spi/test_host_spi.py", line 220, in test_abort
                                                             b.finish()
-                                                          File "./tb/04_host_spi/test_host_spi.py", line 138, in finish
+                                                          File "./tb/04_host_spi/test_host_spi.py", line 140, in finish
                                                             self.chk.finish()
                                                           File "./tb/common/pemu_tb.py", line 123, in finish
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 3 mismatches
                                                         assert 3 == 0
-                                                         +  where 3 = <pemu_tb.Checker object at 0x10bf030d0>.errors
+                                                         +  where 3 = <pemu_tb.Checker object at 0x10b9f2fd0>.errors
 809960.00ns WARNING  cocotb.regression                  test_host_spi.test_abort failed
 809960.00ns INFO     cocotb.regression                  running test_host_spi.test_random (6/6)
                                                             Random command mix at random SCK speeds.
@@ -53,14 +53,14 @@
 1301830.00ns INFO     cocotb.regression                  ********************************************************************************************
                                                          ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                          ********************************************************************************************
-                                                         ** test_host_spi.test_regs              PASS       39670.00           0.31     126686.71  **
-                                                         ** test_host_spi.test_imem              PASS      677855.00           4.91     138090.44  **
-                                                         ** test_host_spi.test_fifos             PASS       58520.00           0.45     131390.75  **
-                                                         ** test_host_spi.test_pop_no_overread   PASS       13540.00           0.12     114736.23  **
-                                                         ** test_host_spi.test_abort             FAIL       20375.00           0.17     121055.58  **
-                                                         ** test_host_spi.test_random            PASS      491870.00           3.49     140920.89  **
+                                                         ** test_host_spi.test_regs              PASS       39670.00           0.15     255973.72  **
+                                                         ** test_host_spi.test_imem              PASS      677855.00           2.47     274615.23  **
+                                                         ** test_host_spi.test_fifos             PASS       58520.00           0.22     265021.73  **
+                                                         ** test_host_spi.test_pop_no_overread   PASS       13540.00           0.06     227303.52  **
+                                                         ** test_host_spi.test_abort             FAIL       20375.00           0.09     237100.78  **
+                                                         ** test_host_spi.test_random            PASS      491870.00           1.75     280832.24  **
                                                          ********************************************************************************************
-                                                         ** TESTS=6 PASS=5 FAIL=1 SKIP=0                  1301830.00           9.45     137725.64  **
+                                                         ** TESTS=6 PASS=5 FAIL=1 SKIP=0                  1301830.00           4.75     274338.14  **
                                                          ********************************************************************************************
 make[2]: *** [results_bug.xml] Error 1
 make[1]: *** [sim] Error 2

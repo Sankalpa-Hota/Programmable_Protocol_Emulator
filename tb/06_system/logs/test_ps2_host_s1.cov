@@ -71,5 +71,7 @@
  "jtag_user_dr": 0,
  "ps2_host_rx": 1,
  "ps2_host_reset": 1,
- "ps2_host_leds": 1
+ "ps2_host_leds": 1,
+ "concurrent_four_protocols": 0,
+ "can_rx_ack_full_slot": 0
 }

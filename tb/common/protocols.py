@@ -890,22 +890,46 @@ def can_stuff(bits):
     return out
 
 
-async def can_send(bus, pin, ident, data, bitrate=1e6, result=None):
+async def can_send(bus, pin, ident, data, bitrate=1e6, result=None, profile=None):
     """Send one data frame as the other node on a wired-AND bus (dominant = pull low). Records in result
-    whether the ACK slot was dominant at its sample point (75 percent of the bit)."""
+    whether the ACK slot was dominant at its sample point (75 percent of the bit). With profile (a list), it
+    also records the bus level every 2 percent of a bit through the CRC delimiter, the ACK slot and the ACK
+    delimiter: profile[k] is the level at (k / 50) bits from the start of the CRC delimiter."""
     bit_ns = 1e9 / bitrate
     for b in can_stuff(can_frame_bits(ident, data)):
         bus.pull_low(pin, b == 0)
         await Timer(int(bit_ns), unit="ns")
     bus.pull_low(pin, False)                        # CRC delimiter
-    await Timer(int(bit_ns), unit="ns")
-    await Timer(int(bit_ns * 0.75), unit="ns")      # ACK slot: sample
-    acked = bus.line(pin) == 0
-    await Timer(int(bit_ns * 0.25), unit="ns")
-    await Timer(int(bit_ns * 10), unit="ns")        # ACK delimiter, EOF, intermission
+    if profile is None:
+        await Timer(int(bit_ns), unit="ns")
+        await Timer(int(bit_ns * 0.75), unit="ns")  # ACK slot: sample
+        acked = bus.line(pin) == 0
+        await Timer(int(bit_ns * 0.25), unit="ns")
+    else:
+        step = bit_ns / 50
+        for k in range(150):                        # CRC delimiter, ACK slot, ACK delimiter
+            profile.append(bus.line(pin))
+            await Timer(int(round((k + 1) * step) - round(k * step)), unit="ns")
+        acked = profile[50 + 37] == 0               # 75 percent of the ACK slot
+    await Timer(int(bit_ns * (10 if profile is None else 9)), unit="ns")   # (rest of) ACK delimiter, EOF, intermission
     if result is not None:
         result.append(acked)
     return acked
+
+
+def can_ack_window(profile):
+    """From a can_send profile: (first, last) dominant sample in the ACK slot as fractions of the bit, and
+    whether every other node reads the ACK right: dominant at every sample point a node may use (50 to 90
+    percent of the bit) in the ACK slot, recessive there in the CRC and ACK delimiters, and one pulse of
+    one bit within 20 percent."""
+    slot = profile[50:100]
+    dom = [k for k, v in enumerate(slot) if v == 0]
+    first, last = (dom[0] / 50, (dom[-1] + 1) / 50) if dom else (None, None)
+    run = [k for k, v in enumerate(profile) if v == 0]
+    one_pulse = bool(run) and run == list(range(run[0], run[-1] + 1)) and 40 <= len(run) <= 60
+    ok = (one_pulse and all(v == 0 for v in slot[25:45]) and all(v == 1 for v in profile[25:45])
+          and all(v == 1 for v in profile[125:145]))
+    return first, last, ok
 
 
 class CanMonitor:

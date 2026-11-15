@@ -29,7 +29,7 @@
             parameter CLKDIV_WIDTH   = 16
         ) (
  108464     input  wire [7:0] ui_in,    // Dedicated inputs
- 003909     output wire [7:0] uo_out,   // Dedicated outputs
+ 003916     output wire [7:0] uo_out,   // Dedicated outputs
  000015     input  wire [7:0] uio_in,   // IOs: Input path
  000028     output wire [7:0] uio_out,  // IOs: Output path
  000015     output wire [7:0] uio_oe,   // IOs: Enable path (active high: 0=input, 1=output)
@@ -67,7 +67,7 @@
 ~000010   wire [63:0] rx_rdata;
  000036   wire [3:0]  rx_empty;
  000064   wire        host_err_set;
- 003909   wire        miso;
+ 003916   wire        miso;
         
  000024   reg  [3:0]  en;                       // engine enables (CTRL register)
  003518   wire [15:0] imem_q [0:NE-1];          // each engine's program memory output
@@ -268,16 +268,16 @@
  000015   reg [15:0] pin_dir;
 ~000013   reg [15:0] pin_own;
           integer p, e;
- 132679   always @* begin
- 132679     pin_val = 16'd0;
- 132679     pin_dir = 16'd0;
- 132679     pin_own = 16'd0;
- 2122864     for (p = 0; p < 16; p = p + 1) begin
- 8491456       for (e = 0; e < NE; e = e + 1) begin
- 5970850         if (e_own[e][p]) begin
- 2520606           pin_val[p] = e_pout[e][p];
- 2520606           pin_dir[p] = e_pdir[e][p];
- 2520606           pin_own[p] = 1'b1;
+ 137755   always @* begin
+ 137755     pin_val = 16'd0;
+ 137755     pin_dir = 16'd0;
+ 137755     pin_own = 16'd0;
+ 2204080     for (p = 0; p < 16; p = p + 1) begin
+ 8816320       for (e = 0; e < NE; e = e + 1) begin
+ 6262218         if (e_own[e][p]) begin
+ 2554102           pin_val[p] = e_pout[e][p];
+ 2554102           pin_dir[p] = e_pdir[e][p];
+ 2554102           pin_own[p] = 1'b1;
                 end
               end
             end

@@ -29,6 +29,7 @@ module pemu_engine #(
     input  wire [5:0]  start_pc,
     input  wire [3:0]  out_base,
     input  wire [4:0]  out_count,
+    input  wire        out_phase,    // pins change half a tick after the instruction (bit boundary with RX_SYNC)
     input  wire [3:0]  set_base,
     input  wire [2:0]  set_count,
     input  wire [3:0]  side_base,
@@ -61,7 +62,7 @@ module pemu_engine #(
     // pins
     input  wire [15:0] pins_in,
     output wire [15:0] pins_out,
-    output reg  [15:0] pins_dir,
+    output wire [15:0] pins_dir,
 
     // shared IRQ flags
     input  wire [7:0]  irq_in,
@@ -159,6 +160,8 @@ module pemu_engine #(
   reg        ev_last;              // event pin level at the previous clock
   reg        ev_arm;               // event vector armed (one-shot)
   reg [15:0] pins_out_r;           // pin values written by instructions and side-set
+  reg [15:0] pins_dir_r;           // pin directions written by instructions and side-set
+  reg [15:0] po_q, pd_q;           // pin values and directions as driven, with OUT_PHASE
   reg [5:0]  bptr;                 // packet buffer pointer
   reg        bmoved;               // the pointer changed at the last clock edge: buf_q is not yet its word
   reg        bmoved2;              // ... or at the edge before (the top level captures the word one clock later)
@@ -417,8 +420,8 @@ module pemu_engine #(
     nx_isr         = isr;
     nx_isr_cnt     = isr_cnt;
     nx_pout        = pins_out_r;
-    nx_pdir        = pins_dir;
-    side_pdir      = pins_dir;
+    nx_pdir        = pins_dir_r;
+    side_pdir      = pins_dir_r;
     nx_crc         = crc;
     crc_load       = 1'b0;
     crc_load_bits  = 16'd0;
@@ -487,7 +490,7 @@ module pemu_engine #(
 
     if (exec) begin
       // side-set is applied every time the instruction is tried
-      side_res = put_bits(side_dir ? pins_dir : pins_out_r, {13'd0, side_val}, side_base, {3'd0, side_count});
+      side_res = put_bits(side_dir ? pins_dir_r : pins_out_r, {13'd0, side_val}, side_base, {3'd0, side_count});
       if (side_dir) side_pdir = side_res;
       else          nx_pout   = side_res;
       nx_pdir = side_pdir;
@@ -864,7 +867,20 @@ module pemu_engine #(
   wire [15:0] cm0 = 16'd1 << out_base;
   wire [15:0] cm1 = tx_diff_e ? (16'd1 << (out_base + 4'd1)) : 16'd0;
   // the coder owns its pins from its first bit until a raw pin write (so SET can make USB SE0 or J)
-  assign pins_out = (tx_on && coder_own) ? ((pins_out_r & ~(cm0 | cm1)) | (coder_lvl ? cm0 : cm1)) : pins_out_r;
+  wire [15:0] pins_out_c = (tx_on && coder_own) ? ((pins_out_r & ~(cm0 | cm1)) | (coder_lvl ? cm0 : cm1)) : pins_out_r;
+
+  // Output phase (OUT_PHASE). The pins take the new values only when the divider is half a tick past the
+  // instruction. With RX_SYNC the ticks sit mid-bit, so this is the bit boundary of the received clock: a
+  // receiver can answer in a bit slot (CAN ACK) from the slot's start. Off (the default), the registers are
+  // not clocked and the pins follow the engine directly, as before.
+`ifdef BUG_OUT_PHASE_EVERY_CLOCK
+  wire        ph_half  = 1'b1;                                         // planted bug: no half-tick wait
+`else
+  wire        ph_half  = (div_cnt == {2'b0, clkdiv[15:1]});
+`endif
+  wire        en_pin   = !rst_n || (out_phase && (!enable || restart || ph_half));
+  assign pins_out = out_phase ? po_q : pins_out_c;
+  assign pins_dir = out_phase ? pd_q : pins_dir_r;
 
   // ------------------------------------------------------------------
   // registers
@@ -884,13 +900,14 @@ module pemu_engine #(
   wire en_txc = !rst_n || restart || ev_fire || tx_on || line_pend || (coder_lvl != line);   // TX coder
   wire en_rxc = !rst_n || restart || ev_fire || rx_code;              // RX decoder
   wire en_buf = !rst_n || (HAS_PBUF && (restart || bmoved || bmoved2 || (exec && (op == OP_MEM)))); // packet buffer pointer
-  wire gclk_ins, gclk_tmr, gclk_crc, gclk_txc, gclk_rxc, gclk_buf;
+  wire gclk_ins, gclk_tmr, gclk_crc, gclk_txc, gclk_rxc, gclk_buf, gclk_pin;
   pemu_cg u_cg_ins (.clk(clk), .en(en_ins), .gclk(gclk_ins));
   pemu_cg u_cg_tmr (.clk(clk), .en(en_tmr), .gclk(gclk_tmr));
   pemu_cg u_cg_crc (.clk(clk), .en(en_crc), .gclk(gclk_crc));
   pemu_cg u_cg_txc (.clk(clk), .en(en_txc), .gclk(gclk_txc));
   pemu_cg u_cg_rxc (.clk(clk), .en(en_rxc), .gclk(gclk_rxc));
   pemu_cg u_cg_buf (.clk(clk), .en(en_buf), .gclk(gclk_buf));
+  pemu_cg u_cg_pin (.clk(clk), .en(en_pin), .gclk(gclk_pin));
 
   // always clocked: four 1-bit flags
   always @(posedge clk) begin
@@ -935,7 +952,7 @@ module pemu_engine #(
       irq_waiting <= 1'b0;
       stall_q     <= 1'b0;
       pins_out_r  <= 16'd0;
-      pins_dir    <= 16'd0;
+      pins_dir_r  <= 16'd0;
     end else if (restart) begin
       pc          <= start_pc;
       x           <= 16'd0;
@@ -948,7 +965,7 @@ module pemu_engine #(
       last_pins   <= pins_in;
       irq_waiting <= 1'b0;
       stall_q     <= 1'b0;
-      pins_dir    <= own;
+      pins_dir_r  <= own;
     end else if (ev_fire) begin
       // pin-event vector: resynchronise to the vector, like a restart that keeps the data
       pc          <= ev_pc;
@@ -970,7 +987,7 @@ module pemu_engine #(
 `endif
         irq_waiting <= nx_irq_waiting;
         stall_q     <= !done;
-        pins_dir    <= nx_pdir;                // equals side_pdir while stalled: direction writes only come with done
+        pins_dir_r  <= nx_pdir;                // equals side_pdir while stalled: direction writes only come with done
         if (done) begin
           pc       <= nx_pc;
           x        <= nx_x;
@@ -1129,6 +1146,17 @@ module pemu_engine #(
   end
 
   // packet buffer pointer: clocked only around MEM instructions
+  // output phase registers: clocked only with OUT_PHASE (see above)
+  always @(posedge gclk_pin) if (`PEMU_CG_ON(en_pin)) begin
+    if (!rst_n) begin
+      po_q <= 16'd0;
+      pd_q <= 16'd0;
+    end else begin
+      po_q <= pins_out_c;
+      pd_q <= pins_dir_r;
+    end
+  end
+
   always @(posedge gclk_buf) if (`PEMU_CG_ON(en_buf)) begin
     if (!rst_n || restart) begin
       bptr    <= 6'd0;
