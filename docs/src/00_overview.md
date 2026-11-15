@@ -77,9 +77,9 @@ Every protocol below is a program in `sw/examples/`. Each passes in the system b
 | SPI | controller | modes 0, 1, 2, 3 at 2.5 MHz SCK | `spi_controller_mode0.pasm` to `mode3` (13 words each) |
 | SPI | target (the chip is the device) | mode 0, 1 MHz SCK, frame abort by CS | `spi_target_mode0.pasm` |
 | I2C | controller, open drain | 100 kHz and 400 kHz, clock stretching, repeated START, NACK | `i2c_controller.pasm` (44 words) |
-| PS/2 | receiver, clocked by the device | | `ps2_rx.pasm` |
+| PS/2 | receiver, and host with commands to the device | | `ps2_rx.pasm`, `ps2_host.pasm` |
 | WS2812 LEDs | pulse-width coded output | 800 kbit/s | `ws2812.pasm` |
-| JTAG | TAP driver | reads a device IDCODE | `jtag.pasm` |
+| JTAG | TAP driver | reads the IDCODE, writes and reads a data register | `jtag.pasm` |
 | Low-speed USB | packets out and in: NRZI, bit stuffing, CRC16, EOP | 1.5 Mbit/s, bad CRC detected | `usb_ls_tx.pasm`, `usb_ls_rx.pasm` |
 | 10BASE-T Ethernet | full frames out and in, link pulses, packet buffer | 10 Mbit/s Manchester, bad frame check detected | `eth10_*.pasm` |
 | 8-bit parallel bus | controller: write, read, write then read back, READY handshake | WR and RD strobes, bus turnaround | `par8_write`, `par8_read`, `par8_bus`, `par8_ready` |

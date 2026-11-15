@@ -12,3 +12,6 @@ P4 par8_capture PASS  (11 checks) 8-bit capture on rising PCLK while HSYNC is hi
 P5 par8_ready   PASS  (4 checks)  parallel writer holds each byte until READY, then strobes once
 S1 swd          PASS  (13 checks) SWD DPIDR read, write and read back of 4 values, ACK and turnaround
 W1 onewire      PASS  (9 checks)  1-Wire reset and presence, byte write and read, CRC-8, standard slot timing
+
+K1 ps2_host     PASS  (9 checks)  PS/2 host both directions: 3 scancodes in, reset and set-LED commands out with ACK, keyboard model checks inhibit time, parity, stop
+J1 jtag_user_dr PASS  (2 checks)  JTAG 16-bit user data register: three scans, each reads the value written by the one before

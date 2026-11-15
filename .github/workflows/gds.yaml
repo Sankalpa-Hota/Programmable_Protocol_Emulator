@@ -25,6 +25,7 @@ jobs:
       # a plain git fetch even when the Actions log / artifact download service is unavailable.
       - name: Diagnostics summary
         if: always()
+        continue-on-error: true   # the diagnostics push is best effort; branch rules may reject it
         shell: bash
         run: |
           set +e

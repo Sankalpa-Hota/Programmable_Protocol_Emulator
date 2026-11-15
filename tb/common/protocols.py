@@ -475,8 +475,8 @@ class Ws2812Monitor:
 
 
 class JtagTap:
-    """IEEE 1149.1 TAP controller model with a 4-bit IR. IDCODE (0b0001, selected after reset) and
-    BYPASS (0b1111). TDI / TMS are sampled on the rising TCK edge, TDO changes on the falling edge."""
+    """IEEE 1149.1 TAP controller model with a 4-bit IR. IDCODE (0b0001, selected after reset), USER (0b1000,
+    a 16-bit read/write data register: captured on Capture-DR, loaded on Update-DR) and BYPASS (0b1111). TDI / TMS are sampled on the rising TCK edge, TDO changes on the falling edge."""
 
     NEXT = {  # state: (next if TMS=0, next if TMS=1)
         "TLR": ("RTI", "TLR"), "RTI": ("RTI", "SDS"), "SDS": ("CDR", "SIS"), "CDR": ("SDR", "E1D"),
@@ -493,6 +493,7 @@ class JtagTap:
         self.ir_sh = 0
         self.dr = 0
         self.dr_len = 32
+        self.user = 0
         self.trace = []
         bus.drive(tdo, 1)
         self.task = cocotb.start_soon(self._run())
@@ -514,12 +515,16 @@ class JtagTap:
             elif self.state == "CDR":
                 if self.ir == 0b0001:
                     self.dr, self.dr_len = self.idcode, 32
+                elif self.ir == 0b1000:
+                    self.dr, self.dr_len = self.user, 16
                 else:
                     self.dr, self.dr_len = 0, 1           # BYPASS: one-bit register, captures 0
             elif self.state == "CIR":
                 self.ir_sh = 0b0001                       # IR capture value ends in 01
             elif self.state == "UIR":
                 self.ir = self.ir_sh
+            elif self.state == "UDR" and self.ir == 0b1000:
+                self.user = self.dr
             await wait_level(b, self.tck, 0)              # falling edge: update TDO
             if self.state == "SDR":
                 b.drive(self.tdo, self.dr & 1)
@@ -1379,3 +1384,107 @@ class OneWireDevice:
 
 class _Reset(Exception):
     pass
+
+
+class Ps2Device:
+    """PS/2 keyboard on open-drain CLK and DATA. It sends queued scancode frames, and accepts host commands:
+    it checks the inhibit time (at least 100 us), the request to send, the odd parity and the stop bit, then
+    clocks in the frame and drives the ACK bit. Replies: 0xFF reset -> 0xFA 0xAA, 0xED set LEDs -> 0xFA, then
+    the LED byte -> 0xFA. errors: protocol and timing errors. cmds: every byte received from the host."""
+
+    HALF_NS = 30_000                                    # 16.7 kHz clock
+
+    def __init__(self, bus, data, clk):
+        self.bus, self.data, self.clk = bus, data, clk
+        self.queue, self.cmds, self.errors = [], [], []
+        self.leds = None
+        self._want_leds = False
+        self._low_since = None                          # when the host last pulled CLK low
+        self.task = cocotb.start_soon(self._run())
+        self.watch = cocotb.start_soon(self._watch_clk())
+
+    async def _watch_clk(self):
+        while True:
+            host_low = self.bus.line(self.clk) == 0 and self.clk not in self.bus.model_low
+            if host_low and self._low_since is None:
+                self._low_since = cocotb.utils.get_sim_time("ns")
+            elif not host_low:
+                self._low_since = None
+            await Timer(500, unit="ns")
+
+    def send(self, byte, bad_parity=False):
+        self.queue.append((byte, bad_parity))
+
+    def stop(self):
+        self.task.cancel()
+        self.watch.cancel()
+        self.bus.pull_low(self.data, False)
+        self.bus.pull_low(self.clk, False)
+
+    def _set(self, pin, v):
+        self.bus.pull_low(pin, v == 0)
+
+    async def _pulse(self):
+        self._set(self.clk, 0)
+        await Timer(self.HALF_NS, unit="ns")
+        self._set(self.clk, 1)
+
+    async def _send_frame(self, byte, bad_parity):
+        parity = 1 ^ (bin(byte).count("1") & 1) ^ int(bad_parity)
+        for bit in [0] + [(byte >> k) & 1 for k in range(8)] + [parity, 1]:
+            self._set(self.data, bit)
+            await Timer(self.HALF_NS // 2, unit="ns")
+            await self._pulse()
+            await Timer(self.HALF_NS // 2, unit="ns")
+        self._set(self.data, 1)
+        await Timer(2 * self.HALF_NS, unit="ns")
+
+    async def _receive(self):
+        bits = []
+        for _ in range(10):                             # 8 data, parity, stop: sampled on the rising edge
+            await Timer(self.HALF_NS // 2, unit="ns")
+            await self._pulse()
+            bits.append(self.bus.line(self.data))
+            await Timer(self.HALF_NS // 2, unit="ns")
+        byte = sum(b << k for k, b in enumerate(bits[:8]))
+        if bits[8] != 1 ^ (bin(byte).count("1") & 1):
+            self.errors.append("bad parity on host byte 0x%02X" % byte)
+        if bits[9] != 1:
+            self.errors.append("missing stop bit on host byte 0x%02X" % byte)
+        self._set(self.data, 0)                         # ACK
+        await Timer(self.HALF_NS // 2, unit="ns")
+        await self._pulse()
+        await Timer(self.HALF_NS // 2, unit="ns")
+        self._set(self.data, 1)
+        await Timer(2 * self.HALF_NS, unit="ns")
+        return byte
+
+    async def _run(self):
+        b = self.bus
+        while True:
+            if b.line(self.clk) == 0:                   # the host inhibits
+                t0 = self._low_since or cocotb.utils.get_sim_time("ns")
+                await wait_level(b, self.clk, 1)
+                low_ns = cocotb.utils.get_sim_time("ns") - t0
+                if b.line(self.data) != 0:
+                    continue                            # inhibit only, no request to send
+                if low_ns < 100_000:
+                    self.errors.append("inhibit only %d ns before the request to send" % low_ns)
+                byte = await self._receive()
+                self.cmds.append(byte)
+                if self._want_leds:
+                    self.leds, self._want_leds = byte, False
+                    self.queue.insert(0, (0xFA, False))
+                elif byte == 0xFF:
+                    self.queue[:0] = [(0xFA, False), (0xAA, False)]
+                elif byte == 0xED:
+                    self._want_leds = True
+                    self.queue.insert(0, (0xFA, False))
+                else:
+                    self.queue.insert(0, (0xFE, False))  # resend: unknown command
+            elif self.queue and b.line(self.data) == 1:
+                await Timer(50_000, unit="ns")          # idle time before a frame
+                if b.line(self.clk) == 1:
+                    await self._send_frame(*self.queue.pop(0))
+            else:
+                await Timer(1_000, unit="ns")

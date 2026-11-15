@@ -27,6 +27,7 @@ Every test in this document is in `tb/06_system/test_system.py`. It drives the w
 | `spi_target_mode0.pasm` | SPI target (the chip is the device) | 14 | eng 0, MOSI 11, SCK 12, CS 13, MISO 10 | 1 clock | `SpiControllerModel` |
 | `i2c_controller.pasm` | I2C controller, open drain | 44 | eng 0, SDA 4, SCL 5 | 1/8 SCL | `I2cEeprom` |
 | `ps2_rx.pasm` | PS/2 receiver (device clocked) | 5 | eng 2, DATA 11, CLK 12 | 1 clock | `ps2_device_send` |
+| `ps2_host.pasm` | PS/2 host, both directions: frames in, commands out with ACK | 33 | eng 0, DATA 6, CLK 7, open drain | 1 us | `Ps2Device` |
 | `ws2812.pasm` | WS2812 LED data | 4 | eng 3, DIN = pin 15 (`uo[7]`) | 120 ns | `Ws2812Monitor` |
 | `jtag.pasm` | JTAG TAP driver | 2 | eng 0, TDI 0, TMS 1, TCK 2, TDO 3 | 1/4 TCK | `JtagTap` |
 
@@ -670,6 +671,21 @@ data   | 000000111111000000001111
 
 This receiver has no timeout: if a clock pulse were lost, it would stay one bit out of step until the line went quiet and the host noticed bad frames. A real host also uses a timeout, which `MARK` and `TIMER` could provide.
 
+### Host to device: `ps2_host.pasm`
+
+A PS/2 host also sends commands to the keyboard, for example reset (0xFF) or set LEDs (0xED, then the LED byte). The host cannot drive the clock, so it asks the device to clock the bits in:
+
+1. Hold CLK low for at least 100 us (inhibit).
+2. Pull DATA low (start bit) and release CLK. This is the request to send.
+3. The device generates 11 clocks. The host changes DATA while CLK is low and the device samples it on the rising edge: 8 data bits LSB first, odd parity, then the host releases DATA for the stop bit.
+4. On the 11th clock the device pulls DATA low as the ACK.
+
+`ps2_host.pasm` does both directions on one engine. Both lines are open drain, so the program only switches pin directions: a pin set to output drives 0, a released pin is pulled up. In its idle loop it runs `pull noblock` and `jmp !osre`: a word from the host starts a send, otherwise `jmp pin` checks CLK, and a low CLK means the device has started a frame, which is received as in `ps2_rx`. To send, it inverts the OSR (`mov osr, ~osr`) so that `out pindirs, 1` pulls DATA low for a 0 bit, holds CLK low for 31 loops of 4 ticks (124 us at 1 us per tick), makes the request to send, then shifts the 9 bits out one per device clock. After the stop bit it pushes the ACK bit (0 = acknowledged).
+
+Host side: push `byte | parity << 8` with odd parity computed by the host, pop one ACK word, then pop the device's reply frames.
+
+`test_ps2_host` runs against `Ps2Device`, a keyboard model on the open-drain lines. The model checks the inhibit time, the request to send, the parity and the stop bit of every host byte, drives the ACK, and replies: 0xFA and 0xAA to reset, 0xFA to each LED byte. The test receives three scancodes, sends reset and checks the ACK and both replies, then sends 0xED, 0x07 and checks that the model's LEDs are 7 and that it reported no errors. Bins `ps2_host_rx`, `ps2_host_reset`, `ps2_host_leds`.
+
 ## 8. WS2812 LED driver
 
 ### What WS2812 is
@@ -717,7 +733,7 @@ din    | 111111100011100000001110000000
 
 `test_ws2812` sends a frame of 3 LEDs (9 bytes), waits 80 us (latch), then a frame of 1 LED. `Ws2812Monitor` measures every pulse: high 250 to 550 ns is a 0, 650 to 950 ns is a 1, anything else is an error; the bit period must be 650 to 1850 ns; a low over 50 us ends a frame. The test checks both frames byte for byte and that no timing error was recorded. Bin `ws2812`.
 
-## 9. JTAG: IDCODE and BYPASS
+## 9. JTAG: IDCODE, BYPASS and a data register
 
 ### What JTAG is
 
@@ -773,6 +789,8 @@ tdo    | 111111111111111111110011111100
 ### How it was verified
 
 `test_jtag` runs against `JtagTap`, a TAP controller model written from IEEE 1149.1: the 16-state table, a 4-bit IR (IDCODE = 0001 after reset, BYPASS = 1111), TDI and TMS sampled on rising TCK and TDO changed on falling TCK. The test checks the IDCODE 0x1BA00477, then loads BYPASS, shifts the pattern 1, 0, 1, 1, 0, 0, 1, 0 and checks that TDO returns `[0]` followed by the same pattern (one clock of delay). Bins `jtag_idcode`, `jtag_bypass`.
+
+`test_jtag_user_dr` uses a 16-bit user data register in the TAP model (IR = 1000, captured on Capture-DR and loaded on Update-DR). After loading the IR it runs three 16-bit scans writing 0xA5C3, 0x1234 and 0. Each scan reads back the value written by the scan before (0, 0xA5C3, 0x1234), which shows full control of the TAP: instruction load, data write and data read. The program is the same 2-word `jtag.pasm`; only the host sequence changes. Bin `jtag_user_dr`.
 
 ## 10. Parallel bus, CAN-style frames and plain NRZ
 
