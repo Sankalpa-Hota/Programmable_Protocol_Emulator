@@ -1259,3 +1259,123 @@ class SwdTarget:
     def stop(self):
         self.task.cancel()
         self._release()
+
+
+def crc8_maxim(data):
+    """Dallas/Maxim 1-Wire CRC-8 (x^8 + x^5 + x^4 + 1, reflected 0x8C)."""
+    c = 0
+    for b in data:
+        for _ in range(8):
+            mix = (c ^ b) & 1
+            c >>= 1
+            if mix:
+                c ^= 0x8C
+            b >>= 1
+    return c
+
+
+class OneWireDevice:
+    """1-Wire slave at standard speed, a DS18B20-like scratchpad. It times every low pulse on the open-drain
+    line: 480 us or more is a reset (answered with a 120 us presence pulse 30 us after the release when present),
+    1 to 15 us starts a write-1 or read slot, 60 to 120 us is a write 0. It samples writes 30 us into the slot and
+    holds the line low until 30 us for a 0 it sends. Commands: 0xCC skip ROM, 0x4E write scratchpad (3 bytes),
+    0xBE read scratchpad (9 bytes, last one the CRC). errors: timing and protocol errors."""
+
+    def __init__(self, bus, pin, present=True):
+        self.bus, self.pin, self.present = bus, pin, present
+        self.scratch = [0x50, 0x05, 0x4B, 0x46, 0x7F, 0xFF, 0x0C, 0x10]
+        self.errors, self.got = [], []
+        self.tx = []
+        self.task = cocotb.start_soon(self._run())
+
+    def now(self):
+        return cocotb.utils.get_sim_time("ns")
+
+    def pad(self):
+        return self.scratch + [crc8_maxim(self.scratch)]
+
+    async def _byte_in(self):
+        v = 0
+        for k in range(8):
+            v |= (await self._slot(None)) << k
+        return v
+
+    async def _slot(self, send):
+        """One time slot. send: None to receive a bit, else the bit to send. Returns the received bit."""
+        b = self.bus
+        await wait_level(b, self.pin, 0)
+        t0 = self.now()
+        if send == 0:
+            b.pull_low(self.pin, True)
+            await Timer(30_000, unit="ns")
+            b.pull_low(self.pin, False)
+            await wait_level(b, self.pin, 1)
+            low = self.now() - t0
+            bit = 0
+        else:
+            t_rise = None
+            while self.now() - t0 < 30_000:               # time the controller's low pulse
+                await Timer(10, unit="ns")
+                if t_rise is None and b.line(self.pin) == 1:
+                    t_rise = self.now()
+            bit = b.line(self.pin) if send is None else send   # sample 30 us into the slot
+            if t_rise is None:
+                await wait_level(b, self.pin, 1)
+                t_rise = self.now()
+            low = t_rise - t0
+        if send is None and not (1000 <= low <= 15_000 or 60_000 <= low <= 120_000):
+            self.errors.append("write slot with a %d ns low pulse" % low)
+        if send is not None and not 1000 <= low <= 15_000 + (30_000 if send == 0 else 0):
+            self.errors.append("read slot with a %d ns low pulse" % low)
+        if 400_000 <= low:
+            raise _Reset()
+        return bit
+
+    async def _run(self):
+        b = self.bus
+        while True:
+            await wait_level(b, self.pin, 0)
+            t0 = self.now()
+            await wait_level(b, self.pin, 1)
+            low = self.now() - t0
+            if low < 480_000:
+                continue                                  # not a reset: ignore until the next reset
+            while True:
+                try:
+                    await self._transaction()
+                    break
+                except _Reset:
+                    continue
+
+    async def _transaction(self):
+        b = self.bus
+        if self.present:
+            await Timer(30_000, unit="ns")
+            b.pull_low(self.pin, True)
+            await Timer(120_000, unit="ns")
+            b.pull_low(self.pin, False)
+        else:
+            return
+        rom = await self._byte_in()
+        if rom != 0xCC:
+            self.errors.append("ROM command 0x%02X, expected 0xCC" % rom)
+            return
+        fn = await self._byte_in()
+        if fn == 0x4E:
+            vals = [await self._byte_in() for _ in range(3)]
+            self.scratch[2:5] = vals
+            self.got.append(vals)
+        elif fn == 0xBE:
+            for v in self.pad():
+                for k in range(8):
+                    await self._slot((v >> k) & 1)
+        else:
+            self.errors.append("function command 0x%02X" % fn)
+
+    def stop(self):
+        self.task.cancel()
+        self.bus.pull_low(self.pin, False)
+
+
+class _Reset(Exception):
+    pass

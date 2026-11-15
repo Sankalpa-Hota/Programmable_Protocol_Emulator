@@ -8,7 +8,7 @@ from cocotb.triggers import Timer, ClockCycles
 
 from pemu_tb import setup, EventWave, Coverage, Checker, to_int
 from chip import Chip, REG_IRQ, REG_STATUS, REG_CMD
-from protocols import (Par8Device, Par8Camera, Par8ReadyDevice, SwdTarget, swd_request, parity32, CanMonitor, can_send, can_crc15, eth10_send, Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
+from protocols import (Par8Device, Par8Camera, Par8ReadyDevice, SwdTarget, swd_request, parity32, OneWireDevice, crc8_maxim, CanMonitor, can_send, can_crc15, eth10_send, Eth10Monitor, UsbLsMonitor, usb_crc16, usb_ls_send, PinBus, UartMonitor, uart_send, SpiPeripheral, I2cEeprom, SpiControllerModel,
                        ps2_device_send, Ws2812Monitor, JtagTap)
 from pemu.iss import Config
 from pemu.library import (load_example, clkdiv_for, clkdiv_frac_for, i2c_start, i2c_rstart, i2c_stop, i2c_write, i2c_read,
@@ -27,7 +27,7 @@ BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "usb_ls_
         "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
         "jtag_idcode", "jtag_bypass",
         "par8_write", "par8_read", "par8_bus_turnaround", "can_tx_ack", "can_tx_stuffing", "can_tx_noack",
-        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast", "par8_ready_wait", "par8_ready_back_to_back", "swd_read", "swd_write_read"]
+        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast", "par8_ready_wait", "par8_ready_back_to_back", "swd_read", "swd_write_read", "onewire_presence", "onewire_no_device", "onewire_write_read"]
 
 # engine pin assignment used by the system tests
 TX, RX = 9, 11              # uo[1], ui[3]
@@ -1142,5 +1142,64 @@ async def test_swd(dut):
     chk.check("target errors", tgt.errors, [])
     cov.hit("swd_write_read", ok and not tgt.errors)
     tgt.stop()
+    await chip.stop(0b0001)
+    await end(chip, wave, chk, cov)
+
+
+OW_PIN = 1
+
+
+async def ow_reset(chip):
+    await chip.push_flow(0, [1])
+    return (await chip.pop_wait(0, 1, timeout_cycles=5_000_000))[0] & 1
+
+
+async def ow_write(chip, data):
+    await chip.push_flow(0, [b << 2 for b in data])
+
+
+async def ow_read(chip, n):
+    out = []
+    for _ in range(n):
+        await chip.push_flow(0, [2])
+        out.append((await chip.pop_wait(0, 1, timeout_cycles=5_000_000))[0] & 0xFF)
+    return out
+
+
+@cocotb.test()
+async def test_onewire(dut):
+    """1-Wire at standard speed against a DS18B20-like scratchpad model on an open-drain line: reset and
+    presence, skip ROM, write scratchpad (3 bytes), reset, read scratchpad (9 bytes) with its CRC-8, and a reset
+    with no device on the line. The model checks every reset, write and read slot against the standard times."""
+    chip, bus, chk, cov = await start(dut, open_drain=1 << OW_PIN)
+    dev = OneWireDevice(bus, OW_PIN)
+    wave = EventWave([("dq", lambda: bus.line(OW_PIN))])
+    wave.start()
+    cfg = Config(set_base=OW_PIN, set_count=1, in_base=OW_PIN, in_right=1, out_right=1)
+    await chip.load(0, load_example("onewire"), cfg, own=1 << OW_PIN, clkdiv=49)
+    await chip.start(0b0001)
+    await Timer(5000, unit="ns")
+    p = await ow_reset(chip)
+    chk.check("presence after reset (0 = present)", p, 0)
+    cov.hit("onewire_presence", p == 0)
+    await ow_write(chip, [0xCC, 0x4E, 0x12, 0x34, 0x56])
+    p2 = await ow_reset(chip)
+    await ow_write(chip, [0xCC, 0xBE])
+    pad = await ow_read(chip, 9)
+    chk.check("second presence", p2, 0)
+    chk.check("device stored the written bytes", dev.got, [[0x12, 0x34, 0x56]])
+    chk.check("scratchpad read back", pad, dev.pad())
+    chk.check("scratchpad CRC-8", crc8_maxim(pad[:8]), pad[8])
+    chk.check("written bytes in the scratchpad", pad[2:5], [0x12, 0x34, 0x56])
+    chk.check("device errors (slot timing, protocol)", dev.errors, [])
+    cov.hit("onewire_write_read", pad == dev.pad() and pad[2:5] == [0x12, 0x34, 0x56] and not dev.errors)
+    dev.stop()
+    dev.present = False
+    dev2 = OneWireDevice(bus, OW_PIN, present=False)
+    await Timer(1_000_000, unit="ns")
+    p3 = await ow_reset(chip)
+    chk.check("no device: no presence pulse (1)", p3, 1)
+    cov.hit("onewire_no_device", p3 == 1)
+    dev2.stop()
     await chip.stop(0b0001)
     await end(chip, wave, chk, cov)
