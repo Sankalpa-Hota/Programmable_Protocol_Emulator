@@ -31,8 +31,9 @@ PEMU verification | layered, bottom up | root
     tb/05_chip | four engines in lock step with four models | obj
   System level | protocol programs against device models | comp
     tb/06_system | UART, SPI, I2C, PS/2, WS2812, JTAG, parallel bus, CAN-style, NRZ, SWD, 1-Wire | obj
-  Gate level | the routed netlist | comp
+  Gate level | the routed netlist and synthesised blocks | comp
     test/ | Tiny Tapeout test on RTL and netlist | obj
+    uvm/ GL=1 | every UVM bench on gates | obj
 ```
 
 | Bench | Device under test | Compared against | Tests | Seeds | Runs | Coverage bins |
@@ -216,7 +217,8 @@ From `results/sim/summary.txt` (the latest full run of `scripts/regress_all.sh`,
 | `06_system` | 10 | 10 | 100.0% (26/26) | none planted |
 | `06_system` protocol checks | 11 | 11 | 19 bins hit | none planted |
 | `06_system` PS/2 host and JTAG data register | 2 | 2 | 4 bins hit | none planted |
-| **Total** | **125** | **125** | **213/213 bins** | **23/23** |
+| `06_system` four protocols at once | 1 | 1 | 1 bin hit | none planted |
+| **Total** | **126** | **126** | **214/214 bins** | **23/23** |
 
 The 11 protocol checks (parallel bus, CAN, NRZ, SWD, 1-Wire) were run one by one on the final RTL; their results are in `results/sim/protocol_gaps.txt`.
 
@@ -256,14 +258,37 @@ The system bench's event waveforms record extra internal signals where they help
 
 It runs in two ways. `make` in `test/` simulates the RTL (with the IHP SRAM functional models); the GitHub Actions `test` job does this on every push. `make GATES=yes` simulates the **gate-level netlist** produced by the hardening flow, with the IHP standard-cell models; the `gl_test` job of the `gds` workflow runs it on the routed netlist after each hardening run. Gate-level simulation catches what RTL simulation cannot: synthesis and RTL disagreeing (for example a missing reset or an `x` that RTL simulation hides), and a netlist that is not the intended design.
 
+Result on the final build (GDS run 43694980556 on `main`, commit `f505ecc`): both tests pass on the routed netlist (`results/gl/results.xml`), and precheck passes (`results/precheck/results.md`).
+
+### UVM benches on gates
+
+The two template tests touch only a small part of the chip, so every UVM bench was also run on gates (`make regress GL=1` in any bench; results and findings in `results/gls/`):
+
+| Bench | Gate-level view | Runs | Pass | Functional coverage |
+|---|---|---|---|---|
+| 01 FIFO | FIFO synthesised to IHP cells | 6 | 6 | 100% (17 bins) |
+| 02 Synchronizer | synchroniser synthesised | 3 | 3 | 100% (8 bins) |
+| 03 Host SPI | host SPI, synchroniser and FIFOs synthesised | 6 | 6 | 100% (23 bins) |
+| 04 Memory + clock gate | SRAM macro model and clock gate | 3 | 3 | 100% (9 bins) |
+| 05 Engine | engine synthesised, every register compared with the reference model every clock | 82 | 82 | 100% (128 bins) |
+| 06 Chip | post-PnR chip netlist, checks through the pins and the host port | 27 | 27 | 96.9% (31 of 32 bins) |
+| 07 System | post-PnR chip netlist, every protocol and packet type | 20 | 20 | 100% (51 bins) |
+
+- **Netlists.** The chip and system benches use the routed netlist of the run above. The block benches use netlists from `uvm/gls/build_blocks.sh`, which synthesises each block with Yosys to the same IHP library as the flow. Synthesising a block on its own keeps its register names, so the engine bench still runs the reference model in lock step.
+- **Cell models.** The PDK's cell models use UDPs, which Verilator cannot run. `uvm/gls/gen_cells.py` writes zero-delay models from the liberty `function` of each cell, with hand-written models for the flip-flop and the clock gate. They were checked against the PDK models in Icarus Verilog: 35 combinational cells over every input combination and the flip-flop and clock gate over 20,000 random samples, with no mismatch.
+- **The check can fail.** With the NAND2 model inverted on purpose, `07_system test_uart_tx` fails with 4 errors.
+- **Limits.** The routed netlist does not keep internal register names, so the chip bench runs without its per-clock observer; the bin it misses (`observer_saw_mem_ops`) is counted by the observer. Three wires that only the engine bench reads are kept in the engine netlist. The runs are zero delay; timing is covered by the sign-off STA.
+
+No design issue was found: every test that passes on RTL passes on gates.
+
 ## 11. What is not yet verified
 
 | Gap | Status | Plan |
 |---|---|---|
-| Gate-level simulation of the final netlist | the `gl_test` job exists; a passing result on the final routed netlist is pending a clean hardening run (see 14 PPA and physical design) | record the job result and the netlist version here |
-| Formal verification | **equivalence done** for RTL optimisations: `scripts/equiv_engine.sh` proves the optimised engine equal to the previous one (1446 of 1446 points, 14 PPA and physical design, section 10); **property checking not done** | properties named in 13 Issue log ("Other ways to catch it"), for example "MARK at t, IN TIMER at t+k reads k", "restart at t, first instruction at t+1", "bits above the CRC width are always 0" |
+| Gate-level simulation of the final netlist | done: both template tests pass on the routed netlist, and all 147 UVM runs pass on gates (section 10) | |
+| Formal verification | done: block properties proven by induction, clock gating and reset checked by bounded miters, 39 covers reached (section 13); items 1 and 2 are bounded, not full proofs | |
 | Static timing at the target clock | from the flow reports; see 14 PPA and physical design | |
-| Several protocols at once against device models | only UART TX with RX is tested together at system level; four random programs run together at chip level | a system test with UART, SPI and I2C at once |
+| Several protocols at once against device models | done: `test_concurrent_protocols` runs UART, I2C, SPI and WS2812 on four engines at once with interleaved host traffic; all four lines are active together in 10 of 120 windows of 20 us | |
 | SPI target over many frames | done: three whole frames (the program re-arms its one-shot event vector after each) and one frame cut short (`test_spi_target`, bins `spi_target_rearm`, `spi_target_abort`) | |
 | I2C STOP after a NACK | done: the test waits for the STOP and checks the bus is released and the target saw it (bin `i2c_stop_after_nack`) | |
 | Behaviour on silicon | not possible before fabrication | bring-up plan with the demo board |

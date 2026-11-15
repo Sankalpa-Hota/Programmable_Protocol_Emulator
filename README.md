@@ -114,7 +114,7 @@ python -m pemu sim examples/tutorial_pulse_tx.pasm --cfg set_base=0,set_count=1,
 | Planted bugs | 25 deliberate bugs. Each one must make a test fail, and all are caught. |
 | UVM (SystemVerilog, Verilator) | Seven benches from FIFO to the whole chip, a superset of the cocotb flow. The reference model runs inside UVM through a DPI-C bridge. Functional and code coverage per bench. Logs in `uvm/*/logs`. |
 | Formal (Yosys, SMT) | FIFO, host SPI, clock gate, packet buffer and engine properties proven by induction; clock gating and known state after reset checked with bounded miters; 39 reachability covers |
-| Gate level | The routed netlist is simulated on every build |
+| Gate level | The template test runs on the routed netlist on every build, and all seven UVM benches run on gates (147 of 147 pass, [results/gls](results/gls/README.md)) |
 
 Known limitations and open items are listed in [results/report/EVALUATION.md](results/report/EVALUATION.md#known-limitations-and-open-items).
 

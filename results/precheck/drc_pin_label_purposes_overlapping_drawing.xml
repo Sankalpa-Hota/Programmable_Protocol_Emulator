@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <report-database>
- <description>pin_label_purposes_overlapping_drawing.rb.drc, input=/home/runner/work/PEMU/PEMU/tt_submission/tt_um_pemu_protocol_emulator.gds, topcell=</description>
+ <description>pin_label_purposes_overlapping_drawing.rb.drc, input=/home/runner/work/Jane_Street_Programmable_Protocol_Emulator/Jane_Street_Programmable_Protocol_Emulator/tt_submission/tt_um_pemu_protocol_emulator.gds, topcell=</description>
  <original-file/>
  <generator>drc: script='tech-files/pin_label_purposes_overlapping_drawing.rb.drc'</generator>
  <top-cell>tt_um_pemu_protocol_emulator</top-cell>
