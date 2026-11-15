@@ -52,7 +52,7 @@ python -m pemu sim examples/tutorial_pulse_tx.pasm --cfg set_base=0,set_count=1,
 |---|---|
 | [Write a protocol in 10 minutes](docs/QUICKSTART.md) | A new protocol from an empty file to a checked waveform |
 | [Instruction set quick reference](docs/ISA_QUICKREF.md) | Every instruction, its encoding and an example |
-| [Example programs](sw/examples) | 32 tested programs: UART, SPI, I2C, JTAG, PS/2, WS2812, USB, Ethernet, 8-bit parallel bus, CAN, NRZ, SWD, 1-Wire |
+| [Example programs](sw/examples) | 33 tested programs: UART, SPI, I2C, JTAG, PS/2 (both directions), WS2812, USB, Ethernet, 8-bit parallel bus, CAN, NRZ, SWD, 1-Wire |
 | [Protocol cookbook](docs/src/10_protocol_cookbook.md) | How each example works, line by line |
 | [Waveforms](docs/img/waves) | From Verilator simulation of the whole chip, regenerated with `make` in `docs/waves` |
 

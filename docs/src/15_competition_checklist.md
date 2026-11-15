@@ -38,10 +38,10 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 |---|---|---|
 | Public repo link | GitHub, public | done |
 | RTL | `src/` | done |
-| Tests | `tb/` (cocotb: block, engine, chip and system levels, 123 runs), `uvm/` (UVM benches), `formal/`, `test/` (template test, also used for gate level) | done: cocotb 123 runs (including 11 protocol checks), UVM 7 benches (147 of 147 runs pass), formal 8 items |
+| Tests | `tb/` (cocotb: block, engine, chip and system levels, 125 runs), `uvm/` (UVM benches), `formal/`, `test/` (template test, also used for gate level) | done: cocotb 125 runs (including 11 protocol checks, the PS/2 host and a JTAG data register test), UVM 7 benches (147 of 147 runs pass), formal 8 items |
 | Passing GDS / precheck from the Tiny Tapeout flow | Final build (GitHub run 43494829944): GDS, precheck (all checks), gate-level test and LVS pass; reports in `results/` | done |
 | Architecture and instruction set documentation | 01 Architecture, 02 Instruction set and the per-block documents, built into PDFs | done |
-| Assembler or toolchain with example programs | `sw/pemu/asm.py`, reference model `sw/pemu/iss.py`, 32 example programs in `sw/examples/` | done |
+| Assembler or toolchain with example programs | `sw/pemu/asm.py`, reference model `sw/pemu/iss.py`, 33 example programs in `sw/examples/` | done |
 | Write-up of the verification approach | 11 Verification | in 11 |
 | Demo video | optional | not planned |
 

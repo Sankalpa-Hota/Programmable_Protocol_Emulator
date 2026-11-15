@@ -215,7 +215,8 @@ From `results/sim/summary.txt` (the latest full run of `scripts/regress_all.sh`,
 | `05_chip` | 18 | 18 | 100.0% (19/19) | none planted |
 | `06_system` | 10 | 10 | 100.0% (26/26) | none planted |
 | `06_system` protocol checks | 11 | 11 | 19 bins hit | none planted |
-| **Total** | **123** | **123** | **209/209 bins** | **23/23** |
+| `06_system` PS/2 host and JTAG data register | 2 | 2 | 4 bins hit | none planted |
+| **Total** | **125** | **125** | **213/213 bins** | **23/23** |
 
 The 11 protocol checks (parallel bus, CAN, NRZ, SWD, 1-Wire) were run one by one on the final RTL; their results are in `results/sim/protocol_gaps.txt`.
 
