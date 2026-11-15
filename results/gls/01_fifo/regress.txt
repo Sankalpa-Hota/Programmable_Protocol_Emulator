@@ -1,0 +1,7 @@
+PASS  logs_gl/fifo_rand_test_s1.log (errors=0 fatals=0 coverage=94.1%)
+PASS  logs_gl/fifo_rand_test_s2.log (errors=0 fatals=0 coverage=100.0%)
+PASS  logs_gl/fifo_rand_test_s3.log (errors=0 fatals=0 coverage=88.2%)
+PASS  logs_gl/fifo_error_test_s1.log (errors=0 fatals=0 coverage=100.0%)
+PASS  logs_gl/fifo_error_test_s2.log (errors=0 fatals=0 coverage=100.0%)
+PASS  logs_gl/fifo_error_test_s3.log (errors=0 fatals=0 coverage=100.0%)
+merged functional coverage = 100.0% (17/17 bins)

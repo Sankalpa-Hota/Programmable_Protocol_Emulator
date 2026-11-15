@@ -25,3 +25,4 @@ uvm/*/logs/*.cov.dat
 uvm/*/coverage.dat
 docs/waves/build
 docs/waves/build.log
+uvm/*/logs_gl/

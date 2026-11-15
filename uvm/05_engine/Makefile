@@ -15,6 +15,8 @@ BUGS     = BUG_XDEC_BEFORE_TEST BUG_OSRE_COND BUG_EDGE_AS_LEVEL BUG_IRQ_WAIT_NO_
            BUG_EVENT_LEVEL BUG_NRZI_INVERT BUG_STUFF_LATE BUG_DESTUFF_KEEP BUG_MANCH_PHASE BUG_EVENT_NO_ONESHOT \
            BUG_MEM_READ_EARLY BUG_MANCH_RX_NO_WINDOW
 
+GL_RTL   = $(ROOT)/uvm/gls/blocks/pemu_engine.v $(ROOT)/uvm/gls/blocks/pemu_imem.v ../../tb/03_engine/tb_engine.v   # gate-level view, GL=1
+
 include ../common/sim.mk
 
 # extra seeds for the random tests (the cocotb bench ran test_random with 8 seeds)

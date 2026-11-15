@@ -87,9 +87,15 @@ module tb_top;
       dut.u_eng.bmoved2,
       dut.u_eng.buf_act,
       dut.irq,
+`ifdef GL   // the synthesised engine is flat: the FIFO registers keep their names as escaped identifiers
+      dut.u_eng.\u_txf.count ,
+      dut.u_eng.\u_rxf.count ,
+      dut.u_eng.\u_txf.dout ,
+`else
       dut.u_eng.u_txf.count,
       dut.u_eng.u_rxf.count,
       dut.u_eng.u_txf.dout,
+`endif
       dut.rx_rdata);
   end
 

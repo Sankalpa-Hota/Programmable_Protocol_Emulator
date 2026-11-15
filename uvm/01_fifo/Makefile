@@ -4,6 +4,8 @@ TB_FILES = fifo_if.sv fifo_pkg.sv fifo_tb_top.sv
 TESTS    = fifo_rand_test fifo_error_test
 SEEDS    = 1 2 3
 
+GL_RTL   = $(ROOT)/uvm/gls/blocks/pemu_fifo.v   # gate-level view, GL=1
+
 include ../common/sim.mk
 
 bugs:
