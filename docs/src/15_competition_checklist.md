@@ -38,10 +38,10 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 |---|---|---|
 | Public repo link | GitHub, public | done |
 | RTL | `src/` | done |
-| Tests | `tb/` (cocotb: block, engine, chip and system levels, 125 runs), `uvm/` (UVM benches), `formal/`, `test/` (template test, also used for gate level) | done: cocotb 125 runs, UVM 7 benches (183 of 183 runs pass), formal 8 items |
+| Tests | `tb/` (cocotb: block, engine, chip and system levels, 123 runs), `uvm/` (UVM benches), `formal/`, `test/` (template test, also used for gate level) | done: cocotb 123 runs (including 11 protocol checks), UVM 7 benches (147 of 147 runs pass), formal 8 items |
 | Passing GDS / precheck from the Tiny Tapeout flow | Final build (GitHub run 43494829944): GDS, precheck (all checks), gate-level test and LVS pass; reports in `results/` | done |
 | Architecture and instruction set documentation | 01 Architecture, 02 Instruction set and the per-block documents, built into PDFs | done |
-| Assembler or toolchain with example programs | `sw/pemu/asm.py`, reference model `sw/pemu/iss.py`, 20 example programs in `sw/examples/` | done |
+| Assembler or toolchain with example programs | `sw/pemu/asm.py`, reference model `sw/pemu/iss.py`, 32 example programs in `sw/examples/` | done |
 | Write-up of the verification approach | 11 Verification | in 11 |
 | Demo video | optional | not planned |
 
@@ -52,7 +52,7 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 | Flexibility: protocols the chip was not designed for | Generic instruction set; system tests beyond the core set: JTAG, PS/2, WS2812 LEDs, UART auto-baud, low-speed USB, 10BASE-T, 8-bit parallel bus, CAN-style frames both ways, plain NRZ, parallel capture and READY handshake, CAN arbitration, SWD, 1-Wire | done |
 | Core protocols: UART, SPI, I2C | Example programs + system tests with independent protocol models (`tb/06_system`) | done |
 | Standard settings: common UART baud rates, SPI modes 0-3, I2C 100 and 400 kHz | System tests: UART at 115200 and 1 Mbaud and auto-baud, SPI modes 0 to 3, I2C at 100 and 400 kHz with clock stretching, NACK and repeated start | done |
-| Concurrent protocols, controller and target roles | 4 engines run at once (UART TX and RX together, four random programs at chip level, two engines exchanging Ethernet frames); SPI target with re-arm and abort; I2C controller | done for these; a UART + SPI + I2C at-once system test is planned |
+| Concurrent protocols, controller and target roles | 4 engines run at once (UART TX and RX together, four random programs at chip level, two engines exchanging Ethernet frames); SPI target with re-arm and abort; I2C controller | done for these; a UART + SPI + I2C at-once system test is still open (see the limitations in `results/report/EVALUATION.md`) |
 | Stretch: low-speed USB and 10 Mbit Ethernet, with line coding, CRC and clock recovery on chip | USB send and receive, 10BASE-T full frames both ways (packet buffer, Manchester receive), checked against independent models (19) | done |
 | Unique capabilities | Line coder in every engine, edge-timed Manchester receive, CRC width from the polynomial, packet buffer by SRAM lending, pin-event vector, cycle timer (01) | done |
 | What we do differently from RP2040 PIO, TI PRU, NXP FlexIO and XMOS | 01 Architecture, prior work | done |
