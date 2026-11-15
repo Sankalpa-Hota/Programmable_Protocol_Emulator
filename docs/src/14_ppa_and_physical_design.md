@@ -533,7 +533,7 @@ RUDY analysis of the placement (`scripts/placement_analysis.py`, 20 um tiles) sh
 
 The final build (GitHub run 43380493692) uses the r3 settings and is identical to r3 in every metric.
 
-**Final results** (`results/`):
+**Results of the r3 build** (run 43380493692; the design of record is now the parameterised build below):
 
 | Result | Value |
 |---|---|

@@ -80,7 +80,14 @@ Every protocol below is a program in `sw/examples/`. Each passes in the system b
 | PS/2 | receiver, clocked by the device | | `ps2_rx.pasm` |
 | WS2812 LEDs | pulse-width coded output | 800 kbit/s | `ws2812.pasm` |
 | JTAG | TAP driver | reads a device IDCODE | `jtag.pasm` |
-| Low-speed USB, 10BASE-T | line coding, bit stuffing, CRC5/16/32 | hardware checked at block level (`tb/03_engine`) | full protocol programs planned |
+| Low-speed USB | packets out and in: NRZI, bit stuffing, CRC16, EOP | 1.5 Mbit/s, bad CRC detected | `usb_ls_tx.pasm`, `usb_ls_rx.pasm` |
+| 10BASE-T Ethernet | full frames out and in, link pulses, packet buffer | 10 Mbit/s Manchester, bad frame check detected | `eth10_*.pasm` |
+| 8-bit parallel bus | controller: write, read, write then read back, READY handshake | WR and RD strobes, bus turnaround | `par8_write`, `par8_read`, `par8_bus`, `par8_ready` |
+| 8-bit parallel capture | receiver with pixel clock and line sync | 40 and 10 clocks per pixel | `par8_capture.pasm` |
+| CAN-style frames | send, receive, arbitration | 1 Mbit/s, stuffing after 5 equal bits, CRC-15, ACK, loss and win | `can_tx`, `can_rx`, `can_arb` |
+| Plain NRZ | engine to engine | 5 and 10 clocks per bit | `nrz_tx.pasm`, `nrz_rx.pasm` |
+| SWD | debug host | DPIDR read, register write and read back, ACK and turnaround | `swd.pasm` |
+| 1-Wire | controller, open drain | reset and presence, byte write and read, CRC-8 | `onewire.pasm` |
 
 Because the hardware knows nothing about any of these protocols, the list can grow after the chip is made. 10 Protocol cookbook shows how each program works and how to write new ones.
 
@@ -110,6 +117,7 @@ Each document teaches one part of the chip in the same order: what it is, where 
 | 17 | Place and route journey | every floorplan and flow setting we tried, with drawings: what we expected, what we measured, what we kept |
 | 18 | PPA improvement program | the plan and results of the power, performance and area work after the first passing build: measurements, experiments, decisions |
 | 19 | Stretch goals: low-speed USB and 10 Mbit Ethernet | what each protocol needs, the data-rate check, the options for Ethernet, and the plan and results of the demonstrations |
+| 20 | Protocol coverage plan | the parallel bus, CAN, NRZ, SWD and 1-Wire checks and their results |
 
 A reader new to the chip should read 00, 01 and 02 in order, then 10 to see real protocols, then any block document. A judge in a hurry can read 00, 12, 15 and 17.
 
@@ -143,7 +151,7 @@ The whole byte takes 10 bits x 8 ticks x 54 clocks = 4320 clocks (86.4 us), and 
 
 | Claim | Evidence |
 |---|---|
-| Every protocol in the table works | `tb/06_system/logs/*.log`, summary in `results/sim/06_system_regress.txt` |
+| Every protocol in the table works | `tb/06_system/logs/*.log`, summaries in `results/sim/06_system_regress.txt` and `results/sim/protocol_gaps.txt` |
 | Each engine matches its reference model on every register at every clock | `tb/03_engine`, against `sw/pemu/iss.py` (see 11 Verification) |
 | The checks really find bugs | 16 of 16 planted engine bugs caught (`results/sim/03_engine_bugs.txt`) |
 | The design fits and meets timing | 14 PPA and physical design |

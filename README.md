@@ -16,7 +16,7 @@ Built for IHP 130 nm CMOS through Tiny Tapeout, 8x4 tiles, 50 MHz.
 
 ## What we built
 
-PEMU has no protocol built into the hardware. Four programmable engines run small programs, loaded over SPI, that drive the pins. With these programs the chip speaks UART, SPI as controller and target, I2C, JTAG, PS/2, WS2812, low-speed USB and 10 Mbit Ethernet, in both directions. Line coding, bit stuffing, CRC and clock recovery are done in hardware inside each engine.
+PEMU has no protocol built into the hardware. Four programmable engines run small programs, loaded over SPI, that drive the pins. With these programs the chip speaks UART, SPI as controller and target, I2C, JTAG, PS/2, WS2812, low-speed USB and 10 Mbit Ethernet, in both directions. The same silicon also runs an 8-bit parallel bus, CAN-style frames with arbitration, plain NRZ, SWD and 1-Wire, none of which it was designed for. Line coding, bit stuffing, CRC and clock recovery are done in hardware inside each engine.
 
 ## Architecture
 
@@ -52,7 +52,7 @@ python -m pemu sim examples/tutorial_pulse_tx.pasm --cfg set_base=0,set_count=1,
 |---|---|
 | [Write a protocol in 10 minutes](docs/QUICKSTART.md) | A new protocol from an empty file to a checked waveform |
 | [Instruction set quick reference](docs/ISA_QUICKREF.md) | Every instruction, its encoding and an example |
-| [Example programs](sw/examples) | 19 tested programs: UART, SPI, I2C, JTAG, PS/2, WS2812, USB, Ethernet |
+| [Example programs](sw/examples) | 32 tested programs: UART, SPI, I2C, JTAG, PS/2, WS2812, USB, Ethernet, 8-bit parallel bus, CAN, NRZ, SWD, 1-Wire |
 | [Protocol cookbook](docs/src/10_protocol_cookbook.md) | How each example works, line by line |
 | [Waveforms](docs/img/waves) | From Verilator simulation of the whole chip, regenerated with `make` in `docs/waves` |
 
@@ -108,13 +108,15 @@ python -m pemu sim examples/tutorial_pulse_tx.pasm --cfg set_base=0,set_count=1,
 | Method | What we did |
 |---|---|
 | Simulation, UVM-style (cocotb) | A separate Python reference model runs beside the RTL and is compared every clock. Stimulus is constrained random: programs, configurations and pin traffic. Functional coverage is 100%. Six benches cover the FIFO up to the whole chip and run on GitHub on every push. |
-| Independent checks | Protocol devices are modelled from their standards: UART, SPI, I2C EEPROM, JTAG TAP, PS/2, WS2812, USB and 10BASE-T. CRCs are checked against published values. |
+| Independent checks | Protocol devices are modelled from their standards: UART, SPI, I2C EEPROM, JTAG TAP, PS/2, WS2812, USB, 10BASE-T, a parallel bus device, a CAN node, an SW-DP and a 1-Wire device. CRCs are checked against published values. |
 | Beyond the core set | The system bench has 28 protocol tests. Eleven of them show protocols the chip has no special support for: an 8-bit parallel bus (write with WR strobe, read with RD strobe, write then read back on one bidirectional bus, capture with a pixel clock and line sync, and a writer that waits for READY), CAN-style frames in both directions (stuffing after five equal bits, CRC-15, ACK in the ACK slot) with arbitration loss and win, plain NRZ between two engines, SWD register write and read, and 1-Wire reset, presence, write and read. All pass on the same RTL. |
 | Error cases | UART framing errors, USB packets with a bad CRC, Ethernet frames with a bad frame check, I2C NACK, aborted SPI frames, FIFO overflow and underflow |
 | Planted bugs | 25 deliberate bugs. Each one must make a test fail, and all are caught. |
 | UVM (SystemVerilog, Verilator) | Seven benches from FIFO to the whole chip, a superset of the cocotb flow. The reference model runs inside UVM through a DPI-C bridge. Functional and code coverage per bench. Logs in `uvm/*/logs`. |
 | Formal (Yosys, SMT) | FIFO, host SPI, clock gate, packet buffer and engine properties proven by induction; clock gating and known state after reset checked with bounded miters; 39 reachability covers |
 | Gate level | The routed netlist is simulated on every build |
+
+Known limitations and open items are listed in [results/report/EVALUATION.md](results/report/EVALUATION.md#known-limitations-and-open-items).
 
 ## Serial and parallel
 

@@ -214,7 +214,10 @@ From `results/sim/summary.txt` (the latest full run of `scripts/regress_all.sh`,
 | `04_host_spi` | 18 | 18 | 100.0% (16/16) | 4/4 |
 | `05_chip` | 18 | 18 | 100.0% (19/19) | none planted |
 | `06_system` | 10 | 10 | 100.0% (26/26) | none planted |
-| **Total** | **112** | **112** | **190/190 bins** | **23/23** |
+| `06_system` protocol checks | 11 | 11 | 19 bins hit | none planted |
+| **Total** | **123** | **123** | **209/209 bins** | **23/23** |
+
+The 11 protocol checks (parallel bus, CAN, NRZ, SWD, 1-Wire) were run one by one on the final RTL; their results are in `results/sim/protocol_gaps.txt`.
 
 The optimised engine was also proven equal to the previous version by a formal equivalence check (1446 of 1446 points, `scripts/equiv_engine.sh`), so the simulation results and the proof cover the change from two independent directions.
 

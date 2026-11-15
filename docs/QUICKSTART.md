@@ -111,6 +111,6 @@ The host does five things over SPI (frames in [07 Host interface](src/07_host_in
 ## Where to go next
 
 - [ISA_QUICKREF.md](ISA_QUICKREF.md): every instruction on one page.
-- [sw/examples](../sw/examples): 19 working programs (UART, SPI, I2C, JTAG, PS/2, WS2812, USB, Ethernet), each with its pins and settings in the header.
+- [sw/examples](../sw/examples): 32 working programs (UART, SPI, I2C, JTAG, PS/2, WS2812, USB, Ethernet, parallel bus, CAN, NRZ, SWD, 1-Wire), each with its pins and settings in the header.
 - [10 Protocol cookbook](src/10_protocol_cookbook.md): how each example works, line by line.
 - Hardware help for harder protocols: line coding and bit stuffing ([06](src/06_line_coder.md)), CRC ([05](src/05_crc_unit.md)), and the pin-event vector and cycle timer ([02](src/02_instruction_set.md)).
