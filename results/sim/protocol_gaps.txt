@@ -15,3 +15,5 @@ W1 onewire      PASS  (9 checks)  1-Wire reset and presence, byte write and read
 
 K1 ps2_host     PASS  (9 checks)  PS/2 host both directions: 3 scancodes in, reset and set-LED commands out with ACK, keyboard model checks inhibit time, parity, stop
 J1 jtag_user_dr PASS  (2 checks)  JTAG 16-bit user data register: three scans, each reads the value written by the one before
+
+X1 concurrent_protocols PASS  (13 checks) UART 115200, I2C 100 kHz with an EEPROM, SPI 250 kHz and WS2812 on four engines at once, host traffic interleaved; all four lines active together in 10 of 120 windows of 20 us

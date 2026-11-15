@@ -1,0 +1,4 @@
+PASS  logs_gl/sync_rand_test_s1.log (errors=0 fatals=0 coverage=100.0%)
+PASS  logs_gl/sync_rand_test_s2.log (errors=0 fatals=0 coverage=100.0%)
+PASS  logs_gl/sync_rand_test_s3.log (errors=0 fatals=0 coverage=100.0%)
+merged functional coverage = 100.0% (8/8 bins)

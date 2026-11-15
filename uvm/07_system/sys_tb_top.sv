@@ -10,7 +10,11 @@ module tb_top;
   logic clk = 0;
   sys_if vif (clk);
   always begin #(vif.half_ns * 1ns) clk = ~clk; end
+`ifdef GL
+  tt_um_pemu_protocol_emulator dut (                  // post-PnR netlist: the tape-out parameters are built in
+`else
   tt_um_pemu_protocol_emulator #(.NUM_ENGINES(NUM_ENGINES), .FIFO_DEPTH(FIFO_DEPTH), .HAS_PBUF(HAS_PBUF), .HAS_LINE_CODER(HAS_LINE_CODER), .HAS_CRC(HAS_CRC), .CLKDIV_WIDTH(CLKDIV_WIDTH)) dut (
+`endif
       .ui_in(vif.ui_in), .uo_out(vif.uo_out), .uio_in(vif.uio_in), .uio_out(vif.uio_out), .uio_oe(vif.uio_oe),
       .ena(1'b1), .clk(clk), .rst_n(vif.rst_n));
   initial begin

@@ -4,6 +4,8 @@ TB_FILES = sync_if.sv sync_pkg.sv sync_tb_top.sv
 TESTS    = sync_rand_test
 SEEDS    = 1 2 3
 
+GL_RTL   = $(ROOT)/uvm/gls/blocks/pemu_sync16.v   # gate-level view, GL=1
+
 include ../common/sim.mk
 
 bugs:

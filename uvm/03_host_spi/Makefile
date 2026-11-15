@@ -4,6 +4,8 @@ TB_FILES = host_if.sv host_pkg.sv host_tb_top.sv
 TESTS    = host_rand_test host_error_test
 SEEDS    = 1 2 3
 
+GL_RTL   = $(ROOT)/uvm/gls/blocks/pemu_host_spi.v $(ROOT)/uvm/gls/blocks/pemu_sync3.v $(ROOT)/uvm/gls/blocks/pemu_fifo.v ../../tb/04_host_spi/tb_host.v   # gate-level view, GL=1
+
 include ../common/sim.mk
 
 bugs:

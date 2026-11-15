@@ -27,7 +27,7 @@ BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "usb_ls_
         "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
         "jtag_idcode", "jtag_bypass",
         "par8_write", "par8_read", "par8_bus_turnaround", "can_tx_ack", "can_tx_stuffing", "can_tx_noack",
-        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast", "par8_ready_wait", "par8_ready_back_to_back", "swd_read", "swd_write_read", "onewire_presence", "onewire_no_device", "onewire_write_read", "jtag_user_dr", "ps2_host_rx", "ps2_host_reset", "ps2_host_leds"]
+        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast", "par8_ready_wait", "par8_ready_back_to_back", "swd_read", "swd_write_read", "onewire_presence", "onewire_no_device", "onewire_write_read", "jtag_user_dr", "ps2_host_rx", "ps2_host_reset", "ps2_host_leds", "concurrent_four_protocols"]
 
 # engine pin assignment used by the system tests
 TX, RX = 9, 11              # uo[1], ui[3]
@@ -428,6 +428,99 @@ async def test_jtag_user_dr(dut):
               [hex(0), hex(0xA5C3), hex(0x1234)])
     chk.check("TAP user register after the last scan", tap.user, 0)
     cov.hit("jtag_user_dr", reads == [0, 0xA5C3, 0x1234])
+    await end(chip, wave, chk, cov)
+
+
+@cocotb.test()
+async def test_concurrent_protocols(dut):
+    """Four engines at once: UART TX at 115200 baud (engine 0), I2C at 100 kHz with an EEPROM (engine 1), SPI
+    mode 0 at 250 kHz (engine 2) and WS2812 (engine 3). The rates are chosen so that each transfer outlasts the
+    host's pushes to the other engines. All four start together and the host interleaves their traffic
+    round by round over its one SPI port. Each protocol is checked by its own model, and a sampler checks that
+    all four lines were active in the same 20 us windows."""
+    chip, bus, chk, cov = await start(dut, open_drain=(1 << SDA) | (1 << SCL))
+    lines = {"uart": [TX], "i2c": [SDA, SCL], "spi": [SCK, MOSI, CS], "ws2812": [LED]}
+    wave = EventWave([("tx", lambda: bus.line(TX)), ("scl", lambda: bus.line(SCL)), ("sda", lambda: bus.line(SDA)),
+                      ("sck", lambda: bus.line(SCK)), ("cs", lambda: bus.line(CS)), ("din", lambda: bus.line(LED))])
+    wave.start()
+    uart = UartMonitor(bus, TX, 115200)
+    eeprom = I2cEeprom(bus, SDA, SCL, addr=0x50)
+    spi = SpiPeripheral(bus, SCK, MOSI, MISO, CS, mode=0, responses=[0x3C, 0xA5, 0x96])
+    leds = Ws2812Monitor(bus, LED)
+
+    await load_uart_tx(chip, 0, 115200)
+    i2c = load_example("i2c_controller", origin=0)
+    div, _ = clkdiv_for(F_CLK, 8 * 100_000)
+    await chip.load(1, i2c, Config(out_base=SDA, set_base=SDA, set_count=1, in_base=SDA, side_base=SCL, side_dir=1,
+                                   out_right=0, in_right=0), own=(1 << SDA) | (1 << SCL), clkdiv=div)
+    div, _ = clkdiv_for(F_CLK, 4 * 250_000)
+    await chip.load(2, load_example("spi_controller_mode0", origin=16),
+                    Config(side_base=SCK, out_base=MOSI, in_base=MISO, set_base=CS, set_count=1, out_right=0,
+                           pull_thresh=8, in_right=0), own=(1 << SCK) | (1 << MOSI) | (1 << CS), clkdiv=div)
+    div, _ = clkdiv_for(F_CLK, 1 / 120e-9)
+    await chip.load(3, load_example("ws2812"), Config(side_base=LED, autopull=1, out_right=0, pull_thresh=8),
+                    own=1 << LED, clkdiv=div)
+
+    windows, busy = [], True
+
+    async def sample():                                 # which protocols toggled in each 20 us window
+        last = {k: [bus.line(p) for p in v] for k, v in lines.items()}
+        while busy:
+            seen = set()
+            for _ in range(40):
+                await Timer(500, unit="ns")
+                for k, v in lines.items():
+                    now = [bus.line(p) for p in v]
+                    if now != last[k]:
+                        seen.add(k)
+                    last[k] = now
+            windows.append(seen)
+    sampler = cocotb.start_soon(sample())
+
+    await chip.start(0b1111)
+    sent, frames, spi_got, acks = [], [], [], []
+    for r in range(4):
+        # longest transfer first, so all four are on their pins together: I2C (about 300 us), UART (350 us),
+        # SPI (100 us), WS2812 last (4 us); pushing one round takes about 150 us
+        await chip.push_flow(1, [i2c_start(i2c), i2c_write(i2c, 0x50 << 1), i2c_write(i2c, 0x20 + r)])
+        await chip.push_flow(1, [i2c_write(i2c, 0xA0 + r), i2c_stop(i2c)])
+        b = [0x30 + r, 0xC0 | r, 0x0F, 0xF0 ^ r]
+        await chip.push_flow(0, b)
+        sent += b
+        await chip.push_flow(2, [2, 0x9F, r, 0x5A])
+        f = [0x10 * r, 0xFF - r, 0x55 + r]
+        await chip.push_flow(3, f)
+        frames.append(f)
+        acks += await chip.pop_wait(1, 3)             # address, pointer, data
+        spi_got.append(await chip.pop_wait(2, 3))
+        await Timer(60_000, unit="ns")                  # > 50 us: the LEDs latch, so each round is one frame
+    await chip.push_flow(1, [i2c_start(i2c), i2c_write(i2c, 0x50 << 1), i2c_write(i2c, 0x20), i2c_rstart(i2c)])
+    await chip.push_flow(1, [i2c_write(i2c, (0x50 << 1) | 1), i2c_read(i2c, True), i2c_read(i2c, True)])
+    await chip.push_flow(1, [i2c_read(i2c, True), i2c_read(i2c, False), i2c_stop(i2c)])
+    rd = await chip.pop_wait(1, 7)
+    await Timer(20_000, unit="ns")
+    busy = False
+    await sampler
+
+    chk.check("UART bytes", uart.bytes, sent)
+    chk.check("UART errors", uart.errors, [])
+    chk.check("I2C write ACKs", acks, [0] * 12)
+    chk.check("EEPROM contents", eeprom.mem[0x20:0x24], [0xA0, 0xA1, 0xA2, 0xA3])
+    chk.check("I2C read back", rd, [0, 0, 0, 0xA0, 0xA1, 0xA2, 0xA3])
+    chk.check("SPI frames at the device", [f for f in spi.frames if f], [[0x9F, r, 0x5A] for r in range(4)])
+    chk.check("SPI bytes at the host", spi_got, [[0x3C, 0xA5, 0x96]] * 4)
+    chk.check("SPI errors", spi.errors, [])
+    chk.check("LED frames", [f for f in leds.frames if f], frames)
+    chk.check("LED timing errors", leds.errors, [])
+    all4 = sum(1 for w in windows if len(w) == 4)
+    chk.check("20 us windows with all four protocols active (at least 3)", all4 >= 3, True)
+    dut._log.info("windows: %d, with all four protocols active: %d" % (len(windows), all4))
+    ok = (uart.bytes == sent and eeprom.mem[0x20:0x24] == [0xA0, 0xA1, 0xA2, 0xA3] and
+          spi_got == [[0x3C, 0xA5, 0x96]] * 4 and [f for f in leds.frames if f] == frames)
+    cov.hit("concurrent_four_protocols", ok and all4 >= 3)
+    for m in (uart, eeprom, spi):
+        (m.stop() if hasattr(m, "stop") else m.task.cancel())
+    await chip.stop(0b1111)
     await end(chip, wave, chk, cov)
 
 

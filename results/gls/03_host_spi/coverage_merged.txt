@@ -1,0 +1,24 @@
+merged functional coverage = 100.0% (23/23 bins)
+  write_reg                      153
+  read_reg                       183
+  write_imem                     166
+  read_imem                      151
+  push                           188
+  pop                            178
+  burst_4_plus                   146
+  addr_wrap                      3
+  push_full_error                330
+  pop_empty_error                356
+  abort_mid_command              2
+  abort_mid_address              11
+  abort_mid_word                 11
+  abort_after_words              12
+  unknown_command                36
+  max_speed                      255
+  slow_speed                     872
+  engine_0                       81
+  engine_1                       101
+  engine_2                       79
+  engine_3                       105
+  tx_drained                     241
+  rx_filled                      140

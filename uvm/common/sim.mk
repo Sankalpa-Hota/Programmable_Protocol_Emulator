@@ -34,6 +34,19 @@ export PEMU_ROOT := $(ROOT)
 CODE_COV ?= 1
 COV_FLAGS = $(if $(filter 1,$(CODE_COV)),--coverage-line --coverage-toggle --coverage-max-width 64)
 
+# Gate-level run: GL=1. The chip and system benches use the post-PnR netlist (GL_NETLIST); a block bench
+# sets GL_RTL to its synthesised blocks from uvm/gls/build_blocks.sh (and keeps its RTL test wrapper).
+# Cells from uvm/gls/gen_cells.py, the SRAM functional model; no code coverage (no source lines).
+ifeq ($(GL),1)
+GL_NETLIST ?= $(ROOT)/uvm/gls/gate_level_netlist.v
+GL_CELLS   ?= $(ROOT)/uvm/gls/cells_gl.v
+RTL      := $(if $(GL_RTL),$(GL_RTL),$(GL_NETLIST)) $(GL_CELLS) $(ROOT)/test/models/RM_IHPSG13_1P_64x16_c2.v $(ROOT)/test/models/RM_IHPSG13_1P_core_behavioral.v
+DEFS     += +define+GL +define+FUNCTIONAL
+CODE_COV := 0
+LOGDIR   := logs_gl
+OBJ      := obj_dir_gl
+endif
+
 VFLAGS = --binary -j 8 --timing --assert --timescale 1ns/1ps -Wno-fatal -Wno-lint -Wno-style $(DPI_FLAGS) $(COV_FLAGS) \
          +define+UVM_NO_DPI +define+SIM +define+PEMU_IMEM_FLOPS $(DEFS) $(addprefix -G,$(PARAMS)) \
          +incdir+$(UVM_HOME) +incdir+. +incdir+$(ROOT)/uvm/common +incdir+$(ROOT)/src \
