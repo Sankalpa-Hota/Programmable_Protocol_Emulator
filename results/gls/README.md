@@ -2,7 +2,7 @@
 
 Every UVM bench was run again on gates instead of RTL. These results are kept apart from the RTL results in `../uvm/`.
 
-**Netlist version.** These runs use the netlist of commit `f505ecc`, before the `OUT_PHASE` option was added for the CAN ACK (issue I9). They will be repeated on the netlist of the next GDS run.
+**Netlist version.** These runs use the netlist of commit `098e0a7` (GDS run 43752726760), which includes the `OUT_PHASE` option for the CAN ACK (issue I9).
 
 ## Result
 
@@ -21,7 +21,7 @@ The same 147 runs pass on RTL (`../uvm/`). No gate-level build compiles any file
 
 ## Where the netlists come from
 
-- **Chip netlist** (`uvm/gls/gate_level_netlist.v`): the routed netlist from the GDS run on `main` (run 43694980556, commit `f505ecc`). That run passed precheck and the template gate-level test. Timing: setup +1.155 ns, hold +0.075 ns, no violations, no DRC or antenna errors.
+- **Chip netlist** (`uvm/gls/gate_level_netlist.v`): the routed netlist from GDS run 43752726760 (commit `098e0a7`). That run passed precheck and the template gate-level test. Timing: setup +1.80 ns, hold +0.06 ns, no violations, no DRC or antenna errors.
 - **Block netlists** (`uvm/gls/blocks/`): `uvm/gls/build_blocks.sh` synthesises each block with Yosys to the same IHP SG13CMOS5L library as the flow (`dfflibmap` and `abc` on the typical corner, clock gates as `sg13cmos5l_lgcp_1`, program memory as the SRAM macro). Synthesising the blocks separately keeps their register names, so the engine bench can still compare every register with the model.
 
 ## Cell models

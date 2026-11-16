@@ -255,7 +255,7 @@ The system bench's event waveforms record extra internal signals where they help
 
 It runs in two ways. `make` in `test/` simulates the RTL (with the IHP SRAM functional models); the GitHub Actions `test` job does this on every push. `make GATES=yes` simulates the **gate-level netlist** produced by the hardening flow, with the IHP standard-cell models; the `gl_test` job of the `gds` workflow runs it on the routed netlist after each hardening run. Gate-level simulation catches what RTL simulation cannot: synthesis and RTL disagreeing (for example a missing reset or an `x` that RTL simulation hides), and a netlist that is not the intended design.
 
-Result on the final build (GDS run 43694980556 on `main`, commit `f505ecc`): both tests pass on the routed netlist (`results/gl/results.xml`), and precheck passes (`results/precheck/results.md`).
+Result on the final build (GDS run 43752726760, commit `098e0a7`): both tests pass on the routed netlist (`results/gl/results.xml`), and precheck passes (`results/precheck/results.md`).
 
 ### UVM benches on gates
 
@@ -276,7 +276,7 @@ The two template tests touch only a small part of the chip, so every UVM bench w
 - **The check can fail.** With the NAND2 model inverted on purpose, `07_system test_uart_tx` fails with 4 errors.
 - **Limits.** The routed netlist does not keep internal register names, so the chip bench runs without its per-clock observer; the bin it misses (`observer_saw_mem_ops`) is counted by the observer. Three wires that only the engine bench reads are kept in the engine netlist. The runs are zero delay; timing is covered by the sign-off STA.
 
-No design issue was found: every test that passes on RTL passes on gates. These gate-level runs use the netlist from before the `OUT_PHASE` change (issue I9); they are repeated on the next GDS run's netlist.
+No design issue was found: every test that passes on RTL passes on gates. These gate-level runs use the netlist with the `OUT_PHASE` change (issue I9, GDS run 43752726760).
 
 ## 11. What is not yet verified
 

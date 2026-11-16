@@ -5,10 +5,10 @@ Clock Skew (Setup)
 ======================= nom_fast_1p32V_m40C Corner ===================================
 
 Clock clk
-0.817958 source latency _45002_/CLK ^
--0.388411 target latency eng[2].u_slice.u_eng.u_cg_ins.u_icg/CLK ^
+0.951925 source latency _44548_/CLK ^
+-0.426516 target latency eng[0].u_slice.u_eng.u_cg_ins.u_icg/CLK ^
 0.250000 clock uncertainty
-0.000000 CRPR
+-0.045742 CRPR
 --------------
-0.679547 setup skew
+0.729667 setup skew
 

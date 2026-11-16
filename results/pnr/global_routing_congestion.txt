@@ -1,13 +1,30 @@
+
 [INFO GRT-0096] Final congestion report:
 Layer         Resource        Demand        Usage (%)    Max H / Max V / Total Overflow
 ---------------------------------------------------------------------------------------
 Metal1               0             0            0.00%             0 /  0 /  0
-Metal2          221887        107604           48.49%             0 /  0 /  0
-Metal3          283288        182778           64.52%             0 /  0 /  0
-Metal4          207259          5556            2.68%             0 /  0 /  0
+Metal2          221887        109078           49.16%             0 /  0 /  0
+Metal3          283288        185570           65.51%             0 /  0 /  0
+Metal4          207259          7470            3.60%             0 /  0 /  0
 ---------------------------------------------------------------------------------------
-Total           712434        295938           41.54%             0 /  0 /  0
+Total           712434        302118           42.41%             0 /  0 /  0
 
-[INFO GRT-0018] Total wirelength: 2721088 um
-[INFO GRT-0014] Routed nets: 31935
-[INFO GRT-0303] Global routing runtime = 00:00:07
+[INFO GRT-0018] Total wirelength: 2777868 um
+[INFO GRT-0014] Routed nets: 32685
+[INFO GRT-0303] Global routing runtime = 00:00:06
+Setting global connections for newly added cells…
+[INFO] Setting global connections...
+imem0.u_sram matched with imem0.u_sram
+imem0.u_sram matched with imem0.u_sram
+imem1.u_sram matched with imem1.u_sram
+imem1.u_sram matched with imem1.u_sram
+imem2.u_sram matched with imem2.u_sram
+imem2.u_sram matched with imem2.u_sram
+imem3.u_sram matched with imem3.u_sram
+imem3.u_sram matched with imem3.u_sram
+[INFO ODB-0403] 0 connections made, 0 conflicts skipped.
+Updating metrics…
+Cell type report:                       Count       Area
+  Macro                                     4   60961.79
+  Buffer                                    1       7.26
+  Clock buffer                            836

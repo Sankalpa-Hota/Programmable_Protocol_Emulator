@@ -25,11 +25,11 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 | Not a fixed UART + SPI + I2C block set | No protocol-specific logic; every protocol is a program in `sw/examples/` | done |
 | Process: IHP 130nm CMOS5L via Tiny Tapeout, main branch of the IHP Verilog template | Repository created from `TinyTapeout/ttihp-verilog-template` main | done |
 | Tile size 8x4 in `info.yaml` | set in info.yaml | done |
-| Max area 8x4 tiles | final build passes the Tiny Tapeout flow at 8x4: 41.6% utilisation, 0 routing DRC, LVS match (14, section 14) | done |
+| Max area 8x4 tiles | final build passes the Tiny Tapeout flow at 8x4: 42.6% utilisation, 0 routing DRC, LVS match (14, section 14) | done |
 | Use `rst_n` to reach a known state (flops do not start at 0) | Every flop whose value can be observed is reset synchronously. The FIFO data words are not reset because a word is always written before it is read and an empty FIFO reads 0 to the host. Program memory is loaded by the host after reset. | done; gate-level test passes; formal proof: outputs known after reset (bounded, 11 clocks) |
 | Program reloaded after the design is reselected | Host loads the program after every reset; documented | done |
 | 24 digital pins: 8 in, 8 out, 8 bidirectional + clk + rst_n | Pin map in 01 Architecture | done |
-| Clock that closes timing after place and route; 60 MHz confirmed OK | Final build: 20 ns (50 MHz) met in every corner (setup +1.15 ns slow, +8.28 ns typical; hold +0.08 ns worst) | done |
+| Clock that closes timing after place and route; 60 MHz confirmed OK | Final build: 20 ns (50 MHz) met in every corner (setup +1.80 ns slow, +8.68 ns typical; hold +0.06 ns worst) | done |
 | Deadline January 18, 2027 | | |
 
 ## Submission contents
@@ -39,7 +39,7 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 | Public repo link | GitHub, public | done |
 | RTL | `src/` | done |
 | Tests | `tb/` (cocotb: block, engine, chip and system levels, 139 runs), `uvm/` (UVM benches), `formal/`, `test/` (template test, also used for gate level) | done: cocotb 139 runs (including 11 protocol checks, the PS/2 host and a JTAG data register test), UVM 7 benches (147 of 147 runs pass), formal 8 items |
-| Passing GDS / precheck from the Tiny Tapeout flow | Final build (GitHub run 43494829944), confirmed on `main` (run 43694980556, commit `f505ecc`): GDS, precheck (all checks), gate-level test and LVS pass, setup +1.155 ns and hold +0.075 ns worst slack; reports in `results/` | done |
+| Passing GDS / precheck from the Tiny Tapeout flow | Final build with `OUT_PHASE` (GitHub run 43752726760, commit `098e0a7`): GDS, precheck (all checks), gate-level test and LVS pass, setup +1.80 ns and hold +0.06 ns worst slack; reports in `results/`. The build before it (run 43752738803 on `main`) also passes | done |
 | Architecture and instruction set documentation | 01 Architecture, 02 Instruction set and the per-block documents, built into PDFs | done |
 | Assembler or toolchain with example programs | `sw/pemu/asm.py`, reference model `sw/pemu/iss.py`, 33 example programs in `sw/examples/` | done |
 | Write-up of the verification approach | 11 Verification | in 11 |

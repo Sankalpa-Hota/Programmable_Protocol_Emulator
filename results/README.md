@@ -1,10 +1,10 @@
 # Results
 
-Flow reports below are from the final build of this branch: GitHub run 43494829944, commit 5f6ed39, LibreLane 3.1.0.dev4, IHP sg13cmos5l, 50 MHz.
+Flow reports below are from the final build of this branch: GitHub run 43752726760, commit 098e0a7, LibreLane 3.1.0.dev4, IHP sg13cmos5l, 50 MHz.
 
 | Folder | Content | Result |
 |---|---|---|
-| `sta/` | Static timing after routing: summary, and per corner the clock, top 10 setup and hold paths, skew, power, worst slack and violators | Setup slack +1.15 ns (slow), +8.28 ns (typical), +12.44 ns (fast). Hold slack +0.62, +0.27, +0.08 ns. No setup or hold violations. |
+| `sta/` | Static timing after routing: summary, and per corner the clock, top 10 setup and hold paths, skew, power, worst slack and violators | Setup slack +1.80 ns (slow), +8.68 ns (typical), +12.39 ns (fast). Hold slack +0.59, +0.25, +0.06 ns. No setup or hold violations. |
 | `pnr/` | Flow metrics, synthesis statistics, global-routing congestion, detailed-routing DRC, LVS, layout render | 0 routing DRC violations, 0 global-routing overflow, LVS: circuits match uniquely |
 | `precheck/` | Tiny Tapeout precheck: KLayout DRC, pin, boundary, layer, cell name and Verilog checks | All checks pass |
 | `gl/` | Template gate-level test on the routed netlist (`main` run 43694980556) | 2 of 2 tests pass |

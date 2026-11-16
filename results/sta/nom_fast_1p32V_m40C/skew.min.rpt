@@ -5,10 +5,10 @@ Clock Skew (Hold)
 ======================= nom_fast_1p32V_m40C Corner ===================================
 
 Clock clk
-0.668595 source latency _44382_/CLK ^
--0.894927 target latency _44574_/CLK ^
+0.642355 source latency _45936_/CLK ^
+-0.953097 target latency _44545_/CLK ^
 -0.250000 clock uncertainty
--0.055850 CRPR
+0.000000 CRPR
 --------------
--0.532182 hold skew
+-0.560742 hold skew
 

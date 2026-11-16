@@ -169,11 +169,11 @@ Every cocotb test, coverage bin and planted bug up to the protocol tests above h
 | Number | Value |
 |---|---|
 | Die | 1,724 x 711 um (8x4 tiles) |
-| Standard cells | 32,355 cells, 441,445 um^2 |
-| Flip-flops | 2,541, of which 2,344 sit behind 64 clock gates |
+| Standard cells | 32,988 cells, 454,255 um^2 |
+| Flip-flops | 2,637, with 68 clock gates |
 | Program memory | 4 SRAM macros of 64 x 16 |
-| Utilisation | 41.6% |
-| Wire length | 2,193 mm |
+| Utilisation | 42.6% |
+| Wire length | 2,228 mm |
 | Routing DRC errors | 0 |
 | Power on protocol traffic | 1.9 to 3.4 mW from the activity model (11.6 mW without gating) |
 
@@ -181,8 +181,8 @@ Every cocotb test, coverage bin and planted bug up to the protocol tests above h
 
 | Corner | Setup slack | Hold slack |
 |---|---|---|
-| Slow (1.08 V, 125 C) | +1.15 ns | +0.62 ns |
-| Typical (1.20 V, 25 C) | +8.28 ns | +0.27 ns |
-| Fast (1.32 V, -40 C) | +12.44 ns | +0.08 ns |
+| Slow (1.08 V, 125 C) | +1.80 ns | +0.59 ns |
+| Typical (1.20 V, 25 C) | +8.68 ns | +0.25 ns |
+| Fast (1.32 V, -40 C) | +12.39 ns | +0.06 ns |
 
 All corners meet timing.

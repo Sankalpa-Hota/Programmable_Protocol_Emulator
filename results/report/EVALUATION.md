@@ -1,14 +1,14 @@
 # PEMU evaluation summary
 
-Final build: GitHub run 43494829944, commit 5f6ed39 (IHP sg13cmos5l, Tiny Tapeout 8x4, 50 MHz).
+Final build: GitHub run 43752726760, commit 098e0a7 (IHP sg13cmos5l, Tiny Tapeout 8x4, 50 MHz).
 
 | Area | Result | Evidence |
 |---|---|---|
 | GDS | built, routing DRC 0, LVS match | `../pnr/` |
 | Precheck | all checks pass | `../precheck/results.md` |
-| Timing (setup / hold slack) | slow +1.15 / +0.62 ns, typical +8.28 / +0.27 ns, fast +12.44 / +0.08 ns | `../sta/summary.rpt` |
+| Timing (setup / hold slack) | slow +1.80 / +0.59 ns, typical +8.68 / +0.25 ns, fast +12.39 / +0.06 ns | `../sta/summary.rpt` |
 | Gate-level simulation | template tests 2 of 2 pass on the routed netlist; all 7 UVM benches on gates, 147 of 147 runs pass | `../gl/results.xml`, `../gls/README.md` |
-| Area | 441,445 um^2 standard cells, 4 SRAM macros, 41.6% utilisation | `../pnr/metrics.csv` |
+| Area | 454,255 um^2 standard cells, 4 SRAM macros, 42.6% utilisation | `../pnr/metrics.csv` |
 | Power on protocol traffic | 1.9 to 3.4 mW (11.6 mW without gating) | `../power/power_model_v2.txt` |
 | UVM | 7 benches, all 147 runs pass, 100% functional coverage in every bench, 26 of 26 planted bugs caught, 100% line coverage of the RTL in the engine bench | `../uvm/` |
 | Formal | 5 blocks proven by induction, gating and reset checked by bounded miters, 39 of 39 covers reached | `../formal/SUMMARY.md` |
