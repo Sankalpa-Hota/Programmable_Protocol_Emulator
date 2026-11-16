@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_engine.test_coder_usb_rx (1/1)
                                                             Deserializer: NRZI decode, destuffing and clock recovery on a stream sent 1% slow;
-  5525.00ns INFO     test                               coverage this run: 15 of 110 bins
-  5525.00ns INFO     cocotb.tb_engine                   checks=22911 errors=0
+  5525.00ns INFO     test                               coverage this run: 15 of 117 bins
+  5525.00ns INFO     cocotb.tb_engine                   checks=25103 errors=0
   5525.00ns INFO     cocotb.regression                  test_engine.test_coder_usb_rx passed
   5525.00ns INFO     cocotb.regression                  ***************************************************************************************
                                                         ** TEST                           STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         ***************************************************************************************
-                                                        ** test_engine.test_coder_usb_rx   PASS        5525.00           0.15      35942.16  **
+                                                        ** test_engine.test_coder_usb_rx   PASS        5525.00           0.08      67429.99  **
                                                         ***************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                5525.00           0.16      33789.42  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                5525.00           0.09      63179.63  **
                                                         ***************************************************************************************

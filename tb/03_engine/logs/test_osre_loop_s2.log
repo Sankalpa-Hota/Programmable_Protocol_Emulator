@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_engine.test_osre_loop (1/1)
                                                             Shift bits out until the OSR is empty using 'jmp !osre': exactly PULL_THRESH bits per word.
-  1025.00ns INFO     test                               coverage this run: 19 of 110 bins
-  1025.00ns INFO     cocotb.tb_engine                   checks=4076 errors=0
+  1025.00ns INFO     test                               coverage this run: 19 of 117 bins
+  1025.00ns INFO     cocotb.tb_engine                   checks=4468 errors=0
   1025.00ns INFO     cocotb.regression                  test_engine.test_osre_loop passed
   1025.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_engine.test_osre_loop     PASS        1025.00           0.04      27499.15  **
+                                                        ** test_engine.test_osre_loop     PASS        1025.00           0.02      53876.23  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0               1025.00           0.05      21932.60  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0               1025.00           0.02      41867.47  **
                                                         **************************************************************************************

@@ -12,17 +12,17 @@
  39670.00ns INFO     cocotb.tb_host                     checks=5 errors=2
  39670.00ns WARNING  cocotb.Test test_regs.test_regs    2 mismatches
                                                         assert 2 == 0
-                                                         +  where 2 = <pemu_tb.Checker object at 0x10a110a50>.errors
+                                                         +  where 2 = <pemu_tb.Checker object at 0x1073b1050>.errors
                                                         Traceback (most recent call last):
-                                                          File "./tb/04_host_spi/test_host_spi.py", line 155, in test_regs
+                                                          File "./tb/04_host_spi/test_host_spi.py", line 157, in test_regs
                                                             b.finish()
-                                                          File "./tb/04_host_spi/test_host_spi.py", line 138, in finish
+                                                          File "./tb/04_host_spi/test_host_spi.py", line 140, in finish
                                                             self.chk.finish()
                                                           File "./tb/common/pemu_tb.py", line 123, in finish
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 2 mismatches
                                                         assert 2 == 0
-                                                         +  where 2 = <pemu_tb.Checker object at 0x10a110a50>.errors
+                                                         +  where 2 = <pemu_tb.Checker object at 0x1073b1050>.errors
  39670.00ns WARNING  cocotb.regression                  test_host_spi.test_regs failed
  39670.00ns INFO     cocotb.regression                  running test_host_spi.test_imem (2/6)
                                                             Program memory burst write and read-back over all 4 engine regions, wrapping at 256.
@@ -40,17 +40,17 @@
 717525.00ns INFO     cocotb.tb_host                     checks=266 errors=266
 717525.00ns WARNING  cocotb.Test test_imem.test_imem    266 mismatches
                                                         assert 266 == 0
-                                                         +  where 266 = <pemu_tb.Checker object at 0x10a194450>.errors
+                                                         +  where 266 = <pemu_tb.Checker object at 0x107434f90>.errors
                                                         Traceback (most recent call last):
-                                                          File "./tb/04_host_spi/test_host_spi.py", line 168, in test_imem
+                                                          File "./tb/04_host_spi/test_host_spi.py", line 170, in test_imem
                                                             b.finish()
-                                                          File "./tb/04_host_spi/test_host_spi.py", line 138, in finish
+                                                          File "./tb/04_host_spi/test_host_spi.py", line 140, in finish
                                                             self.chk.finish()
                                                           File "./tb/common/pemu_tb.py", line 123, in finish
                                                             assert self.errors == 0, "%d mismatches" % self.errors
                                                         AssertionError: 266 mismatches
                                                         assert 266 == 0
-                                                         +  where 266 = <pemu_tb.Checker object at 0x10a194450>.errors
+                                                         +  where 266 = <pemu_tb.Checker object at 0x107434f90>.errors
 717525.00ns WARNING  cocotb.regression                  test_host_spi.test_imem failed
 717525.00ns INFO     cocotb.regression                  running test_host_spi.test_fifos (3/6)
                                                             Push to every engine's TX FIFO (with overflow), pop every RX FIFO (with underflow).
@@ -74,29 +74,29 @@
 1301830.00ns INFO     cocotb.tb_host                     checks=53 errors=1
 1301830.00ns WARNING  ..otb.Test test_random.test_random 1 mismatches
                                                          assert 1 == 0
-                                                          +  where 1 = <pemu_tb.Checker object at 0x10a354450>.errors
+                                                          +  where 1 = <pemu_tb.Checker object at 0x1075f4890>.errors
                                                          Traceback (most recent call last):
-                                                           File "./tb/04_host_spi/test_host_spi.py", line 249, in test_random
+                                                           File "./tb/04_host_spi/test_host_spi.py", line 251, in test_random
                                                              b.finish()
-                                                           File "./tb/04_host_spi/test_host_spi.py", line 138, in finish
+                                                           File "./tb/04_host_spi/test_host_spi.py", line 140, in finish
                                                              self.chk.finish()
                                                            File "./tb/common/pemu_tb.py", line 123, in finish
                                                              assert self.errors == 0, "%d mismatches" % self.errors
                                                          AssertionError: 1 mismatches
                                                          assert 1 == 0
-                                                          +  where 1 = <pemu_tb.Checker object at 0x10a354450>.errors
+                                                          +  where 1 = <pemu_tb.Checker object at 0x1075f4890>.errors
 1301830.00ns WARNING  cocotb.regression                  test_host_spi.test_random failed
 1301830.00ns INFO     cocotb.regression                  ********************************************************************************************
                                                          ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                          ********************************************************************************************
-                                                         ** test_host_spi.test_regs              FAIL       39670.00           0.39     102644.86  **
-                                                         ** test_host_spi.test_imem              FAIL      677855.00           6.64     102146.34  **
-                                                         ** test_host_spi.test_fifos             PASS       58520.00           0.56     104071.06  **
-                                                         ** test_host_spi.test_pop_no_overread   PASS       13540.00           0.17      79074.89  **
-                                                         ** test_host_spi.test_abort             PASS       20375.00           0.21      95799.33  **
-                                                         ** test_host_spi.test_random            FAIL      491870.00           3.99     123189.12  **
+                                                         ** test_host_spi.test_regs              FAIL       39670.00           0.16     247371.55  **
+                                                         ** test_host_spi.test_imem              FAIL      677855.00           2.54     267140.33  **
+                                                         ** test_host_spi.test_fifos             PASS       58520.00           0.23     256983.58  **
+                                                         ** test_host_spi.test_pop_no_overread   PASS       13540.00           0.06     220266.52  **
+                                                         ** test_host_spi.test_abort             PASS       20375.00           0.08     242403.71  **
+                                                         ** test_host_spi.test_random            FAIL      491870.00           1.77     278478.09  **
                                                          ********************************************************************************************
-                                                         ** TESTS=6 PASS=3 FAIL=3 SKIP=0                  1301830.00          11.97     108744.88  **
+                                                         ** TESTS=6 PASS=3 FAIL=3 SKIP=0                  1301830.00           4.84     268889.01  **
                                                          ********************************************************************************************
 make[2]: *** [results_bug.xml] Error 3
 make[1]: *** [sim] Error 2

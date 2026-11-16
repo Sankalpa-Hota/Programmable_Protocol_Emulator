@@ -73,7 +73,7 @@
 ~000016   reg [CLKDIV_WIDTH-1:0] r_clkdiv;
 ~000115   reg [11:0] r_wrap;    // {top, bottom}
 ~000019   reg [9:0]  r_start;   // {clkfrac[3:0], start pc[5:0]}
- 000028   reg [8:0]  r_outcfg;  // {count[4:0], base[3:0]}
+~000028   reg [9:0]  r_outcfg;  // {phase, count[4:0], base[3:0]}
 ~000035   reg [15:0] r_setcfg;  // {coder config [15:7], count[6:4], base[3:0]}
 ~000021   reg [7:0]  r_side;    // {rx_nrzi, dir, count[1:0], base[3:0]}
  000019   reg [7:0]  r_incfg;   // {jmp_pin, in_base}
@@ -100,7 +100,7 @@
  000540       r_clkdiv  <= {CLKDIV_WIDTH{1'b0}};
  000540       r_wrap    <= {6'd63, 6'd0};
  000540       r_start   <= 10'd0;
- 000540       r_outcfg  <= 9'd0;
+ 000540       r_outcfg  <= 10'd0;
  000540       r_setcfg  <= 16'd0;
  000540       r_side    <= 8'd0;
  000540       r_incfg   <= 8'd0;
@@ -114,7 +114,7 @@
  000075         4'h0: r_clkdiv  <= cfg_wdata[CLKDIV_WIDTH-1:0];
  000075         4'h1: r_wrap    <= {cfg_wdata[13:8], cfg_wdata[5:0]};
  000075         4'h2: r_start   <= {cfg_wdata[11:8], cfg_wdata[5:0]};
- 000075         4'h3: r_outcfg  <= cfg_wdata[8:0];
+ 000075         4'h3: r_outcfg  <= cfg_wdata[9:0];
  000075         4'h4: r_setcfg  <= cfg_wdata;
  000075         4'h5: r_side    <= cfg_wdata[7:0];
  000075         4'h6: r_incfg   <= cfg_wdata[7:0];
@@ -149,7 +149,7 @@
               .enable(enable), .restart(restart), .fifo_clear(fifo_clear),
               .clkdiv(clkdiv16), .clkfrac(r_start[9:6]),
               .wrap_top(r_wrap[11:6]), .wrap_bot(r_wrap[5:0]), .start_pc(r_start[5:0]),
-              .out_base(r_outcfg[3:0]), .out_count(r_outcfg[8:4]),
+              .out_base(r_outcfg[3:0]), .out_count(r_outcfg[8:4]), .out_phase(r_outcfg[9]),
               .set_base(r_setcfg[3:0]), .set_count(r_setcfg[6:4]),
               .side_base(r_side[3:0]), .side_count(r_side[5:4]), .side_dir(r_side[6]),
               .in_base(r_incfg[3:0]), .jmp_pin(r_incfg[7:4]),
@@ -175,7 +175,7 @@
  295440       4'h0: cfg_rdata = clkdiv16;
  344892       4'h1: cfg_rdata = {2'd0, r_wrap[11:6], 2'd0, r_wrap[5:0]};
  298076       4'h2: cfg_rdata = {4'd0, r_start[9:6], 2'd0, r_start[5:0]};
- 368156       4'h3: cfg_rdata = {7'd0, r_outcfg};
+ 368156       4'h3: cfg_rdata = {6'd0, r_outcfg};
  260772       4'h4: cfg_rdata = r_setcfg;
  189744       4'h5: cfg_rdata = {8'd0, r_side};
  195108       4'h6: cfg_rdata = {8'd0, r_incfg};

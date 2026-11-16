@@ -6,13 +6,13 @@
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_engine.test_coder_se0 (1/1)
                                                             Differential NRZI output, then a raw SET drives both lines low (USB SE0) and then J:
-   915.00ns INFO     test                               coverage this run: 18 of 110 bins
-   915.00ns INFO     cocotb.tb_engine                   checks=3573 errors=0
+   915.00ns INFO     test                               coverage this run: 18 of 117 bins
+   915.00ns INFO     cocotb.tb_engine                   checks=3921 errors=0
    915.00ns INFO     cocotb.regression                  test_engine.test_coder_se0 passed
    915.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_engine.test_coder_se0     PASS         915.00           0.03      29808.53  **
+                                                        ** test_engine.test_coder_se0     PASS         915.00           0.02      56856.96  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                915.00           0.04      22730.06  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                915.00           0.02      42355.02  **
                                                         **************************************************************************************

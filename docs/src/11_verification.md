@@ -205,20 +205,17 @@ Only CAUGHT passes. The printed first mismatch makes it easy to open the log and
 
 ## 8. Results
 
-From `results/sim/summary.txt` (the latest full run of `scripts/regress_all.sh`, on the RTL after the timing optimisation of 14 PPA and physical design, section 10):
+From `results/sim/summary.txt` (the latest full run of `scripts/regress_all.sh`, on the final RTL with `OUT_PHASE`). `06_system` includes the 11 protocol checks, the PS/2 host, the JTAG data register test and the four-protocol concurrency test:
 
 | Bench | Runs | Pass | Merged coverage | Planted bugs caught |
 |---|---|---|---|---|
 | `01_fifo` | 9 | 9 | 100.0% (13/13) | 2/2 |
 | `02_sync` | 6 | 6 | 100.0% (6/6) | 1/1 |
-| `03_engine` | 51 | 51 | 100.0% (110/110) | 16/16 |
+| `03_engine` | 57 | 57 | 100.0% (117/117) | 19/19 |
 | `04_host_spi` | 18 | 18 | 100.0% (16/16) | 4/4 |
 | `05_chip` | 18 | 18 | 100.0% (19/19) | none planted |
-| `06_system` | 10 | 10 | 100.0% (26/26) | none planted |
-| `06_system` protocol checks | 11 | 11 | 19 bins hit | none planted |
-| `06_system` PS/2 host and JTAG data register | 2 | 2 | 4 bins hit | none planted |
-| `06_system` four protocols at once | 1 | 1 | 1 bin hit | none planted |
-| **Total** | **126** | **126** | **214/214 bins** | **23/23** |
+| `06_system` | 31 | 31 | 100.0% (75/75) | none planted |
+| **Total** | **139** | **139** | **246/246 bins** | **26/26** |
 
 The 11 protocol checks (parallel bus, CAN, NRZ, SWD, 1-Wire) were run one by one on the final RTL; their results are in `results/sim/protocol_gaps.txt`.
 
@@ -258,7 +255,7 @@ The system bench's event waveforms record extra internal signals where they help
 
 It runs in two ways. `make` in `test/` simulates the RTL (with the IHP SRAM functional models); the GitHub Actions `test` job does this on every push. `make GATES=yes` simulates the **gate-level netlist** produced by the hardening flow, with the IHP standard-cell models; the `gl_test` job of the `gds` workflow runs it on the routed netlist after each hardening run. Gate-level simulation catches what RTL simulation cannot: synthesis and RTL disagreeing (for example a missing reset or an `x` that RTL simulation hides), and a netlist that is not the intended design.
 
-Result on the final build (GDS run 43694980556 on `main`, commit `f505ecc`): both tests pass on the routed netlist (`results/gl/results.xml`), and precheck passes (`results/precheck/results.md`).
+Result on the final build (GDS run 43752726760, commit `098e0a7`): both tests pass on the routed netlist (`results/gl/results.xml`), and precheck passes (`results/precheck/results.md`).
 
 ### UVM benches on gates
 
@@ -279,7 +276,7 @@ The two template tests touch only a small part of the chip, so every UVM bench w
 - **The check can fail.** With the NAND2 model inverted on purpose, `07_system test_uart_tx` fails with 4 errors.
 - **Limits.** The routed netlist does not keep internal register names, so the chip bench runs without its per-clock observer; the bin it misses (`observer_saw_mem_ops`) is counted by the observer. Three wires that only the engine bench reads are kept in the engine netlist. The runs are zero delay; timing is covered by the sign-off STA.
 
-No design issue was found: every test that passes on RTL passes on gates.
+No design issue was found: every test that passes on RTL passes on gates. These gate-level runs use the netlist with the `OUT_PHASE` change (issue I9, GDS run 43752726760).
 
 ## 11. What is not yet verified
 
@@ -317,7 +314,7 @@ The rule throughout: nothing is trusted because of who wrote it, only because an
 | 02 Synchronizer | 1 x 3 | 3/3 | 100% (8 bins) | 100% / 100% / 99.0% | 1/1 |
 | 03 Host SPI | 2 x 3 | 6/6 | 100% (23 bins) | 96.2% / 98.1% / 99.0% | 4/4 |
 | 04 Memory + clock gate | 1 x 3 | 3/3 | 100% (9 bins) | 100% / 100% / 100% | none planted |
-| 05 Engine | 24 tests, up to 8 seeds | 82/82 | 100% (128 bins) | 99.2% / 93.0% / 91.3% | 18/18 |
+| 05 Engine | 24 tests, up to 8 seeds | 82/82 | 100% (128 bins) | 100% / 92.5% / 93.1% | 19/19 |
 | 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 96.2% / 78.8% / 85.4% | none planted |
 | 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 89.6% / 90.2% / 66.7% | none planted |
 

@@ -558,5 +558,20 @@ The final build (GitHub run 43380493692) uses the r3 settings and is identical t
 | Routing DRC, LVS | 0 violations, circuits match |
 | Precheck, gate-level test | all checks pass, 2 of 2 tests pass |
 
+**`OUT_PHASE` for the CAN ACK (issue I9).** Two 16-bit registers per engine hold the pin values and directions until the half tick, behind their own clock gate. The flow runs of the build with it and of the build before it were started together:
+
+| Result | Before (run 43752738803, `main`) | With `OUT_PHASE` (run 43752726760) |
+|---|---|---|
+| Setup slack, slow / typical / fast corner | +1.15 / +8.28 / +12.44 ns | +1.80 / +8.68 / +12.39 ns |
+| Hold slack, slow / typical / fast corner | +0.62 / +0.27 / +0.08 ns | +0.59 / +0.25 / +0.06 ns |
+| Standard cells | 32,355 cells, 441,445 um^2 | 32,988 cells, 454,255 um^2 (+2.9%) |
+| Flip-flops, clock gates | 2,541, 64 | 2,637, 68 |
+| Utilisation | 41.6% | 42.6% |
+| Wirelength | 2,193 mm | 2,228 mm |
+| Routing DRC, LVS | 0, circuits match | 0, circuits match |
+| Precheck, gate-level test | pass, 2 of 2 | pass, 2 of 2 |
+
+The area grew by 12,810 um^2, a little more than the 9,900 um^2 that synthesis estimated, from the buffers placement adds on the new pin paths. The netlist has 96 more flip-flops: per engine 15 value bits (engine pin 8 is the host SCK input and never an output) and 8 direction bits (only the 8 bidirectional pins have a direction at the top), plus the 4 OUTCFG bits. Synthesis removed the rest because nothing reads them. Setup slack improved by 0.64 ns in the slow corner. The new registers are not on the critical path, so this is placement variation between runs, not a gain from the change. Hold stays positive in every corner.
+
 **The critical path and the capture register.** The packet-buffer build alone had only 0.12 ns of setup slack. Its timing report showed why: the worst path started at engine 0's SRAM output and ended in engine 0's pin-direction register, as in run 16, but the instruction net now also fed engine 1's buffer data. The tool added a max-capacitance buffer and a long-wire buffer on that net, 0.55 ns together. A capture register next to each memory now carries the buffer word, so the instruction net gets one short extra load (08).
 

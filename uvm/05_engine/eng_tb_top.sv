@@ -18,7 +18,7 @@ module tb_top;
     vif.enable = 0; vif.restart = 0; vif.fifo_clear = 0; vif.pins_in = 0; vif.tx_push = 0; vif.tx_wdata = 0;
     vif.rx_pop = 0; vif.host_irq_set = 0; vif.host_irq_clr = 0; vif.buf_lend = 0; vif.imem_we = 0;
     vif.imem_addr = 0; vif.imem_wdata = 0; vif.clkdiv = 0; vif.clkfrac = 0; vif.wrap_top = 0; vif.wrap_bot = 0;
-    vif.start_pc = 0; vif.out_base = 0; vif.out_count = 0; vif.set_base = 0; vif.set_count = 0;
+    vif.start_pc = 0; vif.out_base = 0; vif.out_count = 0; vif.out_phase = 0; vif.set_base = 0; vif.set_count = 0;
     vif.side_base = 0; vif.side_count = 0; vif.side_dir = 0; vif.in_base = 0; vif.jmp_pin = 0; vif.shiftcfg = 0;
     vif.poly = 0; vif.own = 0; vif.ev_en = 0; vif.ev_pol = 0; vif.ev_pin = 0; vif.ev_pc = 0; vif.tx_mode = 0;
     vif.tx_diff = 0; vif.stuff_n = 0; vif.stuff_any = 0; vif.rx_sync = 0; vif.rx_code = 0; vif.rx_nrzi = 0;
@@ -28,7 +28,7 @@ module tb_top;
   tb_engine #(.FIFO_DEPTH(FIFO_DEPTH), .HAS_PBUF(HAS_PBUF), .HAS_LINE_CODER(HAS_LINE_CODER), .HAS_CRC(HAS_CRC)) dut (
     .clk(clk), .rst_n(rst_n), .enable(vif.enable), .restart(vif.restart), .fifo_clear(vif.fifo_clear),
     .clkdiv(vif.clkdiv), .clkfrac(vif.clkfrac), .wrap_top(vif.wrap_top), .wrap_bot(vif.wrap_bot),
-    .start_pc(vif.start_pc), .out_base(vif.out_base), .out_count(vif.out_count), .set_base(vif.set_base),
+    .start_pc(vif.start_pc), .out_base(vif.out_base), .out_count(vif.out_count), .out_phase(vif.out_phase), .set_base(vif.set_base),
     .set_count(vif.set_count), .side_base(vif.side_base), .side_count(vif.side_count), .side_dir(vif.side_dir),
     .in_base(vif.in_base), .jmp_pin(vif.jmp_pin), .shiftcfg(vif.shiftcfg), .poly(vif.poly), .own(vif.own),
     .ev_en(vif.ev_en), .ev_pol(vif.ev_pol), .ev_pin(vif.ev_pin), .ev_pc(vif.ev_pc), .tx_mode(vif.tx_mode),

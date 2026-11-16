@@ -58,7 +58,7 @@ class Bench:
         self.pins = 0
         self.rx_words = []
         for name in ("enable", "restart", "fifo_clear", "clkdiv", "wrap_top", "wrap_bot", "start_pc",
-                     "out_base", "out_count", "set_base", "set_count", "side_base", "side_count", "side_dir",
+                     "out_base", "out_count", "out_phase", "set_base", "set_count", "side_base", "side_count", "side_dir",
                      "in_base", "jmp_pin", "shiftcfg", "poly", "own", "ev_en", "ev_pol", "ev_pin", "ev_pc",
                      "tx_mode", "tx_diff", "stuff_n", "stuff_any", "rx_sync", "rx_code", "clkfrac", "rx_nrzi", "pins_in", "imem_we", "imem_addr",
                      "imem_wdata", "host_irq_set", "host_irq_clr", "tx_push", "tx_wdata", "rx_pop", "buf_lend"):
@@ -82,6 +82,7 @@ class Bench:
         d.start_pc.value = c.start
         d.out_base.value = c.out_base
         d.out_count.value = c.out_count
+        d.out_phase.value = c.out_phase
         d.set_base.value = c.set_base
         d.set_count.value = c.set_count
         d.side_base.value = c.side_base
@@ -839,6 +840,7 @@ async def test_random(dut):
         cfg = dict(
             clkdiv=random.choice([0, 0, 0, 1, 2, 5]),
             out_base=random.getrandbits(4), out_count=random.randint(0, 16),
+            out_phase=int(segment % 3 == 2),               # every third segment: pins at the half tick
             set_base=random.getrandbits(4), set_count=random.randint(0, 5),
             side_base=random.getrandbits(4), in_base=random.getrandbits(4), jmp_pin=random.getrandbits(4),
             out_right=random.getrandbits(1), in_right=random.getrandbits(1),

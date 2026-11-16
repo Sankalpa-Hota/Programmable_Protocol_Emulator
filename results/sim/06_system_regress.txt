@@ -8,4 +8,25 @@ PASS  test_uart_autobaud seed 1
 PASS  test_ps2_rx seed 1
 PASS  test_ws2812 seed 1
 PASS  test_jtag seed 1
-merged functional coverage = 100.0% (29/29 bins)
+PASS  test_usb_ls_tx seed 1
+PASS  test_usb_ls_rx seed 1
+PASS  test_eth10_tx seed 1
+PASS  test_eth10_link_pulses seed 1
+PASS  test_eth10_tx_buf seed 1
+PASS  test_eth10_rx_buf seed 1
+PASS  test_eth10_loopback seed 1
+PASS  test_par8_write seed 1
+PASS  test_par8_read seed 1
+PASS  test_par8_bus seed 1
+PASS  test_can_tx seed 1
+PASS  test_can_rx seed 1
+PASS  test_nrz_loop seed 1
+PASS  test_can_arb seed 1
+PASS  test_par8_capture seed 1
+PASS  test_par8_ready seed 1
+PASS  test_swd seed 1
+PASS  test_onewire seed 1
+PASS  test_jtag_user_dr seed 1
+PASS  test_ps2_host seed 1
+PASS  test_concurrent_protocols seed 1
+merged functional coverage = 100.0% (75/75 bins)

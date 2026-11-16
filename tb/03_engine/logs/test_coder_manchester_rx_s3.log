@@ -1,0 +1,18 @@
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ~/Documents/GIT/protocol_emulator_asic/.venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 3
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ~/Documents/GIT/protocol_emulator_asic/.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_engine.test_coder_manchester_rx (1/1)
+                                                            Deserializer in Manchester mode (TX_MODE = 3): each mid-bit edge delivers its bit (boundary edges
+123135.00ns INFO     test                               coverage this run: 14 of 117 bins
+123135.00ns INFO     cocotb.tb_engine                   checks=554167 errors=0
+123135.00ns INFO     cocotb.regression                  test_engine.test_coder_manchester_rx passed
+123135.00ns INFO     cocotb.regression                  **********************************************************************************************
+                                                        ** TEST                                  STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                        **********************************************************************************************
+                                                        ** test_engine.test_coder_manchester_rx   PASS      123135.00           1.63      75684.14  **
+                                                        **********************************************************************************************
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                     123135.00           1.63      75430.13  **
+                                                        **********************************************************************************************

@@ -1,1 +1,2 @@
 Detailed-routing violations after the last iteration: 0
+Per iteration: 29336, 17468, 15613, 1509, 238, 78, 27, 27, 0, 6376, 1334, 1045, 141, 15, 5, 4, 2, 2, 0, 855, 131, 127, 12, 0

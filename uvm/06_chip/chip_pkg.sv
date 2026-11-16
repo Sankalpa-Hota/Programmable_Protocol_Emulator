@@ -286,7 +286,7 @@ package chip_pkg;
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     task body();
       bit [15:0] q[$], v, vals[$], ev_got;
-      bit [15:0] MASKS[11] = '{16'hFFFF, 16'h3F3F, 16'h0F3F, 16'h01FF, 16'hFFFF, 16'h00FF, 16'h00FF, 16'h3FFF, 16'hFFFF, 16'hFFFF, 16'hFFFF};
+      bit [15:0] MASKS[11] = '{16'hFFFF, 16'h3F3F, 16'h0F3F, 16'h03FF, 16'hFFFF, 16'h00FF, 16'h00FF, 16'h3FFF, 16'hFFFF, 16'hFFFF, 16'hFFFF};
       bit [15:0] RESET[11] = '{16'h0000, 16'h3F00, 0, 0, 0, 0, 0, 0, 0, 0, 0};
       c.rd1(REG_ID, v); check("ID", v, 16'h5045);
       c.rd1(REG_CTRL, v); check("CTRL reset", v, 0);

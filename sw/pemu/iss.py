@@ -92,6 +92,7 @@ class Config:
         self.stuff_any = 0
         self.rx_sync = 0
         self.rx_code = 0
+        self.out_phase = 0     # pins change half a tick after the instruction (bit boundary with rx_sync)
         for k, v in kw.items():
             if not hasattr(self, k):
                 raise KeyError(k)
@@ -188,7 +189,9 @@ class Engine:
         self.ev_last = 0
         self.ev_arm = 0
         self.pins_out_r = 0
-        self.pins_dir = 0
+        self.pins_dir_r = 0
+        self.po_q = 0                # pin values and directions as driven, with out_phase
+        self.pd_q = 0
         self.cbuf = 0
         self.ccnt = 0
         self.cur = 0
@@ -224,7 +227,17 @@ class Engine:
 
     @property
     def pins_out(self):
-        """Pin values as driven: the line coder owns OUT_BASE (and OUT_BASE+1 if differential)."""
+        """Pin values as driven; with out_phase, as taken at the last half tick."""
+        return self.po_q if self._cfg().out_phase else self._pins_out_c
+
+    @property
+    def pins_dir(self):
+        """Pin directions as driven; with out_phase, as taken at the last half tick."""
+        return self.pd_q if self._cfg().out_phase else self.pins_dir_r
+
+    @property
+    def _pins_out_c(self):
+        """Pin values from the engine: the line coder owns OUT_BASE (and OUT_BASE+1 if differential)."""
         c = self._cfg()
         if not c.tx_mode or not self.coder_own:
             return self.pins_out_r
@@ -234,11 +247,11 @@ class Engine:
         return v | (m0 if self.coder_lvl else m1)
 
     def restart(self, pins):
-        keep = (self.pins_out_r, self.crc)
+        keep = (self.pins_out_r, self.crc, self.po_q, self.pd_q)
         self.reset()
-        self.pins_out_r, self.crc = keep
+        self.pins_out_r, self.crc, self.po_q, self.pd_q = keep
         c = self._cfg()
-        self.pins_dir = c.own & 0xFFFF
+        self.pins_dir_r = c.own & 0xFFFF
         self.pc = c.start
         self.div = c.clkdiv                 # first tick on the next clock
         self.last_pins = pins
@@ -252,6 +265,15 @@ class Engine:
               tx_push=0, tx_data=0, rx_pop=0, lend=1):
         """Advance one system clock. Returns (irq_set, irq_clr) driven during this clock.
         lend: the partner engine is stopped and the host is not using its memory (packet buffer)."""
+        c = self._cfg()
+        half = self.div == (c.clkdiv >> 1)
+        pre = (self._pins_out_c, self.pins_dir_r)
+        r = self._clock(enable, restart, fifo_clear, pins, irq, tx_push, tx_data, rx_pop, lend)
+        if c.out_phase and (not enable or restart or half):
+            self.po_q, self.pd_q = pre                   # output phase registers (OUT_PHASE)
+        return r
+
+    def _clock(self, enable, restart, fifo_clear, pins, irq, tx_push, tx_data, rx_pop, lend):
         c = self._cfg()
         buf_ok = int(bool(self.bact and lend))
         buf_rvalid = self.lend_q2
@@ -350,9 +372,9 @@ class Engine:
             sc = c.side_count
             side_val = ds >> (3 - sc)
             dly_field = ds & (7 >> sc)
-            side_pdir = self.pins_dir
+            side_pdir = self.pins_dir_r
             if c.side_dir:
-                side_pdir = put_bits(self.pins_dir, side_val, c.side_base, sc)
+                side_pdir = put_bits(self.pins_dir_r, side_val, c.side_base, sc)
             else:
                 pins_out = put_bits(pins_out, side_val, c.side_base, sc)
             pdir = side_pdir
@@ -504,7 +526,7 @@ class Engine:
                     elif d == 2:
                         new["y"] = v
                     elif d == 4:
-                        new["pins_dir"] = put_bits(pdir, v, c.out_base, n)
+                        new["pins_dir_r"] = put_bits(pdir, v, c.out_base, n)
                     elif d == 5:
                         new["pc"] = v & 63
                     elif d == 6:
@@ -575,7 +597,7 @@ class Engine:
                     elif d == 3:
                         new["crc"] = (((0xFFFF if o == 1 else 0) << 16) | v) & crc_mask(c.poly)
                     elif d == 4:
-                        new["pins_dir"] = put_bits(pdir, v, c.out_base, c.out_count)
+                        new["pins_dir_r"] = put_bits(pdir, v, c.out_base, c.out_count)
                     elif d == 5:
                         new["pc"] = v & 63
                     elif d == 6:
@@ -623,7 +645,7 @@ class Engine:
                 elif d == 2:
                     new["y"] = v
                 elif d == 4:
-                    new["pins_dir"] = put_bits(pdir, v, c.set_base, c.set_count)
+                    new["pins_dir_r"] = put_bits(pdir, v, c.set_base, c.set_count)
 
             elif op == 8:                                 # LDI
                 done = True
@@ -761,10 +783,10 @@ class Engine:
                 if op == 6 and ((arg >> 6) & 3) == 2:
                     self.irq_waiting = self._new_wait
                 self.stalled = 0 if done else 1
-                if done and "pins_dir" not in new:
-                    new["pins_dir"] = side_pdir
+                if done and "pins_dir_r" not in new:
+                    new["pins_dir_r"] = side_pdir
                 if not done:
-                    self.pins_dir = side_pdir
+                    self.pins_dir_r = side_pdir
                 if done:
                     for k, v in new.items():
                         if k == "crc":

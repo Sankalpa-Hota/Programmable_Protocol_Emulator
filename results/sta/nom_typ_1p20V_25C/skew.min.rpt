@@ -5,10 +5,10 @@ Clock Skew (Hold)
 ======================= nom_typ_1p20V_25C Corner ===================================
 
 Clock clk
-0.968792 source latency _44381_/CLK ^
--1.240819 target latency _44574_/CLK ^
+1.066082 source latency _44543_/CLK ^
+-1.335294 target latency _44545_/CLK ^
 -0.250000 clock uncertainty
--0.075298 CRPR
+-0.133999 CRPR
 --------------
--0.597326 hold skew
+-0.653211 hold skew
 

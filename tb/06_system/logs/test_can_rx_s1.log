@@ -1,20 +1,24 @@
-     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at .venv/bin/python
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ~/Documents/GIT/protocol_emulator_asic/.venv/bin/python
      -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
      0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
      0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
-     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from .venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ~/Documents/GIT/protocol_emulator_asic/.venv/lib/python3.11/site-packages/cocotb
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_system.test_can_rx (1/1)
                                                             CAN-style data frames from a node model into engine 0: start-of-frame event, clock recovery, destuffing
      0.00ns WARNING  py.warnings                        ./tb/common/protocols.py:65: DeprecationWarning: Use `signal.value_change` instead.
                                                           await First(Edge(self.dut.uio_out), Edge(self.dut.uio_oe))
-582970.00ns INFO     test                               coverage this run: 3 of 58 bins
-582970.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=11 errors=0
-582970.00ns INFO     cocotb.regression                  test_system.test_can_rx passed
-582970.00ns INFO     cocotb.regression                  **************************************************************************************
+204570.00ns INFO     ..otb.tt_um_pemu_protocol_emulator frame 0x123: ACK dominant from 0.08 to 1.0 of the slot
+300170.00ns INFO     ..otb.tt_um_pemu_protocol_emulator frame 0x000: ACK dominant from 0.08 to 1.0 of the slot
+424290.00ns INFO     ..otb.tt_um_pemu_protocol_emulator frame 0x7FF: ACK dominant from 0.08 to 1.0 of the slot
+472090.00ns INFO     ..otb.tt_um_pemu_protocol_emulator frame 0x2A5: ACK dominant from 0.08 to 1.0 of the slot
+585530.00ns INFO     test                               coverage this run: 4 of 75 bins
+585530.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=15 errors=0
+585530.00ns INFO     cocotb.regression                  test_system.test_can_rx passed
+585530.00ns INFO     cocotb.regression                  **************************************************************************************
                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **************************************************************************************
-                                                        ** test_system.test_can_rx        PASS      582970.00           2.37     245973.27  **
+                                                        ** test_system.test_can_rx        PASS      585530.00           2.42     242115.45  **
                                                         **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             582970.00           2.38     244873.57  **
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             585530.00           2.43     240714.16  **
                                                         **************************************************************************************

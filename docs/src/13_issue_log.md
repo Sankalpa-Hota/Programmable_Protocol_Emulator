@@ -200,6 +200,14 @@ Impact: only a program that rewrites OUT_BASE in the clock right after a raw wri
 
 Fix: a 4-bit register `ob_q` keeps the OUT_BASE of the raw write, and in the next clock `line_e` and `lvl_e` read `pins_out_r[ob_q]`, which holds the written pins. Capturing the level directly from `nx_pout` failed slow-corner setup by 1.49 ns in the flow, because it hung the pin-write logic and a 16-way mux off the SRAM output. With the register form the miss fell to 0.69 ns, and the rest was closed by shortening the stall logic on the same path (14, section on the param build). The reference model already had the right behaviour and is unchanged. Seed 4 now passes, the full UVM regression passes, and Yosys proves the rest of the design equal to the previous RTL with only this change applied.
 
+## I9. CAN receiver ACK started in the middle of the ACK slot (fixed)
+
+Found by a stricter CAN model. The receiver's ACK was dominant only from 58 percent of the ACK slot to its end. The old model sampled the slot at 75 percent and passed, but a node with an earlier sample point (CAN allows 50 to 90 percent) would have seen no ACK and signalled an ACK error.
+
+Cause: with `RX_SYNC` the divider is re-aligned so that ticks sit mid-bit, which is right for sampling. Instructions run on the same ticks, so every pin write landed mid-bit, and the program cannot wait half a bit (the smallest delay is one tick).
+
+Fix: a generic option, `OUT_PHASE` (OUTCFG bit 9). When set, the pins and directions the engine drives take their new values half a tick after the instruction, which with `RX_SYNC` is the bit boundary. Two 16-bit registers per engine hold the values; their clock gate stays closed when the option is off, so every other program keeps its exact timing and power. `can_rx` drives the ACK after 14 CRC bits and reads the 15th from the decoder afterwards. The ACK is now dominant from 8 to 114 percent of the slot. The reference model implements the option, the random engine tests run every third segment with it on, and the planted bug `BUG_OUT_PHASE_EVERY_CLOCK` is caught. Cost: about 2,460 um^2 per engine in synthesis.
+
 ## PD1. Synthesis used an I/O pad cell as a buffer inside the core
 
 | | |

@@ -5,10 +5,10 @@ Clock Skew (Setup)
 ======================= nom_typ_1p20V_25C Corner ===================================
 
 Clock clk
-1.172915 source latency _45002_/CLK ^
--0.556687 target latency eng[2].u_slice.u_eng.u_cg_ins.u_icg/CLK ^
+1.334120 source latency _44548_/CLK ^
+-0.609548 target latency eng[0].u_slice.u_eng.u_cg_ins.u_icg/CLK ^
 0.250000 clock uncertainty
-0.000000 CRPR
+-0.062432 CRPR
 --------------
-0.866228 setup skew
+0.912140 setup skew
 

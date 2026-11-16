@@ -47,353 +47,353 @@ module pemu_sync(clk, rst_n, d, q);
   sg13cmos5l_and2_1 _33_ (
     .A(d[15]),
     .B(rst_n),
-    .X(_29_)
+    .X(_31_)
   );
   sg13cmos5l_and2_1 _34_ (
     .A(rst_n),
     .B(meta[15]),
-    .X(_28_)
+    .X(_30_)
   );
   sg13cmos5l_and2_1 _35_ (
     .A(rst_n),
     .B(d[8]),
-    .X(_19_)
+    .X(_21_)
   );
   sg13cmos5l_and2_1 _36_ (
     .A(rst_n),
     .B(d[9]),
-    .X(_18_)
+    .X(_20_)
   );
   sg13cmos5l_and2_1 _37_ (
     .A(rst_n),
     .B(d[10]),
-    .X(_17_)
+    .X(_19_)
   );
   sg13cmos5l_and2_1 _38_ (
     .A(rst_n),
     .B(d[11]),
-    .X(_16_)
+    .X(_18_)
   );
   sg13cmos5l_and2_1 _39_ (
     .A(rst_n),
     .B(d[12]),
-    .X(_15_)
+    .X(_17_)
   );
   sg13cmos5l_and2_1 _40_ (
     .A(rst_n),
     .B(d[13]),
-    .X(_14_)
+    .X(_16_)
   );
   sg13cmos5l_and2_1 _41_ (
     .A(rst_n),
     .B(d[14]),
-    .X(_13_)
+    .X(_15_)
   );
   sg13cmos5l_and2_1 _42_ (
     .A(rst_n),
     .B(meta[0]),
-    .X(_12_)
+    .X(_14_)
   );
   sg13cmos5l_and2_1 _43_ (
     .A(rst_n),
     .B(meta[1]),
-    .X(_11_)
+    .X(_13_)
   );
   sg13cmos5l_and2_1 _44_ (
     .A(rst_n),
     .B(meta[2]),
-    .X(_10_)
+    .X(_12_)
   );
   sg13cmos5l_and2_1 _45_ (
     .A(rst_n),
     .B(d[0]),
-    .X(_27_)
+    .X(_29_)
   );
   sg13cmos5l_and2_1 _46_ (
     .A(rst_n),
     .B(meta[3]),
-    .X(_09_)
+    .X(_11_)
   );
   sg13cmos5l_and2_1 _47_ (
     .A(rst_n),
     .B(meta[4]),
-    .X(_08_)
+    .X(_10_)
   );
   sg13cmos5l_and2_1 _48_ (
     .A(rst_n),
     .B(meta[5]),
-    .X(_07_)
+    .X(_09_)
   );
   sg13cmos5l_and2_1 _49_ (
     .A(rst_n),
     .B(meta[6]),
-    .X(_06_)
+    .X(_08_)
   );
   sg13cmos5l_and2_1 _50_ (
     .A(rst_n),
     .B(meta[7]),
-    .X(_05_)
+    .X(_07_)
   );
   sg13cmos5l_and2_1 _51_ (
     .A(rst_n),
     .B(meta[8]),
-    .X(_04_)
+    .X(_06_)
   );
   sg13cmos5l_and2_1 _52_ (
     .A(rst_n),
     .B(meta[9]),
-    .X(_03_)
+    .X(_05_)
   );
   sg13cmos5l_and2_1 _53_ (
     .A(rst_n),
     .B(meta[10]),
-    .X(_02_)
+    .X(_04_)
   );
   sg13cmos5l_and2_1 _54_ (
     .A(rst_n),
     .B(meta[11]),
-    .X(_01_)
+    .X(_03_)
   );
   sg13cmos5l_and2_1 _55_ (
     .A(rst_n),
     .B(meta[12]),
-    .X(_00_)
+    .X(_02_)
   );
   sg13cmos5l_and2_1 _56_ (
     .A(rst_n),
     .B(d[1]),
-    .X(_26_)
+    .X(_28_)
   );
   sg13cmos5l_and2_1 _57_ (
     .A(rst_n),
     .B(meta[13]),
-    .X(_31_)
+    .X(_01_)
   );
   sg13cmos5l_and2_1 _58_ (
     .A(rst_n),
     .B(meta[14]),
-    .X(_30_)
+    .X(_00_)
   );
   sg13cmos5l_and2_1 _59_ (
     .A(rst_n),
     .B(d[2]),
-    .X(_25_)
+    .X(_27_)
   );
   sg13cmos5l_and2_1 _60_ (
     .A(rst_n),
     .B(d[3]),
-    .X(_24_)
+    .X(_26_)
   );
   sg13cmos5l_and2_1 _61_ (
     .A(rst_n),
     .B(d[4]),
-    .X(_23_)
+    .X(_25_)
   );
   sg13cmos5l_and2_1 _62_ (
     .A(rst_n),
     .B(d[5]),
-    .X(_22_)
+    .X(_24_)
   );
   sg13cmos5l_and2_1 _63_ (
     .A(rst_n),
     .B(d[6]),
-    .X(_21_)
+    .X(_23_)
   );
   sg13cmos5l_and2_1 _64_ (
     .A(rst_n),
     .B(d[7]),
-    .X(_20_)
+    .X(_22_)
   );
   sg13cmos5l_dfrbpq_1 _65_ (
     .CLK(clk),
-    .D(_27_),
-    .Q(meta[0]),
+    .D(_04_),
+    .Q(q[10]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _66_ (
     .CLK(clk),
-    .D(_26_),
-    .Q(meta[1]),
+    .D(_03_),
+    .Q(q[11]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _67_ (
     .CLK(clk),
-    .D(_25_),
-    .Q(meta[2]),
+    .D(_02_),
+    .Q(q[12]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _68_ (
     .CLK(clk),
-    .D(_24_),
-    .Q(meta[3]),
+    .D(_01_),
+    .Q(q[13]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _69_ (
     .CLK(clk),
-    .D(_23_),
-    .Q(meta[4]),
+    .D(_00_),
+    .Q(q[14]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _70_ (
     .CLK(clk),
-    .D(_22_),
-    .Q(meta[5]),
+    .D(_30_),
+    .Q(q[15]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _71_ (
     .CLK(clk),
-    .D(_21_),
-    .Q(meta[6]),
+    .D(_29_),
+    .Q(meta[0]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _72_ (
     .CLK(clk),
-    .D(_20_),
-    .Q(meta[7]),
+    .D(_28_),
+    .Q(meta[1]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _73_ (
     .CLK(clk),
-    .D(_19_),
-    .Q(meta[8]),
+    .D(_27_),
+    .Q(meta[2]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _74_ (
     .CLK(clk),
-    .D(_18_),
-    .Q(meta[9]),
+    .D(_26_),
+    .Q(meta[3]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _75_ (
     .CLK(clk),
-    .D(_17_),
-    .Q(meta[10]),
+    .D(_25_),
+    .Q(meta[4]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _76_ (
     .CLK(clk),
-    .D(_16_),
-    .Q(meta[11]),
+    .D(_24_),
+    .Q(meta[5]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _77_ (
     .CLK(clk),
-    .D(_15_),
-    .Q(meta[12]),
+    .D(_23_),
+    .Q(meta[6]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _78_ (
     .CLK(clk),
-    .D(_14_),
-    .Q(meta[13]),
+    .D(_22_),
+    .Q(meta[7]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _79_ (
     .CLK(clk),
-    .D(_13_),
-    .Q(meta[14]),
+    .D(_21_),
+    .Q(meta[8]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _80_ (
     .CLK(clk),
-    .D(_29_),
-    .Q(meta[15]),
+    .D(_20_),
+    .Q(meta[9]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _81_ (
     .CLK(clk),
-    .D(_12_),
-    .Q(q[0]),
+    .D(_19_),
+    .Q(meta[10]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _82_ (
     .CLK(clk),
-    .D(_11_),
-    .Q(q[1]),
+    .D(_18_),
+    .Q(meta[11]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _83_ (
     .CLK(clk),
-    .D(_10_),
-    .Q(q[2]),
+    .D(_17_),
+    .Q(meta[12]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _84_ (
     .CLK(clk),
-    .D(_09_),
-    .Q(q[3]),
+    .D(_16_),
+    .Q(meta[13]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _85_ (
     .CLK(clk),
-    .D(_08_),
-    .Q(q[4]),
+    .D(_15_),
+    .Q(meta[14]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _86_ (
     .CLK(clk),
-    .D(_07_),
-    .Q(q[5]),
+    .D(_31_),
+    .Q(meta[15]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _87_ (
     .CLK(clk),
-    .D(_06_),
-    .Q(q[6]),
+    .D(_14_),
+    .Q(q[0]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _88_ (
     .CLK(clk),
-    .D(_05_),
-    .Q(q[7]),
+    .D(_13_),
+    .Q(q[1]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _89_ (
     .CLK(clk),
-    .D(_04_),
-    .Q(q[8]),
+    .D(_12_),
+    .Q(q[2]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _90_ (
     .CLK(clk),
-    .D(_03_),
-    .Q(q[9]),
+    .D(_11_),
+    .Q(q[3]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _91_ (
     .CLK(clk),
-    .D(_02_),
-    .Q(q[10]),
+    .D(_10_),
+    .Q(q[4]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _92_ (
     .CLK(clk),
-    .D(_01_),
-    .Q(q[11]),
+    .D(_09_),
+    .Q(q[5]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _93_ (
     .CLK(clk),
-    .D(_00_),
-    .Q(q[12]),
+    .D(_08_),
+    .Q(q[6]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _94_ (
     .CLK(clk),
-    .D(_31_),
-    .Q(q[13]),
+    .D(_07_),
+    .Q(q[7]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _95_ (
     .CLK(clk),
-    .D(_30_),
-    .Q(q[14]),
+    .D(_06_),
+    .Q(q[8]),
     .RESET_B(_32_)
   );
   sg13cmos5l_dfrbpq_1 _96_ (
     .CLK(clk),
-    .D(_28_),
-    .Q(q[15]),
+    .D(_05_),
+    .Q(q[9]),
     .RESET_B(_32_)
   );
   sg13cmos5l_tiehi _97_ (

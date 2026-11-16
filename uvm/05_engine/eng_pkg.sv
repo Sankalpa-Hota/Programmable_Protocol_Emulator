@@ -56,13 +56,13 @@ package eng_pkg;
       if (!uvm_config_db#(virtual eng_if)::get(this, "", "vif", vif)) `uvm_fatal("DRV", "no vif")
     endfunction
     task apply(string s);
-      int v[41];
+      int v[42];
       int n;
-      n = $sscanf(s, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",
+      n = $sscanf(s, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",
                   v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13], v[14], v[15],
                   v[16], v[17], v[18], v[19], v[20], v[21], v[22], v[23], v[24], v[25], v[26], v[27], v[28], v[29],
-                  v[30], v[31], v[32], v[33], v[34], v[35], v[36], v[37], v[38], v[39], v[40]);
-      if (n != 41) `uvm_fatal("DRV", $sformatf("bad input line from the test (%0d values): %s", n, s))
+                  v[30], v[31], v[32], v[33], v[34], v[35], v[36], v[37], v[38], v[39], v[40], v[41]);
+      if (n != 42) `uvm_fatal("DRV", $sformatf("bad input line from the test (%0d values): %s", n, s))
       vif.enable = v[0]; vif.restart = v[1]; vif.fifo_clear = v[2]; vif.pins_in = v[3];
       vif.tx_push = v[4]; vif.tx_wdata = v[5]; vif.rx_pop = v[6]; vif.host_irq_set = v[7]; vif.host_irq_clr = v[8];
       vif.buf_lend = v[9]; vif.imem_we = v[10]; vif.imem_addr = v[11]; vif.imem_wdata = v[12];
@@ -71,7 +71,7 @@ package eng_pkg;
       vif.side_base = v[22]; vif.side_count = v[23]; vif.side_dir = v[24]; vif.in_base = v[25]; vif.jmp_pin = v[26];
       vif.shiftcfg = v[27]; vif.poly = v[28]; vif.own = v[29]; vif.ev_en = v[30]; vif.ev_pol = v[31];
       vif.ev_pin = v[32]; vif.ev_pc = v[33]; vif.tx_mode = v[34]; vif.tx_diff = v[35]; vif.stuff_n = v[36];
-      vif.stuff_any = v[37]; vif.rx_sync = v[38]; vif.rx_code = v[39]; vif.rx_nrzi = v[40];
+      vif.stuff_any = v[37]; vif.rx_sync = v[38]; vif.rx_code = v[39]; vif.rx_nrzi = v[40]; vif.out_phase = v[41];
     endtask
     task run_phase(uvm_phase phase);
       int r;

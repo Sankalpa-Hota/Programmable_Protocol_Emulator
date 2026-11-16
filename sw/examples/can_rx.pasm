@@ -3,7 +3,8 @@
 ; Pins: RX = IN_BASE = EV_PIN = OUT_BASE = SET_BASE (SET_COUNT 1): the same bus pin, driven open-drain style
 ;   (the engine owns it and writes 1 except in the ACK slot).
 ; Configuration: TX_MODE=1 (serial), STUFF_N=5, STUFF_ANY=1, RX_SYNC=1, RX_CODE=1, IN_RIGHT=0, CRC_ON_IN=1,
-;   POLY=0x4CD1, CLKDIV + 1 = clocks per bit, event on the falling edge (EV_POL=0, EV_PC=sof).
+;   POLY=0x4CD1, CLKDIV + 1 = clocks per bit, event on the falling edge (EV_POL=0, EV_PC=sof), OUT_PHASE=1
+;   (pin writes take effect at the bit boundary, so the ACK fills the whole ACK slot).
 ; To the host, per frame: (SOF, identifier, RTR, IDE, r0) as 15 bits in arrival order, first bit in bit 0;
 ;   then the DLC as a number; then the data two bytes per word in arrival order (first byte in bits 15..8,
 ;   each byte first bit in its lowest bit; an odd last byte alone in bits 7..0); then the CRC register
@@ -33,10 +34,11 @@ second:
 last:
     push block
 tail:
-    in pins, 15             ; CRC-15; completes one tick after the last CRC bit is sampled (mid delimiter)
-    set pins, 0             ; ACK slot: dominant from its middle (must follow the IN directly)
-    set pins, 1             ; released about half a bit later: the own edge re-phases the clock recovery
-    mov isr, crc            ; the register is fed only by IN, so it still holds the residue: 0 when all matched
+    in pins, 14             ; CRC bits 1 to 14; completes one tick after bit 14 is sampled (mid bit 15)
+    set pins, 0             ; runs mid CRC delimiter: with OUT_PHASE the bus goes dominant at the ACK slot's start
+    set pins, 1             ; runs mid ACK slot: released at the slot's end (start of the ACK delimiter)
+    in pins, 1              ; CRC bit 15, waiting in the decoder since it was sampled
+    mov isr, crc            ; the register is fed only by IN, so it holds the residue: 0 when all matched
     push block
     irq set 0               ; frame complete
     set event, 1    [7]     ; re-arm for the next frame; the end of frame has no edges

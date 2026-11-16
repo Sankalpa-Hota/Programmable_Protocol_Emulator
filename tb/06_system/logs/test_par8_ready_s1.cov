@@ -62,5 +62,16 @@
  "par8_capture": 0,
  "par8_capture_fast": 0,
  "par8_ready_wait": 1,
- "par8_ready_back_to_back": 1
+ "par8_ready_back_to_back": 1,
+ "swd_read": 0,
+ "swd_write_read": 0,
+ "onewire_presence": 0,
+ "onewire_no_device": 0,
+ "onewire_write_read": 0,
+ "jtag_user_dr": 0,
+ "ps2_host_rx": 0,
+ "ps2_host_reset": 0,
+ "ps2_host_leds": 0,
+ "concurrent_four_protocols": 0,
+ "can_rx_ack_full_slot": 0
 }
