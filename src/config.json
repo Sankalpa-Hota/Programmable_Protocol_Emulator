@@ -33,7 +33,7 @@
 
   "//": "The library slew limit is 2.5 ns, so slow buf_1 chains were legal and never repaired. A 1 ns limit",
   "//": "makes design repair upsize or rebuffer them (before routing, so it cannot cause a re-route overflow).",
-  "MAX_TRANSITION_CONSTRAINT": 1.0,
+  "MAX_TRANSITION_CONSTRAINT": 0.75,
 
   "//": "Post-CTS timing repair aims for 0.5 ns of slack, to absorb real wire parasitics after routing",
   "//": "(post-GRT timing repair stays off, see run 7).",
@@ -44,10 +44,24 @@
   "//": "Run 7: post-GRT timing repair added cells and its re-route overflowed Metal3, so it stays off;",
   "//": "the 25 ns period gives the margin instead.",
   "RUN_POST_GRT_DESIGN_REPAIR": 1,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 25,
+  "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 25,
   "RUN_POST_GRT_RESIZER_TIMING": 0,
 
+  "//": "Wire capacitance (pF/um) and resistance (kohm/um) used before routing, fitted to our own routed chip",
+  "//": "(scripts/fit_wire_rc.py). The technology LEF gives 0.092 fF/um on every layer, without coupling to",
+  "//": "neighbouring wires; extraction finds 1.9 times that. With the LEF values the repair steps saw 3 slew",
+  "//": "violations where the finished chip had 1,605, and SRAM address pins got slopes of up to 1.7 ns.",
+  "LAYERS_RC": {
+    "*": {
+      "Metal2": {"res": 0.00052, "cap": 0.000170},
+      "Metal3": {"res": 0.00052, "cap": 0.000184},
+      "Metal4": {"res": 0.00052, "cap": 0.000133}
+    }
+  },
+
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.2,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
