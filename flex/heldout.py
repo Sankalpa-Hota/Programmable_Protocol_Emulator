@@ -1166,9 +1166,345 @@ def smbus():
     return Case("SMBus with packet error check", [e], [SmbusDevice(0, 1, 20 * US)], 5600 * US, check, od=3)
 
 
+class Bus8080(Peer):
+    """An 8080-style processor: 400 ns strobes, data sampled at their end, written data held for 80 ns."""
+    def __init__(self, todo):
+        self.todo, self.got = todo, []
+        super().__init__()
+
+    def data(self, v):
+        for k in range(8):
+            self.drive[k] = None if v is None else v >> k & 1
+
+    def access(self, wr, a, v=0):
+        self.drive.update({11: 0, 14: a})
+        yield 5
+        if wr:
+            self.data(v)
+        self.drive[13 if wr else 12] = 0
+        yield 20
+        r = self.pins & 255
+        self.drive[13 if wr else 12] = 1
+        yield 4
+        self.data(None)
+        self.drive[11] = 1
+        yield 20
+        return r
+
+    def body(self):
+        self.drive.update({11: 1, 12: 1, 13: 1, 14: 0})
+        yield 2000
+        for wr, a, v in self.todo:
+            r = yield from self.access(wr, a, v)
+            if not wr:
+                self.got.append(r)
+
+
+def i8080():
+    todo = [(0, 1, 0), (0, 0, 0), (0, 0, 0), (0, 1, 0), (1, 0, 0x41), (1, 1, 0x99), (1, 0, 0xFE), (0, 1, 0)]
+    e = Eng("i8080_device", Config(out_base=0, out_count=8, in_base=11), own=255, push=[0x12, 0xA5])
+
+    def check(rx, p):
+        g = p[0].got
+        return [] if g == [3, 0x12, 0xA5, 2, 2] and rx[0] == [0x41, 0x199, 0xFE] else [g, rx[0]]
+    return Case("8080 bus peripheral, 400 ns strobes", [e], [Bus8080(todo)], 6000, check)
+
+
+class Z80(Peer):
+    """Z80 memory cycles at 2.5 MHz: MREQ and RD from the middle of T1, WR from the middle of T2, WAIT sampled there."""
+    T = 20
+
+    def __init__(self, todo):
+        self.todo, self.got, self.waits = todo, [], 0
+        super().__init__()
+
+    def body(self):
+        self.drive.update({11: 1, 12: 1, 13: 1, 14: 0, 15: 0})
+        yield 2000
+        T = self.T
+        for wr, a, v in self.todo:
+            self.drive.update({14: a & 1, 15: a >> 1})
+            yield T // 2
+            self.drive[11] = 0
+            if wr:
+                self.drive.update({k: v >> k & 1 for k in range(8)})
+            else:
+                self.drive[12] = 0
+            yield T
+            if wr:
+                self.drive[13] = 0
+            while not self.lvl(9):
+                self.waits += 1
+                yield T
+            yield T
+            if not wr:
+                self.got.append(self.pins & 255)
+            self.drive.update({11: 1, 12: 1, 13: 1})
+            yield T // 2
+            self.drive.update({k: None for k in range(8)})
+
+
+def z80():
+    todo = [(0, 0, 0), (0, 1, 0), (1, 2, 0x77), (0, 2, 0), (1, 0, 0x18), (1, 1, 0xFE), (0, 1, 0), (0, 0, 0), (0, 3, 0)]
+    e = Eng("z80_memory", Config(out_base=0, out_count=8, set_base=9, set_count=1, in_base=11), own=0x2FF)
+
+    def check(rx, p):
+        g = p[0].got
+        ok = g == [0xC3, 0x5A, 0x77, 0xFE, 0x18, 0xFF] and rx[0] == [0x277, 0x018, 0x1FE]
+        return [] if ok and p[0].waits <= 12 else [[hex(x) for x in g], [hex(x) for x in rx[0]], p[0].waits]
+    return Case("Z80 bus memory with WAIT, 2.5 MHz", [e], [Z80(todo)], 5000, check)
+
+
+class GpibTalker(Peer):
+    """Controller and talker with the three-wire handshake; low = 1 on every line."""
+    def __init__(self, todo):
+        self.todo, self.err, self.done = todo, [], 0
+        super().__init__()
+
+    def body(self):
+        self.drive.update({k: 1 for k in list(range(8)) + [11, 12, 13]})
+        yield 1000
+        for atn, eoi, v in self.todo:
+            self.drive.update({k: 1 - (v >> k & 1) for k in range(8)})
+            self.drive.update({12: 1 - atn, 13: 1 - eoi})
+            yield 100                                            # 2 us settling
+            yield from self.wait(lambda: self.lvl(14))
+            if self.lvl(15):
+                self.err.append("NDAC high before DAV")
+            self.drive[11] = 0
+            yield from self.wait(lambda: self.lvl(15))
+            if self.lvl(14):
+                self.err.append("NRFD high at the end of the handshake")
+            self.drive[11] = 1
+            yield from self.wait(lambda: not self.lvl(15))
+            self.done += 1
+
+
+def gpib():
+    msg = b"MEAS 1.25"
+    todo = [(0, 0, 0x55), (1, 0, 0x3F), (1, 0, 0x24)] + [(0, int(k == len(msg) - 1), c) for k, c in enumerate(msg)]
+    todo += [(1, 0, 0x3F), (1, 0, 0x25), (0, 1, 0x66), (1, 0, 0x24), (0, 1, 0x77)]
+    want = [c | (k == len(msg) - 1) << 8 for k, c in enumerate(msg)] + [0x177]
+    e = Eng("gpib_listener", Config(in_base=0, set_base=14, set_count=2), own=0xC000)
+    return Case("IEEE 488 listener", [e], [GpibTalker(todo)], 500 * US,
+                lambda rx, p: p[0].err[:2] + ([] if rx[0] == want and p[0].done == len(todo) else [rx[0], p[0].done]), host_gap=1500)
+
+
+class CecInitiator(Peer):
+    def __init__(self, pin, msgs, k):
+        self.p, self.msgs, self.k, self.acks, self.err = pin, msgs, k * SLOW, [], []
+        super().__init__()
+
+    def low(self, us, total):
+        self.drive[self.p] = 0
+        yield us * self.k
+        self.drive[self.p] = None
+        yield (total - us) * self.k
+
+    def body(self):
+        yield 3000 * SLOW
+        for m in self.msgs:
+            yield from self.low(3700, 4500)
+            a = []
+            for n, b in enumerate(m):
+                for x in bits(b, 8) + [int(n == len(m) - 1)]:
+                    yield from self.low(600 if x else 1500, 2400)
+                self.drive[self.p] = 0
+                yield 600 * self.k
+                self.drive[self.p] = None
+                yield 450 * self.k
+                a.append(self.lvl(self.p))
+                t = self.t
+                yield from self.wait(lambda: self.lvl(self.p))
+                if not a[-1] and not 200 < (self.t - t) / SLOW < 700:
+                    self.err.append("acknowledge released at %d us" % ((self.t - t) / SLOW + 1050))
+                yield 1350 * self.k - (self.t - t)
+                if a[-1]:
+                    break
+            self.acks.append(a)
+            yield 7 * 2400 * SLOW
+
+
+def cec():
+    ms = [[0x04, 0x82, 0x10], [0x05, 0x36], [0x04]]
+    e = Eng("cec_follower", Config(in_base=0, jmp_pin=0, set_base=0, set_count=1, rel_start=1), own=1, clkdiv=25 * SLOW - 1)
+    want = [0x04 << 1, 0x82 << 1, 0x10 << 1 | 1, 0x04 << 1 | 1]
+    return Case("HDMI-CEC follower", [e], [CecInitiator(0, ms, 1.02)], 205000 * SLOW,
+                lambda rx, p: p[0].err[:2] + ([] if rx[0] == want and p[0].acks == [[0, 0, 0], [1], [0]] else [rx[0], p[0].acks]), od=1)
+
+
+class LinCommander(Peer):
+    def __init__(self, pin, frames, bit):
+        self.p, self.frames, self.bit, self.got = pin, frames, bit, []
+        super().__init__()
+
+    def send(self, bs):
+        t = self.t
+        for k, b in enumerate(bs):
+            self.drive[self.p] = None if b else 0
+            yield round(t + (k + 1) * self.bit) - self.t
+
+    def body(self):
+        p, T = self.p, self.bit
+        yield 20 * T
+        for pid, data in self.frames:
+            yield from self.send([0] * 13 + [1])
+            for b in [0x55, pid] + data:
+                yield from self.send([0] + bits(b, 8)[::-1] + [1])
+            r = []
+            while (yield from self.wait(lambda: not self.lvl(p), 12 * T)):
+                yield 1.5 * T
+                v = 0
+                for k in range(8):
+                    v |= self.lvl(p) << k
+                    yield T
+                r.append(v if self.lvl(p) else -1)
+            self.got.append(r)
+
+
+def lin():
+    def ck(d):
+        s = sum(d)
+        while s > 255:
+            s = (s & 255) + (s >> 8)
+        return 255 - s
+    T = SLOW * 1e6 / 19200
+    new = [0xF0, 0x81, 0xFF, 0x7E]
+    d = [0x12, 0xAB]
+    fr = [(0xA3, []), (0x50, d + [ck([0x50] + d)]), (0xE2, []), (0xA3, [])]
+    e = Eng("lin_responder", Config(in_base=0, jmp_pin=0, set_base=0, set_count=1, out_base=0, rel_start=1, out_right=1, in_right=1), own=1,
+            **div(T / 8), push=new)
+    old = [0x11, 0x22, 0x33, 0x44]                               # from the program, if the first frame is before the host
+    ans, first = [x + [ck([0xA3] + x)] for x in (new, old)]
+    return Case("LIN responder, 19.2 kbit/s, 1.5 % off", [e], [LinCommander(0, fr, T * 1.015)], round(480 * T),
+                lambda rx, p: [] if p[0].got[0] in (ans, first) and p[0].got[1:] == [[], [], ans] and rx[0] == fr[1][1] else [p[0].got, rx[0]], od=1)
+
+
+def crc_modbus(d):
+    r = 0xFFFF
+    for b in d:
+        r ^= b
+        for _ in range(8):
+            r = r >> 1 ^ (0xA001 if r & 1 else 0)
+    return [r & 255, r >> 8]
+
+
+class ModbusClient(Peer):
+    def __init__(self, tx, rx, reqs, bit):
+        self.i, self.o, self.reqs, self.bit, self.got, self.err = tx, rx, reqs, bit, [], []
+        super().__init__()
+
+    def body(self):
+        T = self.bit
+        self.drive[self.o] = 1
+        yield 40 * T
+        for q in self.reqs:
+            for b in q:
+                for x in [0] + bits(b, 8)[::-1] + [1]:
+                    self.drive[self.o] = x
+                    yield T
+            r, t = [], self.t
+            while (yield from self.wait(lambda: self.lvl(self.i + 1) and not self.lvl(self.i), 60 * T)):
+                if not r and self.t - t < 34 * T:
+                    self.err.append("answer after %.1f bits" % ((self.t - t) / T))
+                yield 1.5 * T
+                v = 0
+                for k in range(8):
+                    v |= self.lvl(self.i) << k
+                    yield T
+                r.append(v if self.lvl(self.i) and self.lvl(self.i + 1) else -1)
+                t = self.t
+            if self.lvl(self.i + 1):
+                self.err.append("driver still on")
+            self.got.append(r)
+
+
+def modbus():
+    f = lambda *d: list(d) + crc_modbus(d)
+    bad = f(17, 3, 0, 1, 0, 1)
+    bad[7] ^= 0x10
+    qs = [f(17, 3, 0, 3, 0, 2), f(17, 6, 0, 5, 0xBE, 0xEF), bad, f(18, 3, 0, 1, 0, 1), f(17, 3, 0, 4, 0, 3), f(17, 4, 0, 0, 0, 1)]
+    want = [f(17, 3, 4, 0x16, 0x17, 0x18, 0x19), qs[1], [], [], f(17, 3, 6, 0x18, 0x19, 0xBE, 0xEF, 0x1C, 0x1D), f(17, 0x84, 1)]
+    T = SLOW * 1e6 / 19200
+    e = Eng("modbus_server", Config(set_base=0, set_count=2, out_base=0, in_base=2, jmp_pin=2, out_right=1, in_right=1, crc_on_in=1, poly=0xA001),
+            own=3, **div(T / 8))
+    return Case("Modbus RTU server, 19.2 kbit/s", [e], [ModbusClient(0, 2, qs, T)], round(1400 * T),
+                lambda rx, p: p[0].err[:2] + ([] if p[0].got == want else [p[0].got]))
+
+
+class BusController(Peer):
+    """MIL-STD-1553B: plays messages of (is command, word, parity error) and keeps what the terminal sends."""
+    def __init__(self, msgs):
+        self.msgs, self.end = msgs, []
+        super().__init__()
+
+    def body(self):
+        self.drive.update({2: 0, 3: 0})
+        yield 300 * US
+        for m in self.msgs:
+            for cmd, w, bad in m:
+                h = [1] * 3 + [0] * 3 if cmd else [0] * 3 + [1] * 3
+                for b in bits(w, 16) + [(bin(w).count("1") + 1 + bad) & 1]:
+                    h += [b, 1 - b]
+                for x in h:
+                    self.drive.update({2: x, 3: 1 - x})
+                    yield 25
+            self.end.append(self.t - 25)                         # middle of the parity bit
+            self.drive.update({2: 0, 3: 0})
+            yield 100 * US
+
+
+def mil1553():
+    cmd = lambda rt, tr, n: rt << 11 | tr << 10 | 1 << 5 | n
+    d = [0x1234, 0xFF00, 0x0000]
+    mem = [0xA5A5, 0x0001, 0xFFFF, 0x7E57]
+    ms = [[(1, cmd(5, 0, 3), 0)] + [(0, x, 0) for x in d], [(1, cmd(5, 1, 4), 0)], [(1, cmd(6, 1, 1), 0)], [(1, cmd(5, 1, 1), 1)],
+          [(1, cmd(5, 1, 1), 0)]]
+    e = Eng("mil1553_rt", Config(in_base=2, jmp_pin=2, set_base=0, set_count=2, crc_on_in=1, crc_on_out=1, poly=1), own=3, clkdiv=4, push=mem)
+
+    def check(rx, p):
+        L, err, got = p[1].log, [], []
+        k = 0
+        while k < len(L):
+            if L[k][1] in (0, 3):
+                k += 1
+                continue
+            a = L[k][0]
+            j = k
+            while j < len(L) and L[j][1]:
+                j += 1
+            if j == len(L):
+                break
+            n = (L[j][0] - a) / 25
+            h, i = [], k
+            for q in range(round(n)):
+                while i + 1 < j and L[i + 1][0] <= a + 25 * q + 12:
+                    i += 1
+                h.append(L[i][1] & 1)
+            if n % 40 or any((t - a) % 25 for t, _ in L[k:j]):
+                err.append("timing %.2f" % n)
+            ws = []
+            for q in range(0, len(h) - 39, 40):
+                w = h[q:q + 40]
+                b = w[6::2]
+                if any(x == y for x, y in zip(b, w[7::2])) or w[:6] != ([0, 0, 0, 1, 1, 1] if ws else [1, 1, 1, 0, 0, 0]) or not sum(b) & 1:
+                    err.append("word")
+                ws.append(num(b[:16]))
+            gap = min(a + 75 - x for x in p[0].end if x < a) / US
+            if not 4 <= gap <= 12:
+                err.append("answer after %.1f us" % gap)
+            got.append(ws)
+            k = j
+        ok = got == [[5 << 11], [5 << 11] + mem, [5 << 11, mem[0]]]
+        want = [cmd(5, 0, 3) << 5 & 0xFFFF] + d + [cmd(5, 1, 4) << 5 & 0xFFFF, cmd(5, 1, 1) << 5 & 0xFFFF]
+        return err[:3] + ([] if ok else [[[hex(x) for x in g] for g in got]]) + ([] if rx[0] == want else [[hex(x) for x in rx[0]]])
+    return Case("MIL-STD-1553B remote terminal", [e], [BusController(ms), Log(3)], 1100 * US, check, pull=0)
+
+
 CASES = [nec_tx, rc5_tx, sirc_tx, dali_tx, dshot, servo, dcc, irda, stepper, tdm,
          dht22, hx711, i2s_rx, rc6, midi, sbus, wiegand, arinc_rx, pdm, ssi, biss, nes,
-         lcd, tm1637, microwire, mdio, avr, sd, qspi, em4100, spdif, flexray, smbus]
+         lcd, tm1637, microwire, mdio, avr, sd, qspi, em4100, spdif, flexray, smbus,
+         i8080, z80, gpib, cec, lin, modbus, mil1553]
 
 if __name__ == "__main__":
     pick = [c for c in CASES if len(sys.argv) < 2 or c.__name__ in sys.argv[1:]]

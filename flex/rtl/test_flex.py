@@ -88,7 +88,11 @@ class Host:
 async def test_case(dut):
     mod, name = os.environ["CASE"].split(":")
     case = getattr(importlib.import_module(mod), name)()
-    assert all(g.cfg.own < 256 for g in case.engs), "outputs must be on the bidirectional pins"
+    own = 0
+    for g in case.engs:
+        own |= g.cfg.own
+    assert not own & 0x100, "pin 8 has no output"
+    hi = own & 0xFE00                                                # outputs on uo_out; the other pins 11 to 15 are inputs on ui_in
     clk, out, oe, uo = dut.clk, dut.uio_out, dut.uio_oe, dut.uo_out
     cocotb.start_soon(Clock(clk, 20, unit="ns").start())
     dut.ena.value, dut.rst_n.value, dut.ui_in.value, dut.uio_in.value = 1, 0, 2, case.pull & 255
@@ -97,15 +101,19 @@ async def test_case(dut):
     dut.rst_n.value = 1
     host = Host(case, lambda: int(uo.value) & 1)
     step, wake, ui, pins, t, n = host.body(), 0, 2, None, None, 0
+
+    def levels():
+        return int(out.value) | (int(uo.value) << 8 & hi), int(oe.value) | hi
+
     while True:
         await FallingEdge(clk)
-        p = resolve(case, [(int(out.value), int(oe.value))])
+        p = resolve(case, [levels()])
         if host.started and not host.done:
             t = 0 if t is None else t + 1
             for q in case.peers:
                 q.step(t, p)
             host.done = t >= case.clocks
-            p = resolve(case, [(int(out.value), int(oe.value))])
+            p = resolve(case, [levels()])
         if p != pins:
             pins = p
             dut.uio_in.value = p & 255
@@ -114,9 +122,10 @@ async def test_case(dut):
                 wake = n + next(step)
             except StopIteration:
                 break
-            if host.ui != ui:
-                ui = host.ui
-                dut.ui_in.value = ui
+        v = host.ui | (pins >> 8 & ~(hi >> 8) & 0xF8)
+        if v != ui:
+            ui = v
+            dut.ui_in.value = ui
         n += 1
     case.x = host.x
     errs = case.check(host.rx, case.peers) + (["HOST_ERR"] if host.err else [])
