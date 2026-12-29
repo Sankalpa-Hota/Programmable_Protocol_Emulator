@@ -10,7 +10,7 @@ Final build: GitHub run 43752726760, commit 098e0a7 (IHP sg13cmos5l, Tiny Tapeou
 | Gate-level simulation | template tests 2 of 2 pass on the routed netlist; all 7 UVM benches on gates, 147 of 147 runs pass | `../gl/results.xml`, `../gls/README.md` |
 | Area | 454,255 um^2 standard cells, 4 SRAM macros, 42.6% utilisation | `../pnr/metrics.csv` |
 | Power on protocol traffic | 1.9 to 3.4 mW (11.6 mW without gating) | `../power/power_model_v2.txt` |
-| UVM | 7 benches, all 147 runs pass, 100% functional coverage in every bench, 26 of 26 planted bugs caught, 100% line coverage of the RTL in the engine bench | `../uvm/` |
+| UVM | 7 benches, all 171 runs pass, 100% functional coverage in every bench, 29 of 29 planted bugs caught, 96.4% line and 96.0% branch coverage of the RTL in the engine bench (points never reached are listed per bench) | `../uvm/` |
 | Formal | 5 blocks proven by induction, gating and reset checked by bounded miters, 39 of 39 covers reached | `../formal/SUMMARY.md` |
 | cocotb | full regression passes, plus 11 protocol checks (parallel bus, CAN, NRZ, SWD, 1-Wire), the PS/2 host, a JTAG data register test and a four-protocol concurrency test on the final RTL | `../sim/summary.txt`, `../sim/protocol_gaps.txt` |
 | Lint | no errors | `../lint/verilator_lint.txt` |

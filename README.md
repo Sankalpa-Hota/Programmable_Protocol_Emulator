@@ -154,15 +154,15 @@ An 8-bit bus with its strobes fits. A 16-bit bus does not, while the host port u
 
 | Bench | Tests x seeds | Pass | Functional coverage | Code coverage (line / branch / toggle) | Planted bugs |
 |---|---|---|---|---|---|
-| 01 FIFO | 2 x 3 | 6/6 | 100% (17 bins) | 100% / 90.0% / 99.7% | 2/2 |
+| 01 FIFO | 2 x 3 | 6/6 | 100% (17 bins) | 94.1% / 87.5% / 98.2% | 2/2 |
 | 02 Synchronizer | 1 x 3 | 3/3 | 100% (8 bins) | 100% / 100% / 99.0% | 1/1 |
-| 03 Host SPI | 2 x 3 | 6/6 | 100% (23 bins) | 96.2% / 98.1% / 99.0% | 4/4 |
+| 03 Host SPI | 2 x 3 | 6/6 | 100% (23 bins) | 97.1% / 96.2% / 98.5% | 4/4 |
 | 04 Memory + clock gate | 1 x 3 | 3/3 | 100% (9 bins) | 100% / 100% / 100% | none planted |
-| 05 Engine | 24 tests, up to 8 seeds | 82/82 | 100% (128 bins) | 100% / 92.5% / 93.1% | 19/19 |
-| 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 96.2% / 78.8% / 85.4% | none planted |
-| 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 89.6% / 90.2% / 66.7% | none planted |
+| 05 Engine | 32 tests, up to 8 seeds | 106/106 | 100% (175 bins) | 96.4% / 96.0% / 93.6% | 21/21 |
+| 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 91.6% / 85.9% / 84.3% | 1/1 |
+| 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 81.6% / 83.4% / 65.3% | none planted |
 
-Every cocotb test, coverage bin and planted bug up to the protocol tests above has a UVM counterpart of the same name; the UVM benches add error cases (UART break, Ethernet bad frame check and runt frame, USB bad PID, FIFO overflow and underflow through the pins, restart during a byte, packet-buffer lending with host access). Engine and chip checks run the Python reference model every clock through a DPI-C bridge: 7.1 million checks in the engine bench and 6.0 million in the chip bench, with no mismatch.
+Every cocotb test, coverage bin and planted bug up to the protocol tests above has a UVM counterpart of the same name; the UVM benches add error cases (UART break, Ethernet bad frame check and runt frame, USB bad PID, FIFO overflow and underflow through the pins, restart during a byte, packet-buffer lending with host access). Engine and chip checks run the Python reference model every clock through a DPI-C bridge: 9.5 million checks in the engine bench and 83.1 million in the chip bench, with no mismatch.
 
 | Formal check | Method | Result |
 |---|---|---|

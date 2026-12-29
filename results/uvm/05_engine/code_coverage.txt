@@ -1,7 +1,37 @@
 code coverage of the RTL (merged over all runs of this bench)
 file                                 line             branch             toggle
-pemu_cg.v                    100.0% (1/1)       100.0% (2/2)       100.0% (8/8)
-pemu_engine.v            100.0% (134/134)    92.9% (223/240)  92.2% (3255/3532)
-pemu_fifo.v                  100.0% (6/6)        87.5% (7/8)    99.7% (367/368)
-pemu_imem.v                  100.0% (2/2)        75.0% (3/4)   100.0% (114/114)
-all RTL                  100.0% (143/143)    92.5% (235/254)  93.1% (3744/4022)
+pemu_cg.v                    100.0% (3/3)       100.0% (2/2)       100.0% (8/8)
+pemu_engine.v             96.8% (275/284)    96.5% (390/404)  92.9% (3527/3796)
+pemu_fifo.v                 92.9% (13/14)      85.7% (12/14)    98.2% (379/386)
+pemu_imem.v                   83.3% (5/6)        80.0% (4/5)   100.0% (118/118)
+all RTL                   96.4% (296/307)    96.0% (408/425)  93.6% (4032/4308)
+
+line and branch points that were never reached (28)
+pemu_engine.v:106  branch cond_else  | wire [1:0]  tx_mode_e = (HAS_LINE_CODER || (tx_mode == 2'd0)) ? tx_mode : 2'd1;
+pemu_engine.v:107  branch cond_else  | wire [2:0]  stuff_n_e = HAS_LINE_CODER ? stuff_n : 3'd0;
+pemu_engine.v:108  branch cond_else  | wire        rx_nrzi_e = HAS_LINE_CODER ? rx_nrzi : 1'b0;
+pemu_engine.v:109  branch cond_else  | wire        tx_diff_e = HAS_LINE_CODER ? tx_diff : 1'b0;
+pemu_engine.v:110  branch cond_else  | wire [31:0] poly_e    = HAS_CRC ? poly : 32'd0;
+pemu_engine.v:798  branch elsif  | OP_MEM: if (!HAS_PBUF) done = 1'b1; else if (arg[8] && !arg[7]) begin
+pemu_engine.v:798  line elsif  | OP_MEM: if (!HAS_PBUF) done = 1'b1; else if (arg[8] && !arg[7]) begin
+pemu_engine.v:1052  branch else  | always @(posedge gclk_ins) if (`PEMU_CG_ON(en_ins)) begin
+pemu_engine.v:1052  line else  | always @(posedge gclk_ins) if (`PEMU_CG_ON(en_ins)) begin
+pemu_engine.v:1140  branch else  | always @(posedge gclk_tmr) if (`PEMU_CG_ON(en_tmr)) begin
+pemu_engine.v:1140  line else  | always @(posedge gclk_tmr) if (`PEMU_CG_ON(en_tmr)) begin
+pemu_engine.v:1158  branch else  | if (enable) begin
+pemu_engine.v:1158  line else  | if (enable) begin
+pemu_engine.v:1166  branch else  | always @(posedge gclk_crc) if (`PEMU_CG_ON(en_crc)) begin
+pemu_engine.v:1166  line else  | always @(posedge gclk_crc) if (`PEMU_CG_ON(en_crc)) begin
+pemu_engine.v:1194  branch else  | always @(posedge gclk_txc) if (`PEMU_CG_ON(en_txc)) begin
+pemu_engine.v:1194  line else  | always @(posedge gclk_txc) if (`PEMU_CG_ON(en_txc)) begin
+pemu_engine.v:1244  branch else  | always @(posedge gclk_rxc) if (`PEMU_CG_ON(en_rxc)) begin
+pemu_engine.v:1244  line else  | always @(posedge gclk_rxc) if (`PEMU_CG_ON(en_rxc)) begin
+pemu_engine.v:1280  branch else  | always @(posedge gclk_pin) if (`PEMU_CG_ON(en_pin)) begin
+pemu_engine.v:1280  line else  | always @(posedge gclk_pin) if (`PEMU_CG_ON(en_pin)) begin
+pemu_engine.v:1290  branch else  | always @(posedge gclk_buf) if (`PEMU_CG_ON(en_buf)) begin
+pemu_engine.v:1290  line else  | always @(posedge gclk_buf) if (`PEMU_CG_ON(en_buf)) begin
+pemu_fifo.v:39  branch cond_then  | assign level = count5[4] ? 4'd15 : count5[3:0];
+pemu_fifo.v:59  branch else  | always @(posedge gclk_w) if (`PEMU_CG_ON(en_w)) word <= din;
+pemu_fifo.v:59  line else  | always @(posedge gclk_w) if (`PEMU_CG_ON(en_w)) word <= din;
+pemu_imem.v:27  branch else  | if (ren) q <= wdata;              // write-through, like the macro with REN = 1
+pemu_imem.v:27  line else  | if (ren) q <= wdata;              // write-through, like the macro with REN = 1
