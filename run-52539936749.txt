@@ -1,0 +1,14 @@
+run 52539936749  commit 31bc6f511908f9ae1fa1564d2120ae6ac1b57c15  Tue Dec 29 14:20:38 UTC 2026
+== flow steps present
+== error.log
+== flow.log tail
+== synthesis
+== floorplan utilisation
+== global placement overflow
+== global routing congestion
+== detailed routing violations per iteration
+== timing summaries
+-- runs/wokwi/*-openroad-sta*/summary.rpt
+== engine regions
+== slow-corner setup violators
+== final metrics
