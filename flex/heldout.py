@@ -648,8 +648,527 @@ def nes():
     return Case("NES gamepad", [e], [Pad(0, 2, st, 8)], 95000 * SLOW, check)
 
 
+def bits(v, n):
+    return [v >> k & 1 for k in range(n - 1, -1, -1)]
+
+
+def num(b):
+    return int("".join(map(str, b)), 2) if b else 0
+
+
+class Lcd(Peer):
+    """HD44780: takes D4..D7 and RS at the falling E, checks its busy times, keeps the text."""
+    def __init__(self):
+        self.text, self.cmds, self.err, self.half, self.n, self.free, self.e, self.up = "", [], [], None, 0, 0, 0, 0
+        super().__init__()
+
+    def step(self, t, pins):
+        e = pins >> 5 & 1
+        if e and not self.e:
+            self.up = t
+            if t < self.free:
+                self.err.append("busy at %d" % t)
+        if self.e and not e:
+            if t - self.up < 0.45 * SLOW:
+                self.err.append("E too short")
+            v, rs = pins & 15, pins >> 4 & 1
+            self.n += 1
+            if self.n <= 4:                                      # 8-bit bus until the fourth half
+                self.free = t + [4100, 100, 100, 37][self.n - 1] * SLOW
+                self.cmds.append(v)
+            elif self.half is None:
+                self.half = v
+            else:
+                b, self.half = self.half << 4 | v, None
+                self.free = t + (1520 if not rs and b < 4 else 37) * SLOW
+                if rs:
+                    self.text += chr(b)
+                else:
+                    self.cmds.append(b)
+        self.e = e
+
+
+def lcd():
+    w = lambda b, rs=0, slow=0: slow << 15 | rs << 14 | (b >> 4) << 10 | rs << 9 | (b & 15) << 5
+    msg = "PEMU 4 engines"
+    e = Eng("hd44780", Config(out_base=0, out_count=5, side_base=5), own=63, clkdiv=SLOW - 1,
+            push=[w(0x33, 0, 1), w(0x32, 0, 1), w(0x28), w(0x0C), w(0x06), w(1, 0, 1)] + [w(ord(c), 1) for c in msg])
+
+    def check(rx, p):
+        ok = p[0].text == msg and p[0].cmds == [3, 3, 3, 2, 0x28, 0x0C, 6, 1]
+        return p[0].err[:3] + ([] if ok else [p[0].text, p[0].cmds])
+    return Case("HD44780 display, 4-bit bus", [e], [Lcd()], 34000 * SLOW, check, pull=0)
+
+
+class TwoWire(Peer):
+    """The device side of a two-wire bus. byte(v, first) -> take it?; read() -> next byte to send."""
+    def __init__(self, sda, scl, lsb=0, stretch=0):
+        self.a, self.c, self.lsb, self.stretch = sda, scl, lsb, stretch
+        self.state, self.n, self.v, self.frames, self.pa, self.pc, self.until = "idle", 0, 0, [], 1, 1, 0
+        super().__init__()
+
+    def byte(self, v, first):
+        return True
+
+    def reading(self):
+        return False
+
+    def read(self):
+        return 0xFF
+
+    def load(self):
+        self.state, self.n, self.v = "tx", 0, self.read()
+        self.drive[self.a] = None if self.v >> 7 else 0
+
+    def step(self, t, pins):
+        if self.until and t >= self.until:
+            self.until, self.drive[self.c] = 0, None
+        a, c = pins >> self.a & 1, pins >> self.c & 1
+        if c and self.pc and a != self.pa:
+            if a:
+                self.frames[-1].append("P")
+                self.state = "idle"
+            else:
+                self.frames.append([])
+                self.state, self.n, self.v = "rx", 0, 0
+        elif c and not self.pc and self.state != "idle":
+            if self.state == "rx" and self.n < 8:
+                self.v = self.v | a << self.n if self.lsb else self.v << 1 | a
+            elif self.state == "tx" and self.n == 8:
+                self.more = not a
+            self.n += 1
+        elif self.pc and not c and self.state != "idle":
+            if self.state == "rx" and self.n == 8:
+                f = self.frames[-1]
+                f.append(self.v)
+                self.ok = self.byte(self.v, len(f) == 1)
+                self.drive[self.a] = 0 if self.ok else None
+            elif self.state == "rx" and self.n == 9:
+                self.drive[self.a] = None
+                self.n = self.v = 0
+                if self.stretch:
+                    self.drive[self.c], self.until = 0, t + self.stretch
+                if not self.ok:
+                    self.state = "idle"
+                elif self.reading():
+                    self.load()
+            elif self.state == "tx":
+                if self.n < 8:
+                    self.drive[self.a] = None if self.v >> (7 - self.n) & 1 else 0
+                elif self.n == 8:
+                    self.drive[self.a] = None
+                elif self.more:
+                    self.load()
+                else:
+                    self.state = "idle"
+        self.pa, self.pc = a, c
+
+
+def tm1637():
+    fr = [[0x40], [0xC0, 0x3F, 0x86, 0x5B, 0x4F], [0x8F]]
+    e = Eng("tm1637", Config(side_base=0, side_dir=1, out_base=1, set_base=1, set_count=1, jmp_pin=1, out_right=1, rel_start=1), own=3,
+            clkdiv=US - 1, push=[b | (k == len(f) - 1) << 8 for f in fr for k, b in enumerate(f)])
+    want = [f + ["P"] for f in fr]
+    return Case("TM1637 LED display", [e], [TwoWire(1, 0, lsb=1)], 700 * US,
+                lambda rx, p: [] if p[0].frames == want else [p[0].frames], od=3)
+
+
+class Eeprom(Peer):
+    """93C46, 64 x 16."""
+    def __init__(self):
+        self.mem, self.wen, self.b, self.cs, self.sk, self.err, self.busy, self.out = [0xFFFF] * 64, 0, [], 0, 0, [], 0, []
+        super().__init__()
+        self.drive[3] = None
+
+    def step(self, t, pins):
+        cs, sk, di = pins & 1, pins >> 1 & 1, pins >> 2 & 1
+        if cs and not self.cs:
+            self.b, self.out, self.up = [], [], t
+            self.drive[3] = (0 if t < self.busy else 1) if self.busy else None
+        if self.busy and cs:
+            self.drive[3] = int(t >= self.busy)
+        if cs and sk and not self.sk:
+            self.busy = 0 if t >= self.busy else self.busy
+            if self.out:
+                self.drive[3] = self.out.pop(0)
+            else:
+                self.b.append(di)
+                if len(self.b) == 9:
+                    a = num(self.b[3:])
+                    if self.b[:3] == [1, 1, 0]:
+                        self.out, self.drive[3] = bits(self.mem[a], 16), 0
+        if self.cs and not cs:
+            self.drive[3] = None
+            b = self.b
+            if len(b) == 9 and b[:5] == [1, 0, 0, 1, 1]:
+                self.wen = 1
+            if len(b) == 25 and b[:3] == [1, 0, 1] and self.wen:
+                self.mem[num(b[3:9])] = num(b[9:])
+                self.busy = t + 300 * US
+        self.cs, self.sk = cs, sk
+
+
+def microwire():
+    c = lambda kind, op, a: kind << 14 | (4 | op) << 11 | a << 5
+    e = Eng("microwire", Config(set_base=0, set_count=1, side_base=1, out_base=2, in_base=3), own=7, clkdiv=12,
+            push=[c(2, 1, 5), 0x1111, c(0, 0, 0x30), c(2, 1, 5), 0xBEEF, c(2, 1, 63), 0x1234, c(1, 2, 5), c(1, 2, 63), c(1, 2, 6)])
+    # the first write comes before the write enable and must not change the cell
+    return Case("Microwire EEPROM 93C46", [e], [Eeprom()], 1000 * US,
+                lambda rx, p: [] if rx[0][-3:] == [0xBEEF, 0x1234, 0xFFFF] and p[0].mem[5] == 0xBEEF and len(rx[0]) == 6 else [[hex(x) for x in rx[0]]])
+
+
+class Phy(Peer):
+    """Ethernet PHY, clause 22; its data comes 300 ns after the clock edge."""
+    def __init__(self, addr):
+        self.addr, self.reg, self.b, self.mdc, self.q, self.err = addr, [0x100 + k for k in range(32)], [], 1, [], []
+        self.later = None
+        self.last = -1000
+        super().__init__()
+
+    def step(self, t, pins):
+        mdc, d = pins & 1, pins >> 1 & 1
+        if self.later and t >= self.later[0]:
+            self.drive[1], self.later = self.later[1], None
+        if mdc and not self.mdc:
+            if t - self.last < 0.39 * US:
+                self.err.append("clock too fast")
+            self.last = t
+            if self.q:
+                self.later = (t + 15, self.q.pop(0))
+            else:
+                self.b.append(d)
+                b = self.b
+                if len(b) > 32 and b[-14:-12] == [0, 1] and all(b[-46:-14]) and len(b) >= 46:
+                    op, a, r = num(b[-12:-10]), num(b[-10:-5]), num(b[-5:])
+                    if op == 2 and a == self.addr:
+                        self.q = [0] + bits(self.reg[r], 16) + [None]
+                        self.b = []
+                if len(b) >= 64 and b[-32:-28] == [0, 1, 0, 1] and all(b[-64:-32]):
+                    if num(b[-28:-23]) == self.addr and b[-18:-16] == [1, 0]:
+                        self.reg[num(b[-23:-18])] = num(b[-16:])
+                    self.b = []
+        self.mdc = mdc
+
+
+def mdio():
+    c = lambda op, a, r: 1 << 14 | op << 12 | a << 7 | r << 2 | (2 if op == 1 else 0)
+    e = Eng("mdio_ctrl", Config(side_base=0, out_base=1, set_base=1, set_count=1, in_base=1), own=3, clkdiv=4,
+            push=[c(2, 7, 2), c(1, 7, 4), 0x91E1, c(2, 7, 4), c(1, 3, 2), 0, c(2, 7, 2), c(2, 6, 2)])
+    want = [0x102, 0x91E1, 0x102, 0xFFFF]                        # no PHY 6: the pull-up reads as ones
+    return Case("MDIO controller, 2.5 MHz", [e], [Phy(7)], 190 * US,
+                lambda rx, p: p[0].err[:2] + ([] if rx[0] == want else [[hex(x) for x in rx[0]]]))
+
+
+class Avr(Peer):
+    """AVR in serial programming mode; misses the first attempt."""
+    def __init__(self):
+        self.sck = self.rst = 1
+        self.b, self.o, self.tries, self.on, self.page, self.flash, self.low = [], [], 0, 0, {}, {}, 0
+        super().__init__()
+
+    def answer(self):
+        """The level for the next bit: every byte echoes the one before, the fourth one carries data."""
+        n = len(self.b)
+        by = [num(self.b[k:k + 8]) for k in range(0, n - 7, 8)]
+        if n < 8 or not self.tries:
+            return 0
+        v = by[n // 8 - 1]
+        if n >= 24:
+            a = (by[1] << 8 | by[2]) * 2 + (by[0] >> 3 & 1)
+            v = {0x20: self.flash.get(a, 0xFF), 0x28: self.flash.get(a, 0xFF), 0x30: [0x1E, 0x95, 0x0F, 0][by[2] & 3]}.get(by[0], v)
+        return v >> (7 - n % 8) & 1
+
+    def step(self, t, pins):
+        sck, mosi, rst = pins & 1, pins >> 1 & 1, pins >> 3 & 1
+        if self.rst and not rst:
+            self.b, self.low, self.on = [], t, 0
+        if not rst and t - self.low > 20000 * SLOW:
+            if sck and not self.sck:
+                self.b.append(mosi)
+                if len(self.b) == 32:
+                    b = [num(self.b[k:k + 8]) for k in range(0, 32, 8)]
+                    if b[:2] == [0xAC, 0x53]:
+                        self.tries += 1
+                        self.on = int(self.tries > 1)
+                    elif self.on and b[0] in (0x40, 0x48):
+                        self.page[b[2] * 2 + (b[0] >> 3 & 1)] = b[3]
+                    elif self.on and b[0] == 0x4C:
+                        base = (b[1] << 8 | b[2]) * 2
+                        self.flash.update({base + k: v for k, v in self.page.items()})
+                    self.last, self.b = self.b, []
+            if self.sck and not sck:
+                self.drive[2] = self.answer()
+        else:
+            self.drive[2] = 1
+        self.sck, self.rst = sck, rst
+
+
+def avr():
+    ins = [0x30000100, 0x40000112, 0x48000134, 0x4C002000, 0x20002100, 0x28002100, 0x20002200]
+    e = Eng("avr_isp", Config(side_base=0, out_base=1, in_base=2, set_base=3, set_count=1), own=11, clkdiv=5,
+            push=[x for i in ins for x in (i >> 16, i & 0xFFFF)])
+
+    def check(rx, p):
+        g = [x & 255 for x in rx[0][2::2]]
+        return [] if len(rx[0]) == 15 and [g[0], g[4], g[5], g[6]] == [0x95, 0x12, 0x34, 0xFF] and p[0].tries == 2 else [len(rx[0]), [hex(x) for x in g], p[0].tries]
+    return Case("AVR in-system programmer", [e], [Avr()], 56000 * SLOW, check)
+
+
+def crc16(data):
+    r = 0
+    for b in data:
+        r ^= b << 8
+        for _ in range(8):
+            r = (r << 1 ^ (0x1021 if r >> 15 else 0)) & 0xFFFF
+    return r
+
+
+class SdCard(Peer):
+    def __init__(self):
+        self.sck, self.idle, self.b, self.q, self.err, self.cmds = 0, 0, [], [], [], []
+        super().__init__()
+
+    def data(self, a):
+        return [(a * 7 + k * 13 + (k >> 8)) & 255 for k in range(512)]
+
+    def step(self, t, pins):
+        sck, mosi, cs = pins & 1, pins >> 1 & 1, pins >> 3 & 1
+        if cs:
+            self.b, self.q, self.drive[2] = [], [], None
+            self.idle += sck and not self.sck
+        elif sck and not self.sck:
+            self.b.append(mosi)
+            if len(self.b) == 48:
+                c = [num(self.b[k:k + 8]) for k in range(0, 48, 8)]
+                if self.idle < 74:
+                    self.err.append("only %d clocks before the first command" % self.idle)
+                self.cmds.append(c[0])
+                if c[0] == 0x40 and c[5] == 0x95:
+                    r = [0xFF, 0x01]
+                else:
+                    a = num(self.b[8:40])
+                    d = self.data(a)
+                    r = [0xFF, 0xFF, 0x00] + [0xFF] * 5 + [0xFE] + d
+                    k = crc16(d) ^ (a == 9)                      # block 9 has a bad CRC
+                    r += [k >> 8, k & 255]
+                self.q = [x for v in r for x in bits(v, 8)]
+        elif self.sck and not sck:
+            self.drive[2] = self.q.pop(0) if self.q else 1
+        self.sck = sck
+
+
+def sd():
+    c = lambda n, a, crc=0xFF: [0x4000 | n << 8 | a >> 24, a >> 8 & 0xFFFF, (a & 255) << 8 | crc]
+    e = Eng("sd_spi", Config(side_base=0, out_base=1, out_count=1, in_base=2, jmp_pin=2, set_base=3, set_count=1,
+                             autopull=1, autopush=1, crc_on_in=1, poly=0x8408), own=11, clkdiv=4,
+            push=[0] + c(0, 0, 0x95) + [256] + c(17, 5) + [256] + c(17, 9))
+
+    def check(rx, p):
+        g, w = rx[0], [1]
+        for a in (5, 9):
+            d = p[0].data(a)
+            w += [0] + [d[k] << 8 | d[k + 1] for k in range(0, 512, 2)] + [crc16(d) ^ (a == 9)]
+            w.append(0 if a == 5 else None)
+        bad = [k for k, (x, y) in enumerate(zip(g, w)) if (x == 0 if y is None else x != y)]
+        return p[0].err + ([] if len(g) == len(w) and not bad else [len(g), len(w), bad[:5]])
+    return Case("SD card in SPI mode, block read with CRC", [e], [SdCard()], 3600 * US, check, host_gap=280)
+
+
+class QuadFlash(Peer):
+    def __init__(self):
+        self.sck, self.n, self.b, self.log = 0, 0, [], []
+        super().__init__()
+
+    def data(self, a):
+        return (a * 29 + (a >> 8) * 3 + 7) & 255
+
+    def step(self, t, pins):
+        cs, sck, io = pins >> 4 & 1, pins >> 5 & 1, pins & 15
+        if cs:
+            self.n, self.b = 0, []
+            for k in range(4):
+                self.drive[k] = None
+        elif sck and not self.sck:
+            self.n += 1
+            if self.n <= 8:
+                self.b.append(io & 1)
+            elif self.n <= 16:
+                self.b += bits(io, 4)
+                if self.n == 16:
+                    self.log.append((num(self.b[:8]), num(self.b[8:32]), num(self.b[32:])))
+        elif self.sck and not sck and self.n >= 20 and self.log[-1][0] == 0xEB:
+            k = self.n - 20
+            v = self.data(self.log[-1][1] + k // 2) >> (0 if k & 1 else 4) & 15
+            for i in range(4):
+                self.drive[i] = v >> i & 1
+        self.sck = sck
+
+
+def qspi():
+    rd = [(0x012345, 6), (0xFFFF00, 1)]
+    e = Eng("qspi_read", Config(out_base=0, out_count=4, set_base=0, set_count=4, in_base=0, side_base=4, autopull=1, autopush=1), own=63,
+            clkdiv=1, push=[x for a, n in rd for x in (0xEB00 | n - 1, a >> 8, (a & 255) << 8 | 0xFF)])
+
+    def check(rx, p):
+        f = p[0]
+        want = [f.data(a + 2 * k) << 8 | f.data(a + 2 * k + 1) for a, n in rd for k in range(n)]
+        return [] if rx[0] == want and f.log == [(0xEB, a, 0xFF) for a, _ in rd] else [f.log, [hex(x) for x in rx[0]], [hex(x) for x in want]]
+    return Case("Quad SPI flash, 6 MHz x 4", [e], [QuadFlash()], 80 * US, check)
+
+
+class EmReader(Peer):
+    """Makes the 125 kHz carrier and looks at the coil switch once per period."""
+    def __init__(self, carrier, coil):
+        self.c, self.p, self.s = carrier, coil, []
+        super().__init__()
+
+    def body(self):
+        yield 20
+        while True:
+            self.drive[self.c] = 1
+            yield 20
+            self.drive[self.c] = 0
+            self.s.append(self.lvl(self.p))
+            yield 20
+
+
+def em4100():
+    tag = 0x0600A3C1F7
+    e = Eng("em4100_tag", Config(out_base=0, out_count=1, jmp_pin=1, crc_on_in=1, poly=1), own=1, clkdiv=0,
+            push=[tag >> 24, tag >> 8 & 0xFFFF, (tag & 255) << 8])
+    nb = [tag >> 4 * k & 15 for k in range(9, -1, -1)]
+    col = 0
+    for x in nb:
+        col ^= x
+    want = [1] * 9 + [b for x in nb for b in bits(x, 4) + [bin(x).count("1") & 1]] + bits(col, 4) + [0]
+
+    def check(rx, p):
+        s = p[0].s
+        run = [k for k in range(1, len(s)) if s[k] != s[k - 1]]
+        lens = {b - a for a, b in zip(run[1:], run[2:])}
+        k0 = next((k for k in run if s[k]), 0)                   # first half bit of the header: 0, second half: 1
+        b = [(s[k], s[k + 32]) for k in range(k0 - 16, len(s) - 40, 64)]
+        g = [y for x, y in b]
+        err = [] if lens <= {32, 64} else ["half bits", lens]
+        return err + ([] if all(x != y for x, y in b) and g[:64] == want and g[64:128] == want else ["bits", [k for k, (x, y) in enumerate(zip(g, want * 2)) if x != y], len(g)])
+    return Case("EM4100 125 kHz tag", [e], [EmReader(1, 0)], 40 * 64 * 132, check, pull=0)
+
+
+def spdif():
+    n = 404
+    ws = [rnd.getrandbits(16) for _ in range(n)]
+    e = Eng("spdif_tx", Config(out_base=0, out_count=1, set_base=0, set_count=1, in_base=0, out_right=1, crc_on_out=1, poly=1), own=1, push=ws)
+
+    def check(rx, p):
+        log = [t for t, _ in p[0].log[1:]]
+        if p[0].log[0][1]:                                       # the first cells were out before the log began
+            log.insert(0, log[0] - 24)
+        d = [(b - a) / 8 for a, b in zip(log, log[1:])]
+        if any(x not in (1, 2, 3) for x in d):
+            return ["cell lengths", sorted(set(d))[:8]]
+        sub, k = [], 0
+        while k < len(d):
+            if d[k] != 3:
+                return ["preamble expected", k]
+            kind = {(3, 1, 1, 3): "B", (3, 3, 1, 1): "M", (3, 2, 1, 2): "W"}.get(tuple(d[k:k + 4]))
+            k, b = k + 4, []
+            while len(b) < 28 and k < len(d):
+                b.append(1 if d[k] == 1 else 0)
+                if d[k] == 1 and k + 1 < len(d) and d[k + 1] != 1:
+                    return ["half bit alone", len(sub), len(b)]
+                k += 1 + (d[k] == 1)
+            if len(b) == 28:
+                sub.append((kind, sum(x << i for i, x in enumerate(b[8:24])), sum(b) & 1, any(b[:8] + b[24:27])))
+        want = [("W" if i & 1 else "M" if i % 384 else "B", w, 0, False) for i, w in enumerate(ws)]
+        bad = [i for i, (x, y) in enumerate(zip(sub, want)) if x != y]
+        return [] if len(sub) >= 390 and not bad else [len(sub), [(i, sub[i], want[i]) for i in bad[:2]]]
+    return Case("S/PDIF transmit, 48 kHz at 49.152 MHz", [e], [Log(1)], 512 * 393 + 600, check, pull=0)
+
+
+def flexray():
+    fr = [[rnd.getrandbits(16) for _ in range(n)] for n in (4, 9)]
+    e = Eng("flexray_tx", Config(out_base=0, set_base=0, set_count=2, tx_mode=1), own=3, clkdiv=4, push=[x for f in fr for x in [len(f) - 1] + f])
+
+    def check(rx, p):
+        err, got, L = [], [], p[0].log
+        at = lambda t: next(v for a, v in reversed(L) if a <= t)
+        on = [t for (t, v), (_, u) in zip(L[1:], L) if not v & 2 and u & 2]
+        off = [t for (t, v), (_, u) in zip(L[1:], L) if v & 2 and not u & 2 and t > on[0]]
+        for a, b in zip(on, off):
+            r = next(t for t, v in L if t > a and v & 1)         # frame start
+            if not 15 <= r - a <= 75:
+                err.append("transmission start %d" % (r - a))
+            n = (b - r) // 5
+            s = [at(r + 5 * k + 2) & 1 for k in range(n)] + [None]
+            if any((t - r) % 5 for t, v in L if r < t < b):
+                err.append("bit grid")
+            by, k = [], 1
+            while s[k:k + 2] == [1, 0]:
+                by.append(num(s[k + 2:k + 10]))
+                k += 10
+            if s[0] != 1 or s[k:k + 2] != [0, 1] or n - k > 5:
+                err.append("frame end")
+            got.append([by[k] << 8 | by[k + 1] for k in range(0, len(by) - 1, 2)])
+        return err[:3] + ([] if got == fr else [got, fr])
+    return Case("FlexRay frame, 10 Mbit/s", [e], [Log(3)], 130 * US, check)
+
+
+def crc8(data):
+    r = 0
+    for b in data:
+        r ^= b
+        for _ in range(8):
+            r = (r << 1 ^ (7 if r >> 7 else 0)) & 255
+    return r
+
+
+class SmbusDevice(TwoWire):
+    """A battery gauge at address 0x0B with word registers and PEC; bad: sends a wrong PEC for register 0x0A."""
+    def __init__(self, sda, scl, stretch):
+        self.reg, self.bad, self.out = {0x09: 0x2EE0, 0x0A: 0x1234}, 0, []
+        super().__init__(sda, scl, 0, stretch)
+
+    def byte(self, v, first):
+        f = self.frames[-1]
+        if first:
+            if v >> 1 != 0x0B:
+                return False
+            if v & 1:
+                w = self.reg[self.frames[-2][1]]
+                h = self.frames[-2] + [v, w & 255, w >> 8]
+                self.out = [w & 255, w >> 8, crc8(h) ^ (self.frames[-2][1] == 0x0A)]
+        elif len(f) == 5:
+            if crc8(f):
+                self.bad += 1
+                return False
+            self.reg[f[1]] = f[2] | f[3] << 8
+        return True
+
+    def reading(self):
+        return self.frames[-1][0] & 1
+
+    def read(self):
+        return self.out.pop(0) if self.out else 0xFF
+
+
+def smbus():
+    e = Eng("smbus_pec", Config(out_base=0, out_count=1, set_base=0, set_count=1, in_base=0, jmp_pin=0, side_base=1, side_dir=1,
+                                rel_start=1, crc_on_in=1, poly=0xE0), own=3, clkdiv=124)
+    a = e.prog.labels
+    c = lambda name, b=0: a[name] << 8 | b
+    rd = lambda r: [c("start", 0x16), c("send", r), c("restart", 0x17), c("read"), c("read"), c("read_pec")]
+    e.push = rd(0x09) + [c("start", 0x16), c("send", 0x0C), c("send", 0xCD), c("send", 0xAB), c("write_pec")] + rd(0x0C) + rd(0x0A) + [c("start", 0x40)] + rd(0x09)
+
+    def check(rx, p):
+        g = rx[0]
+        ok = g[:3] == [0xE0, 0x2E, 0] and g[3:6] == [0xCD, 0xAB, 0] and g[6:8] == [0x34, 0x12] and g[8] and g[9:] == [0xFFFF, 0xE0, 0x2E, 0]
+        return [] if ok and not p[0].bad and sum(f[-1] == "P" for f in p[0].frames) == 6 else [[hex(x) for x in g], p[0].frames, p[0].bad]
+    return Case("SMBus with packet error check", [e], [SmbusDevice(0, 1, 20 * US)], 5600 * US, check, od=3)
+
+
 CASES = [nec_tx, rc5_tx, sirc_tx, dali_tx, dshot, servo, dcc, irda, stepper, tdm,
-         dht22, hx711, i2s_rx, rc6, midi, sbus, wiegand, arinc_rx, pdm, ssi, biss, nes]
+         dht22, hx711, i2s_rx, rc6, midi, sbus, wiegand, arinc_rx, pdm, ssi, biss, nes,
+         lcd, tm1637, microwire, mdio, avr, sd, qspi, em4100, spdif, flexray, smbus]
 
 if __name__ == "__main__":
     pick = [c for c in CASES if len(sys.argv) < 2 or c.__name__ in sys.argv[1:]]
