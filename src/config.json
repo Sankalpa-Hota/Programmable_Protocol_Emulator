@@ -62,6 +62,10 @@
   "//": "netlist to 504k um^2). Ken Pettit's CMOS5L SRAM design signs off with AREA 0.",
   "SYNTH_STRATEGY": "AREA 0",
 
+  "//": "Each engine slice is synthesized on its own and flattened afterwards. Flattening first merged the",
+  "//": "register address decoders of the four engines into one set, whose wires (1 to 1.7 mm) crossed the chip.",
+  "SYNTH_HIERARCHY_MODE": "deferred_flatten",
+
   "//": "Configuration docs: https://librelane.readthedocs.io/en/latest/reference/configuration.html",
 
   "//": "---------------- IHP SRAM macros (program memories) ----------------",
