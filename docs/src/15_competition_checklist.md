@@ -58,7 +58,7 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 | What we do differently from RP2040 PIO, TI PRU, NXP FlexIO and XMOS | 01 Architecture, prior work | done |
 | Design and verification quality: formal, constrained random | Reference model compared every clock, constrained random, functional and code coverage, planted bugs, standards-based protocol models, formal equivalence, UVM benches, formal properties, gate-level runs of every UVM bench (11) | done: UVM with DPI-C reference model, functional and code coverage, 26 planted bugs caught, formal proofs, 147 of 147 UVM runs on gates |
 | Run synthesis early, check mapped cell area, leave room for clock tree and routing | Yosys area studies and the flow runs (14, 17) | done |
-| SRAM may be more area-efficient for instruction memory | Evaluated against flip-flops in the area study: four 64 x 16 SRAM macros, 27% smaller and 4x the memory (D4 in 12 Design decisions) | done |
+| SRAM may be more area-efficient for instruction memory | Evaluated against flip-flops in the area study: four 64 x 16 SRAM macros were 27% smaller with 4x the memory (D4 in 12 Design decisions); the final chip has four 256 x 16 macros | done |
 | Gate-level simulation strongly recommended | The `gl_test` job runs `test/` on the routed netlist: both tests pass (`main` run 43694980556, `results/gl/results.xml`). All seven UVM benches also run on gates: 147 of 147 runs pass (`results/gls/`, 11 section 10) | done |
 | Write-up is weighted heavily: easy to read, explains new techniques | Per-block PDFs and the issue log (13), built from `docs/src/` | done |
 | Start by getting a UART transmitter out of a pin, then make it programmable | `test_uart_tx` (engine level) is the first passing program | done |

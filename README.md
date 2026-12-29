@@ -93,13 +93,13 @@ python -m pemu sim examples/tutorial_pulse_tx.pasm --cfg set_base=0,set_count=1,
 | Decision | Reason |
 |---|---|
 | Programmable engines instead of fixed protocol blocks | New protocols can be added after fabrication |
-| Program memory in IHP SRAM macros instead of flip-flops | Measured 27% smaller while holding 4 times the program |
+| Program memory in IHP SRAM macros instead of flip-flops | 64-word macros measured 27% smaller than flip-flops while holding 4 times the program. The final 256-word macros hold 16 times. |
 | One private SRAM per engine instead of one shared memory | A single port cannot feed four engines that fetch every clock |
 | One CRC unit per engine instead of one shared | USB and Ethernet running together would collide on a shared unit |
 | 16-bit instructions with a shared side-set and delay field | Every pin change lands on an exact cycle without extra instructions |
 | Pin ownership masks, with directions set from ownership on restart | Push-pull protocols need no setup code. Engines that own the same pin act like chips on one open-drain wire: a low wins. |
 | Side-set can drive pin directions | Open-drain buses such as I2C work without extra logic |
-| Packet buffer by lending SRAM, chosen over FIFO chaining or a faster host link | It is the only option that holds a full Ethernet frame, 128 bytes against the 72 needed, and it adds no storage |
+| Packet buffer by lending SRAM, chosen over FIFO chaining or a faster host link | It holds 512 bytes, enough for several short Ethernet frames, and it adds no storage |
 | Ethernet receive at 5 clocks per bit (50 MHz) | At 4 clocks a late boundary edge and an early mid-bit edge can fall on the same clock. At 5 there is a one-clock guard band and reception works up to 1% off rate. |
 
 ## Timing, power and area work

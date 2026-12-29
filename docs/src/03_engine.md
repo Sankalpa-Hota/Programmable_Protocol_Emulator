@@ -197,7 +197,7 @@ d.add(elm.Line().at(m2.I1).left(1.2).label('ev_pc', 'left'))
 m3 = mux2(8.0, 0, 'restart')
 jog(m2.Y, m3.I0)
 d.add(elm.Line().at(m3.I1).left(1.2).label('start_pc', 'left'))
-s = box(12.0, m3.Y[1], 1.8, 1.6, 'SRAM\n64 x 16\n(registered)')
+s = box(12.0, m3.Y[1], 1.8, 1.6, 'SRAM\n256 x 16\n(registered)')
 d.add(elm.Line().at(m3.Y).to(s.L).label('fetch_pc', 'top', fontsize=9))
 d.add(elm.Arrow().at(s.R).right(1.6).label('instr', 'top', fontsize=9))
 ```

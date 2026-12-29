@@ -32,7 +32,7 @@ PEMU has one host port and four engines. The host is any microcontroller or PC w
 
 ```hflow
 Host MCU | RP2350 or any SPI controller | you -SPI: SCK, CS_N, MOSI-> Synchronizer | 2 flops on every input pin -bits-> Host SPI target | commands: registers, program, FIFOs -register bus, FIFO data-> 4 engine slices | engine + its config registers -pin values, directions-> Pin crossbar | ownership: who drives each pin
-Program memories | 4 x 64 words of 16 bits, one SRAM per engine | hw -instruction each clock-> 4 engine slices | run one instruction per tick -pins out-> uio[7:0], uo[7:1] | to the outside world -pins in-> Synchronizer | 2 flops, then to every engine
+Program memories | 4 x 256 words of 16 bits, one SRAM per engine | hw -instruction each clock-> 4 engine slices | run one instruction per tick -pins out-> uio[7:0], uo[7:1] | to the outside world -pins in-> Synchronizer | 2 flops, then to every engine
 ```
 
 The second row shows the paths the first row hides: each engine fetches its instruction every clock from its own program memory, and every engine reads every input pin through the same two-flop synchronizer.
@@ -54,7 +54,7 @@ Inside each engine (details in 01 Chip architecture and 03 Engine microarchitect
 
 | Part | Size | What it is for |
 |---|---|---|
-| Program memory | 64 x 16 bits | the protocol program, private to this engine |
+| Program memory | 256 x 16 bits | the protocol program and its data, private to this engine |
 | X, Y | 16 bits each | loop counters, constants, scratch data |
 | OSR, ISR | 16 bits each | output and input **shift registers**: bits move between them and the pins |
 | TX FIFO, RX FIFO | 4 words of 16 bits each | queues to and from the host (a **FIFO** is a first-in, first-out queue) |

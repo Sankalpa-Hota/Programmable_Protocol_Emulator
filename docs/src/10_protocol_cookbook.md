@@ -817,7 +817,7 @@ These protocols use no feature that was added for them. They are shown by `test_
 
 ## 11. Running protocols at the same time
 
-The four engines are independent. Each has its own program memory (64 words), its own registers (X, Y, OSR, ISR, timer, CRC), its own clock divider and its own 4-word TX and RX FIFOs. Nothing is time-shared, so one engine's protocol never changes another engine's timing. What they share:
+The four engines are independent. Each has its own program memory (256 words), its own registers (X, Y, OSR, ISR, timer, CRC), its own clock divider and its own 4-word TX and RX FIFOs. Nothing is time-shared, so one engine's protocol never changes another engine's timing. What they share:
 
 | Shared resource | Rule |
 |---|---|
@@ -859,7 +859,7 @@ A recipe, in the order the examples above were written.
 
 | Limit | Value | Where it shows |
 |---|---|---|
-| Program size | 64 words per engine | I2C is the largest example at 44 words |
+| Program size | 256 words per engine, program and data together | the examples here need at most 44 words (I2C controller); the longest programs of the flexibility study (20) also keep tables from word 192 on |
 | Reaction to an input edge | 2 to 3 clocks (synchronizer) plus up to one tick | SPI target SCK limit about f_clk / 24 |
 | FIFO depth | 4 words each way | the host must keep up: `push_flow`, `pop_wait`; a late host stalls the engine at a safe point |
 | Integer clock divider | rate error depends on the clock | 115200 baud is 0.5 percent fast at 50 MHz |

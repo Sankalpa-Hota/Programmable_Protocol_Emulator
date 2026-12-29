@@ -124,7 +124,7 @@ The alternative, letting the host steal cycles from a running engine, would make
 
 ### Read enable: a read only when the output must change
 
-Each SRAM read costs about 11 pJ (from the SRAM liberty file). In run 16 the read enable was tied to 1, so the four memories read every clock, about 2.2 mW at 50 MHz, which the flow's power estimate did not include. The read enable is now:
+Each read of the 256 x 16 memory costs 14.2 pJ (from its liberty file). In run 16, with the smaller memory at 11 pJ, the read enable was tied to 1, so the four memories read every clock, about 2.2 mW at 50 MHz, which the flow's power estimate did not include. The read enable is now:
 
 | Case | Read when |
 |---|---|
