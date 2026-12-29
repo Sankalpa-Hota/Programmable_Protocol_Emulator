@@ -46,7 +46,7 @@ for w in $WHAT; do
     rtl)   run_view "" logs uvm;;
     gates) run_view "GL=1" logs_gl gls;;
     bugs)
-      for b in $BENCHES; do echo "$b"; done | xargs -P 4 -I{} sh -c 'mkdir -p {}/logs; make -s -C {} bugs > /dev/null 2>&1'
+      for b in $BENCHES; do echo "$b"; done | xargs -P "${BUG_BENCHES:-4}" -I{} sh -c 'mkdir -p {}/logs; make -s -C {} bugs > /dev/null 2>&1'
       for b in $BENCHES; do
         mkdir -p "$ROOT/results/uvm/$b"; cp "$b/logs/bugs.txt" "$ROOT/results/uvm/$b/"
         printf "bugs   %-12s %s caught, %s missed\n" "$b" "$(grep -c CAUGHT "$b/logs/bugs.txt")" "$(grep -cE 'MISSED|FAILED' "$b/logs/bugs.txt")"

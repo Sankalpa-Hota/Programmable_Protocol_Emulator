@@ -8,6 +8,7 @@ TEST     ?= $(firstword $(TESTS))
 SEED     ?= 1
 TIMEOUT  ?= 200000000
 DEFS     ?=
+BUILD_JOBS ?= 8
 # Build parameters (see src/project.v), e.g. PARAMS="NUM_ENGINES=2 FIFO_DEPTH=8": given to tb_top as -G
 # and to the reference model as PEMU_<name>. A non-default set builds and logs in its own directories.
 PARAMS   ?=
@@ -47,7 +48,7 @@ LOGDIR   := logs_gl
 OBJ      := obj_dir_gl
 endif
 
-VFLAGS = --binary -j 8 --timing --assert --timescale 1ns/1ps -Wno-fatal -Wno-lint -Wno-style $(DPI_FLAGS) $(COV_FLAGS) \
+VFLAGS = --binary -j $(BUILD_JOBS) --timing --assert --timescale 1ns/1ps -Wno-fatal -Wno-lint -Wno-style $(DPI_FLAGS) $(COV_FLAGS) \
          +define+UVM_NO_DPI +define+SIM +define+PEMU_IMEM_FLOPS $(DEFS) $(addprefix -G,$(PARAMS)) \
          +incdir+$(UVM_HOME) +incdir+. +incdir+$(ROOT)/uvm/common +incdir+$(ROOT)/src \
          --Mdir $(OBJ) --top-module tb_top -o vtb
