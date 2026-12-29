@@ -44,6 +44,8 @@
   "//": "Run 7: post-GRT timing repair added cells and its re-route overflowed Metal3, so it stays off;",
   "//": "the 25 ns period gives the margin instead.",
   "RUN_POST_GRT_DESIGN_REPAIR": 1,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 25,
+  "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 25,
   "RUN_POST_GRT_RESIZER_TIMING": 0,
 
   "//": "Wire capacitance (pF/um) and resistance (kohm/um) used before routing, fitted to our own routed chip",
