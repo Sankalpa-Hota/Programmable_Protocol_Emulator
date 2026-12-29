@@ -147,7 +147,7 @@ Why this arrangement (verdicts D1, D3 and D8 to D10 above): the macros on the ed
 
 ## 7. Flow runs: place-and-route journal (Tiny Tapeout LibreLane flow on GitHub Actions)
 
-Every run of the competition flow, what it showed, and what was changed because of it. The flow is LibreLane 3.1.0.dev4 with OpenROAD, PDK ihp-sg13cmos5l, tt-gds-action `ttihp27a`, die 1724.16 x 710.64 um (8x4 tiles). The flow runs on GitHub Actions (the `gds` workflow, see 16 Tools, commands and reports); a run that is still going after 6 hours is stopped by GitHub.
+Every run of the competition flow, what it showed, and what was changed because of it. The flow is LibreLane 3.1.0.dev4 (3.1.0 from section 15 on) with OpenROAD, PDK ihp-sg13cmos5l, tt-gds-action `ttihp27a`, die 1724.16 x 710.64 um (8x4 tiles). The flow runs on GitHub Actions (the `gds` workflow, see 16 Tools, commands and reports); a run that is still going after 6 hours is stopped by GitHub.
 
 ### The steps of the flow
 
