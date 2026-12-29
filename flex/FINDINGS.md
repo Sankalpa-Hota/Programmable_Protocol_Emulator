@@ -60,7 +60,7 @@ The programs are in `programs/`, the outside devices and the checks in `heldout.
 | IrDA SIR, 115.2 kbit/s, both ways | 18+16 |
 | LIN responder, 19.2 kbit/s, 1.5 % off | 65 |
 | MDIO controller, 2.5 MHz | 28 |
-| Microwire EEPROM 93C46 | 23 |
+| Microwire EEPROM 93C46 | 24 |
 | MIDI receive with running status | 21 |
 | MIL-STD-1553B remote terminal | 98 |
 | Modbus RTU server, 19.2 kbit/s | 113 |
@@ -81,6 +81,9 @@ The programs are in `programs/`, the outside devices and the checks in `heldout.
 
 Half of the programs have 27 instructions or fewer. Three have more than 64 (LIN, MIL-STD-1553B, Modbus) and would not
 have fitted the first version of the chip. The outside devices are models written from the bus rules, not real parts.
+As a second opinion the pins of 24 of the cases were given to the protocol decoders of the sigrok project, which read
+the same data. They also pointed at two small margins in the programs, now corrected: the CEC acknowledge was 5 us
+longer than the 1.7 ms allowed, and the Microwire chip select fell together with the clock.
 Protocols with bit times of 50 us and more are simulated with a 5 MHz chip clock to keep the runs short; the divider
 reaches the same bit times at 50 MHz.
 

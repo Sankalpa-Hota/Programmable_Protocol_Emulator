@@ -1316,8 +1316,9 @@ class CecInitiator(Peer):
                 a.append(self.lvl(self.p))
                 t = self.t
                 yield from self.wait(lambda: self.lvl(self.p))
-                if not a[-1] and not 200 < (self.t - t) / SLOW < 700:
-                    self.err.append("acknowledge released at %d us" % ((self.t - t) / SLOW + 1050))
+                low = (self.t - t + 1050 * self.k) / SLOW        # allowed: 1.3 to 1.7 ms
+                if not a[-1] and not 1300 < low < 1700:
+                    self.err.append("acknowledge %d us long" % low)
                 yield 1350 * self.k - (self.t - t)
                 if a[-1]:
                     break

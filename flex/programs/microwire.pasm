@@ -19,6 +19,7 @@ command:
 write:
     out pins, 1     side 0 [1]
     jmp y-- write   side 1 [1]
+    nop             side 0          ; the clock falls before CS
     set pins, 0     side 0 [3]
     set pins, 1     side 0 [3]      ; DO: 0 while the cell is written
     wait 1 inpin 0  side 0

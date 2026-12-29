@@ -20,7 +20,7 @@ s1:
     jmp x!=y start
 ack:
     set pindirs, 1
-    set x, 57               ; 1.5 ms
+    set x, 52               ; low for 1.5 ms with the instructions before (1.3 to 1.7 allowed)
 a1:
     jmp x-- a1
     set pindirs, 0
