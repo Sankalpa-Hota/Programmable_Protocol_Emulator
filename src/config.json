@@ -34,7 +34,7 @@
   "//": "The library slew limit is 2.5 ns, so slow buf_1 chains were legal and never repaired. A lower limit",
   "//": "makes design repair upsize or rebuffer them. 0.75 ns instead of 1 ns also brings the input slopes of",
   "//": "the memories closer to their own limit (0.38 to 0.60 ns), which the repair step does not look at.",
-  "MAX_TRANSITION_CONSTRAINT": 0.75,
+  "MAX_TRANSITION_CONSTRAINT": 0.6,
 
   "//": "Post-CTS timing repair aims for 0.5 ns of slack, to absorb real wire parasitics after routing.",
   "PL_RESIZER_SETUP_SLACK_MARGIN": 0.5,
