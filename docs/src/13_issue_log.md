@@ -341,6 +341,26 @@ The first one was chosen: it removes the cause, and hold slack cannot be repaire
 
 **Fix.** `LAYERS_RC` in `src/config.json` holds the fitted values.
 
+**Result.** Same RTL, same flow, only the wire values and the margins of the repair after global routing changed: slew violations in the slow corner fell from 1,605 to 17, pins over their load limit from 14 to 0, and setup slack in the slow corner rose from +0.78 to +1.66 ns. The memory pins improved from 1.71 to 0.94 ns but stayed over their own limit, because the repair step aims at the one global limit in the configuration and not at the limit of each pin. A lower global limit moves them closer. With correct wires the flow also found that hold was not met: PD11.
+
+## PD11. Hold was repaired before the clock wires were known
+
+**Seen.** With the wires of PD10 the routed chip missed hold in the fast corner, on 1 to 14 paths depending on the settings, by 0.02 to 0.13 ns. A larger margin in the hold repair (0.3 instead of 0.2 ns) did not help: the same path, the host address register to address bit 7 of memory 3, missed by 0.044 instead of 0.020 ns.
+
+**Cause.** The slack of this path was followed through the flow (typical corner until routing):
+
+| Step | Slack of the path |
+|---|---|
+| after the hold repair | +0.63 ns |
+| after global routing and design repair | +0.18 ns |
+| after routing, fast corner | -0.04 ns |
+
+The branch of the clock tree to the memories has a long trunk wire. Its real length is known only after global routing, and then the clock reaches memory 3 later by 0.33 ns. The hold repair had already run, and the second one, after global routing, had been switched off since an early build in which it overflowed Metal3. The repair steps also look at the typical corner only, and the fast corner came out about 0.2 ns worse.
+
+**Fix.** The hold repair after global routing is on again (`RUN_POST_GRT_RESIZER_TIMING`), with a target of 0.35 ns to cover the difference between the corners. Hold is now positive in every corner, and Metal3 does not overflow.
+
+**Lesson.** A margin helps only in a step that sees the problem. Follow the slack of the failing path through the steps before raising a margin.
+
 ## Testbench and method lessons
 
 | # | What went wrong | Effect | Fix and lesson |
