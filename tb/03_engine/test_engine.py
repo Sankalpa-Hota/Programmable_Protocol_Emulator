@@ -890,6 +890,87 @@ async def test_arithmetic(dut):
 
 
 @cocotb.test()
+async def test_arithmetic_crc(dut):
+    """Each arithmetic operation with the CRC as operand, right after 16 bits went into the CRC unit: the
+    operation waits for the last bit. Expected CRC from the bitwise reference. The flag is read with jmp !c."""
+    b = Bench(dut)
+    await b.start()
+    M = 0xFFFF
+    ops = {"add": lambda a, v: ((a + v) & M, a + v > M), "sub": lambda a, v: ((a - v) & M, a < v),
+           "and": lambda a, v: (a & v, None), "or": lambda a, v: (a | v, None), "xor": lambda a, v: (a ^ v, None),
+           "cmp": lambda a, v: (a, a < v), "shr": lambda a, v: (v >> 1, bool(v & 1)), "tst": lambda a, v: (a, (a & v) != 0)}
+    src = """
+    cmp x, 0                ; flag = 0
+    .wrap_target
+    pull block
+    mov x, osr
+    mov crc, ~null
+    pull block
+    out null, 16
+    %s x, crc
+    mov isr, x
+    push
+    jmp !c zero
+    set x, 1
+    jmp out
+    zero: set x, 0
+    out: mov isr, x
+    push
+    .wrap
+    """
+    for name, fn in ops.items():
+        await b.load(assemble(src % name), pull_thresh=0, out_right=1, crc_on_out=1, poly=0xA001)
+        flag = 0
+        for a, w in ((0x0000, 0x3231), (0xFFFF, 0x3231), (0x1234, 0xA55A), (0x8001, 0x0000), (0x7FFF, 0xFFFF)):
+            crc = crc16_usb_reference([w & 0xFF, w >> 8]) ^ M
+            b.rx_words = []
+            await b.step(tx=a)
+            await b.step(tx=w)
+            await b.run(50)
+            await b.pop_all()
+            res, f = fn(a, crc)
+            flag = flag if f is None else int(f)
+            b.chk.check("%s %x crc of %x" % (name, a, w), b.rx_words, [res, flag])
+    b.finish()
+
+
+@cocotb.test()
+async def test_jmp_fifo_level(dut):
+    """jmp txempty and jmp rxfull, taken and not taken, against FIFO levels set by the host."""
+    b = Bench(dut)
+    await b.start()
+    prog = assemble("""
+    loop: jmp txempty empty
+    set pins, 1
+    jmp rx
+    empty: set pins, 0
+    rx: jmp rxfull full
+    set pindirs, 0
+    jmp loop
+    full: set pindirs, 1
+    jmp loop
+    """)
+    await b.load(prog, set_base=0, set_count=1, own=1)
+    seen = lambda: (b.model.pins_out & 1, b.model.pins_dir & 1)
+    await b.run(20)
+    b.chk.check("both FIFOs empty", seen(), (0, 0))
+    await b.step(tx=0x1111)
+    await b.run(20)
+    b.chk.check("one word in TX", seen(), (1, 0))
+    await b.step(fifo_clear=1)
+    await b.run(20)
+    b.chk.check("TX cleared", seen(), (0, 0))
+    fill = assemble("set x, 3\nl: push\njmp x-- l\nloop: jmp rxfull full\nset pindirs, 0\njmp loop\nfull: set pindirs, 1\njmp loop")
+    await b.load(fill, set_base=0, set_count=1, own=1)
+    await b.run(30)
+    b.chk.check("four words in RX", (len(b.model.rx.q), b.model.pins_dir & 1), (4, 1))
+    await b.step(rx_pop=1)
+    await b.run(20)
+    b.chk.check("three words in RX", (len(b.model.rx.q), b.model.pins_dir & 1), (3, 0))
+    b.finish()
+
+
+@cocotb.test()
 async def test_own_memory(dut):
     """The engine uses its own memory while it runs: a table and variables beside the program. Every read is
     followed at once by an instruction, with ticks 1, 2 and 3 clocks apart; a pin event right after a read

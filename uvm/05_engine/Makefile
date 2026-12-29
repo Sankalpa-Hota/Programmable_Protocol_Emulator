@@ -8,7 +8,7 @@ TESTS    = test_uart_tx test_jmp_and_regs test_shift_justify test_side_set_delay
            test_coder_manchester test_coder_usb_rx test_coder_manchester_rx test_fractional_divider test_mov_counters \
            test_coder_se0 test_mem_buffer test_random \
            test_buffer_unlent test_sv_random test_manch_rx_rates test_nrzi_rx_rates test_push_full_and_drain \
-           test_far_call test_arithmetic test_own_memory test_timeout test_tick_from_pin test_stuff_violation
+           test_far_call test_arithmetic test_arithmetic_crc test_jmp_fifo_level test_own_memory test_timeout test_tick_from_pin test_stuff_violation
 SEEDS    = 1 2 3
 # planted bugs of the cocotb engine bench; each must make at least one test fail
 BUGS     = BUG_XDEC_BEFORE_TEST BUG_OSRE_COND BUG_EDGE_AS_LEVEL BUG_IRQ_WAIT_NO_CLEAR BUG_NO_PULL_JUSTIFY \
