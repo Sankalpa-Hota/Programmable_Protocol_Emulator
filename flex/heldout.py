@@ -306,7 +306,350 @@ def tdm():
     return Case("TDM audio transmit, 4 x 16 bit, 48.8 kHz", [e], [Log(7)], 185 * US, check, pull=0, host_gap=250)
 
 
-CASES = [nec_tx, rc5_tx, sirc_tx, dali_tx, dshot, servo, dcc, irda, stepper, tdm]
+def idle_play(pin, seq, idle=1, lead=2000):
+    return Pulses(pin, seq, idle, lead)
+
+
+def uart(data, bit, parity=None, stop=1, inv=0):
+    """(level, clocks) of UART characters."""
+    seq = []
+    for b in data:
+        v = [0] + [b >> i & 1 for i in range(8)]
+        if parity is not None:
+            v.append((bin(b).count("1") + parity) & 1)
+        seq += [(x ^ inv, bit) for x in v + [1] * stop]
+    return seq
+
+
+class Dht(Peer):
+    """DHT22 on an open-drain wire."""
+    def __init__(self, pin, words):
+        self.pin, self.words, self.err = pin, words, []
+        super().__init__()
+
+    def body(self):
+        p = self.pin
+        for w in self.words:
+            yield from self.wait(lambda: not self.lvl(p))
+            t = self.t
+            yield from self.wait(lambda: self.lvl(p))
+            if not 1000 <= (self.t - t) / SLOW <= 10000:
+                self.err.append("request %d us" % ((self.t - t) / SLOW))
+            yield 30 * SLOW
+            for lo, hi in [(80, 80)] + [(50, 70 if w >> i & 1 else 26) for i in range(39, -1, -1)] + [(50, 0)]:
+                self.drive[p] = 0
+                yield lo * SLOW
+                self.drive[p] = None
+                yield hi * SLOW + 1
+
+
+def dht22():
+    ws = [0x028C, 0x015F], [0x0301, 0x8065]
+    fr = [(a << 24 | b << 8 | ((a >> 8) + a + (b >> 8) + b) & 255) for a, b in ws]
+    e = Eng("dht22_rx", Config(set_base=0, set_count=1, in_base=0, autopush=1, rel_start=1), own=1, clkdiv=SLOW - 1, push=[1, 1])
+    want = [x for f in fr for x in (f >> 24, f >> 8 & 0xFFFF, f & 255)]
+    return Case("DHT22 humidity sensor", [e], [Dht(0, fr)], 17000 * SLOW,
+                lambda rx, p: p[0].err + ([] if rx[0] == want else [rx[0], want]), od=1)
+
+
+class Hx711(Peer):
+    def __init__(self, sck, dout, vals):
+        self.sck, self.dout, self.vals, self.gain = sck, dout, vals, []
+        super().__init__()
+
+    def body(self):
+        for v in self.vals:
+            self.drive[self.dout] = 1
+            yield 100 * US
+            self.drive[self.dout] = 0
+            n, last = 0, None
+            while True:
+                ok = yield from self.edge(self.sck, 1, None if n == 0 else 30 * US)
+                if not ok:
+                    break
+                n += 1
+                yield 5                                          # 0.1 us
+                self.drive[self.dout] = v >> (24 - n) & 1 if n <= 24 else 1
+            self.gain.append(n)
+
+
+def hx711():
+    vs = [0x123456, 0xFFF001, 0x800000]
+    e = Eng("hx711_rx", Config(side_base=0, in_base=1, autopush=1), own=1, clkdiv=US - 1)
+    want = [x for v in vs for x in (v >> 8, v & 255)]
+    return Case("HX711 weighing scale", [e], [Hx711(0, 1, vs)], 800 * US,
+                lambda rx, p: ([] if p[0].gain == [25] * 3 else ["clocks", p[0].gain]) + ([] if rx[0] == want else [rx[0]]))
+
+
+class I2sSource(Peer):
+    """Makes BCLK, WS and SD; leaves out one clock in the frame `lost`."""
+    def __init__(self, sd, frames, half, lost):
+        self.sd, self.frames, self.half, self.lost = sd, frames, half, lost
+        super().__init__()
+
+    def body(self):
+        sd, bck, ws = self.sd, self.sd + 1, self.sd + 2
+        self.drive.update({sd: 0, bck: 0, ws: 1})
+        yield 500
+        last = 0
+        for n, (l, r) in enumerate(self.frames):
+            w = l << 16 | r
+            for k in range(32):                                  # WS and data change on the falling edge
+                if n == self.lost and k == 9:
+                    continue
+                self.drive.update({bck: 0, ws: k >> 4, sd: last if k == 0 else w >> (32 - k) & 1})
+                yield self.half
+                self.drive[bck] = 1
+                yield self.half
+            last = w & 1
+
+
+def i2s_rx():
+    fr = [(rnd.getrandbits(16), rnd.getrandbits(16)) for _ in range(12)]
+    e = Eng("i2s_rx", Config(in_base=0, jmp_pin=2, autopush=1))
+    flat = [x for f in fr for x in f]
+
+    def check(rx, p):
+        g = rx[0]                                                # frame 5 is damaged, the next ones may be lost once
+        tail = flat[14:-1]
+        return [] if g[:10] == flat[:10] and g[-len(tail):] == tail else [g, flat]
+    return Case("I2S receive, 1.56 MHz, one lost clock", [e], [I2sSource(0, fr, 16, 5)], 600 + 12 * 32 * 32 + 500, check, pull=0, host_gap=250)
+
+
+def rc6():
+    keys = [(0, 0, 0x04, 0x0C), (0, 1, 0xA7, 0x3D)]
+    seq, T = [], 444.4
+    for k, (m, tg, a, c) in enumerate(keys):
+        s = SLOW * (1.03 if k else 0.97)
+        fr = [(0, 6 * T), (1, 2 * T), (0, T), (1, T)]
+        for b, w in [(m >> 2 & 1, 1), (m >> 1 & 1, 1), (m & 1, 1), (tg, 2)] + [((a << 8 | c) >> i & 1, 1) for i in range(15, -1, -1)]:
+            fr += [(1 - b, w * T), (b, w * T)]
+        seq += [(v, n * s) for v, n in fr + [(1, 6 * T)]]
+    e = Eng("ir_rc6_rx", Config(in_base=0, jmp_pin=0), **div(SLOW * T / 16))
+    want = [x for m, tg, a, c in keys for x in (m << 1 | tg, a << 8 | c)]
+    return Case("Infrared RC6 receive, remotes 3 % off", [e], [idle_play(0, seq)], 52000 * SLOW,
+                lambda rx, p: [] if rx[0] == want else [rx[0], want])
+
+
+def midi():
+    data = [0x90, 60, 100, 0xF8, 64, 0xFE, 101, 0x80, 60, 0xFF, 0, 0xE3, 0, 64]
+    e = Eng("midi_rx", Config(in_base=0, in_right=1), clkdiv=SLOW * 2 - 1)
+    want = [0x9000 | 60, 0x9000 | 100, 0x9000 | 64, 0x9000 | 101, 0x8000 | 60, 0x8000, 0xE300, 0xE300 | 64]
+    return Case("MIDI receive with running status", [e], [idle_play(0, uart(data, 32 * SLOW * 1.01))], 5000 * SLOW,
+                lambda rx, p: [] if rx[0] == want else [[hex(x) for x in rx[0]]])
+
+
+def sbus():
+    fr = [([rnd.getrandbits(11) for _ in range(16)], fl) for fl in (0x00, 0x0C)]
+    seq = []
+    for ch, fl in fr:
+        v = sum(c << 11 * k for k, c in enumerate(ch))
+        seq += uart([0x0F] + [v >> 8 * k & 255 for k in range(22)] + [fl, 0], 10 * SLOW, parity=0, stop=2, inv=1) + [(0, 4000 * SLOW)]
+    e = Eng("sbus_rx", Config(in_base=0, jmp_pin=0, in_right=1, autopush=1, push_thresh=11), **div(10 * SLOW / 16))
+    want = [x for ch, fl in fr for x in ch + [fl]]
+    return Case("SBUS receive, 16 channels", [e], [idle_play(0, seq, 0, 1000 * SLOW)], 15500 * SLOW,
+                lambda rx, p: [] if rx[0] == want else [rx[0], want], pull=0)
+
+
+class Wiegand(Peer):
+    def __init__(self, d0, cards):
+        self.d0, self.cards = d0, cards
+        super().__init__()
+
+    def body(self):
+        self.drive.update({self.d0: 1, self.d0 + 1: 1})
+        yield 1000 * SLOW
+        for c in self.cards:
+            for b in c:
+                self.drive[self.d0 + b] = 0
+                yield 50 * SLOW
+                self.drive[self.d0 + b] = 1
+                yield 950 * SLOW
+            yield 6000 * SLOW
+
+
+def wiegand():
+    cards = [[rnd.getrandbits(1) for _ in range(n)] for n in (26, 34, 32)]
+    e = Eng("wiegand_rx", Config(in_base=0, autopush=1, tmr_tick=1), clkdiv=SLOW - 1, push=[3001])
+    want = []
+    for c in cards:
+        want += [int("".join(map(str, c[k:k + 16])), 2) for k in range(0, len(c), 16)] + [len(c)]
+    return Case("Wiegand reader, 26, 34 and 32 bits", [e], [Wiegand(0, cards)], 112000 * SLOW,
+                lambda rx, p: [] if rx[0] == want else [rx[0], want])
+
+
+class Arinc(Peer):
+    def __init__(self, a, words):
+        self.a, self.words = a, words
+        super().__init__()
+
+    def body(self):
+        self.drive.update({self.a: 0, self.a + 1: 0})
+        yield 1000
+        for w, n in self.words:
+            for k in range(n):
+                p = self.a + 1 - (w >> k & 1)
+                self.drive[p] = 1
+                yield 5 * US
+                self.drive[p] = 0
+                yield 5 * US
+            yield 40 * US
+
+
+def arinc_rx():
+    def odd(v):
+        return v | (~bin(v).count("1") & 1) << 31
+    good = [odd(0x12345678 & 0x7FFFFFFF), odd(0x7FFFFFFF), odd(0x000000D1)]
+    ws = [(good[0], 32), (good[1] ^ 1 << 9, 32), (good[1], 32), (0x1555, 20), (good[2], 32)]
+    e = Eng("arinc429_rx", Config(in_base=0, in_right=1, tmr_tick=1), clkdiv=9)
+    want = [x for g in good for x in (g & 0xFFFF, g >> 16)]
+    return Case("ARINC 429 receive, bad words left out", [e], [Arinc(0, ws)], 1850 * US,
+                lambda rx, p: [] if rx[0] == want else [[hex(x) for x in rx[0]], [hex(x) for x in want]], pull=0)
+
+
+class PdmMic(Peer):
+    """A sigma-delta microphone: a new bit after every rising clock edge."""
+    def __init__(self, clk, dat, f):
+        self.clk, self.dat, self.f, self.bits, self.per = clk, dat, f, [], set()
+        super().__init__()
+
+    def body(self):
+        s1 = s2 = n = t = 0
+        self.drive[self.dat] = 0
+        while True:
+            yield from self.edge(self.clk, 0)
+            if n > 1:
+                self.per.add(self.t - t)
+            t = self.t
+            b = 1 if s2 >= 0 else 0
+            s1 += self.f(n) - (2 * b - 1)
+            s2 += s1 - (2 * b - 1)
+            n += 1
+            yield 5
+            self.drive[self.dat] = b
+            self.bits.append(b)
+
+
+def pdm():
+    import math
+    f = lambda n: 0.5 * math.sin(2 * math.pi * n / 1024)
+    e = Eng("pdm_rx", Config(side_base=0, jmp_pin=1, tmr_tick=1), own=1, clkdiv=2, push=[64 * 16 - 16])
+
+    def check(rx, p):
+        g, m = rx[0], p[0]
+        y = [(g[k] - 2 * g[k - 1] + g[k - 2]) & 0xFFFF for k in range(2, len(g))]
+        b = m.bits
+        best = []
+        for off in range(-3, 4):                                 # the same filter over the microphone's own bits
+            z = []
+            for k in range(2, len(g)):
+                e1 = 64 * (k + 1) + off
+                z.append(sum(b[e1 - 1 - j] * (j + 1 if j < 64 else 127 - j) for j in range(127) if 0 <= e1 - 1 - j < len(b)))
+            best.append(sum(abs(a - c) for a, c in zip(y[1:], z[1:])))
+        err = [] if m.per == {48} else ["clock periods", m.per]
+        pp = max(y) - min(y)
+        return err + ([] if min(best) == 0 and len(y) > 30 else ["filter", best, len(y)]) + ([] if 1700 < pp < 2100 else ["amplitude", pp])
+    return Case("PDM microphone with sinc2 decimation", [e], [PdmMic(0, 1, f)], 64 * 48 * 40, check)
+
+
+class SsiEncoder(Peer):
+    def __init__(self, clk, dat, vals, n):
+        self.clk, self.dat, self.vals, self.n, self.err = clk, dat, vals, n, []
+        super().__init__()
+
+    def body(self):
+        self.drive[self.dat] = 1
+        for v in self.vals:
+            g = v ^ v >> 1
+            yield from self.edge(self.clk, 0)
+            k = 0
+            while (yield from self.edge(self.clk, 1, 16 * US)):
+                yield 10                                         # 0.2 us
+                k += 1
+                self.drive[self.dat] = g >> (self.n - k) & 1 if k <= self.n else 0
+            if k != self.n + 1:
+                self.err.append("clocks %d" % k)
+            self.drive[self.dat] = 1
+
+
+def ssi():
+    vs = [0, 0x1FFF, 0x0A5C, 0x1001]
+    e = Eng("ssi_rx", Config(side_base=0, jmp_pin=1), own=1, **div(US / 8), push=[12] * 4)
+    return Case("SSI encoder, 13 bits, Gray to binary", [e], [SsiEncoder(0, 1, vs, 13)], 180 * US,
+                lambda rx, p: p[0].err + ([] if rx[0] == vs else [rx[0]]))
+
+
+def crc6(v, n):
+    r = 0
+    for k in range(n - 1, -1, -1):
+        f = (r >> 5 ^ v >> k) & 1
+        r = (r << 1 & 63) ^ (3 if f else 0)
+    return r
+
+
+class Biss(Peer):
+    """BiSS-C encoder: acknowledge from the second rising edge, start, control bit, data, inverted CRC6, time-out."""
+    def __init__(self, ma, slo, frames):
+        self.ma, self.slo, self.frames = ma, slo, frames
+        super().__init__()
+
+    def body(self):
+        self.drive[self.slo] = 1
+        for v, busy, flip in self.frames:
+            bits = [1] + [0] * busy + [1, 0] + [v >> k & 1 for k in range(15, -1, -1)]
+            c = crc6(v, 16) ^ 63 ^ flip
+            bits += [c >> k & 1 for k in range(5, -1, -1)] + [0]
+            for b in bits:
+                yield from self.edge(self.ma, 1)
+                yield 4
+                self.drive[self.slo] = b
+            yield 10 * US
+            self.drive[self.slo] = 1
+
+
+def biss():
+    vs = [(0x1234 << 2 | 3, 3, 0), (0x3FFF << 2 | 2, 9, 0), (0x0F0F << 2 | 3, 5, 8)]
+    e = Eng("biss_c", Config(side_base=0, in_base=1, jmp_pin=1, autopush=1, crc_on_in=1, poly=0x30), own=1, clkdiv=4, push=[1] * 3)
+
+    def check(rx, p):
+        g = rx[0]
+        ok = len(g) == 6 and g[::2] == [v & 0xFFFF for v, _, _ in vs] and g[1] == g[3] != g[5] and g[1] == GOOD
+        return [] if ok else [[hex(x) for x in g]]
+    r = 0                                                        # what the inverted CRC leaves in the unit
+    for _ in range(6):
+        r = r >> 1 ^ (0x30 if (r ^ 1) & 1 else 0)
+    GOOD = r
+    return Case("BiSS-C encoder, 2.5 MHz", [e], [Biss(0, 1, vs)], 90 * US, check)
+
+
+class Pad(Peer):
+    def __init__(self, latch, dat, states, n):
+        self.latch, self.dat, self.states, self.n, self.polls = latch, dat, states, n, []
+        super().__init__()
+
+    def body(self):
+        for s in self.states:
+            yield from self.edge(self.latch, 1)
+            self.polls.append(self.t)
+            self.drive[self.dat] = 1 - (s & 1)
+            for k in range(1, self.n + 1):
+                yield from self.edge(self.latch + 1, 1)
+                self.drive[self.dat] = 1 - (s >> k & 1)
+
+
+def nes():
+    st = [0, 0, 0x81, 0x81, 0x18, 0]
+    e = Eng("nes_pad", Config(set_base=0, set_count=2, in_base=2, in_right=1), own=3, clkdiv=SLOW - 1, push=[7])
+
+    def check(rx, p):
+        d = [(b - a) / SLOW for a, b in zip(p[0].polls, p[0].polls[1:])]
+        return ([] if all(near(x, 16600, .02) for x in d) and len(d) == 5 else ["poll period", d]) + \
+               ([] if rx[0] == [0x8100, 0x1800, 0] else [[hex(x) for x in rx[0]]])
+    return Case("NES gamepad", [e], [Pad(0, 2, st, 8)], 95000 * SLOW, check)
+
+
+CASES = [nec_tx, rc5_tx, sirc_tx, dali_tx, dshot, servo, dcc, irda, stepper, tdm,
+         dht22, hx711, i2s_rx, rc6, midi, sbus, wiegand, arinc_rx, pdm, ssi, biss, nes]
 
 if __name__ == "__main__":
     pick = [c for c in CASES if len(sys.argv) < 2 or c.__name__ in sys.argv[1:]]

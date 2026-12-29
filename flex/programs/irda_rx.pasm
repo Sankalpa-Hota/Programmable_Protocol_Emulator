@@ -22,6 +22,5 @@ low2:
     nop             [3]
     jmp y-- bit
 done:
-    in null, 8
     push noblock
 .wrap
