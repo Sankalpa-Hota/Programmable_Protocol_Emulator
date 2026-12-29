@@ -47,45 +47,29 @@ All 16 inputs pass through one two-flop synchroniser before any engine, the host
 
 ## The ownership crossbar
 
-### Ownership and priority
+### Ownership and sharing
 
-Each engine has a 16-bit **OWN** register: bit p set means "this engine drives pin p". For every pin the crossbar takes the value and the direction from the **highest-numbered** engine that owns it. A pin owned by nobody is an input on `uio` (output enable 0) and drives 0 on `uo`.
+Each engine has a 16-bit **OWN** register: bit p set means "this engine drives pin p". A pin owned by nobody is an input on `uio` (output enable 0) and drives 0 on `uo`. Several engines may own the same pin. They then behave like chips on one open-drain wire:
 
-The circuit for one pin p is a chain of 2-to-1 multiplexers, one per engine, where each owner overrides the result of the lower-numbered engines:
+- On `uio` the pin is driven if at least one owner has its direction bit set, and it is low if any of those owners drives 0. An owner that has released the pin (direction 0) leaves it to the others.
+- On `uo`, which always drives, every owner's value counts and a 0 wins.
 
-```schemdraw
-prev = None
-for e in range(4):
-    d += (m := elm.Multiplexer(pins=[elm.IcPin(name='0', side='L', anchorname='i0'), elm.IcPin(name='1', side='L', anchorname='i1'), elm.IcPin(side='B', anchorname='sel'), elm.IcPin(side='R', anchorname='o')], size=(1.0, 2.0)).right().at((e * 3.2, 0)).anchor('i0'))
-    if prev is None:
-        d += elm.Line().at(m.i0).left(0.6)
-        d += elm.Dot(open=True).label("'0'", 'left')
-    else:
-        d += elm.Line().at(prev.o).to((prev.o[0] + 0.6, prev.o[1]))
-        d += elm.Line().at((prev.o[0] + 0.6, prev.o[1])).to((prev.o[0] + 0.6, m.i0[1]))
-        d += elm.Line().at((prev.o[0] + 0.6, m.i0[1])).to(m.i0)
-    d += elm.Line().at(m.i1).left(0.5)
-    d += elm.Dot(open=True).label('out%d[p]' % e, 'top')
-    d += elm.Line().at(m.sel).down(0.4)
-    d += elm.Dot(open=True).label('OWN%d[p]' % e, 'bottom')
-    prev = m
-d += elm.Line().at(prev.o).right(0.8)
-d += elm.Dot(open=True).label('pin p value', 'right')
+```hflow
+Engine e | OWN, direction, value -pulls low?-> OR over engines | any owner pulls low | you -no: 1, yes: 0-> Pin p | value
 ```
 
-An identical chain selects the direction bit. For pins 0 to 7 the output enable is that direction AND "some engine owns the pin" (the OR of the four OWN bits), so an unowned pin can never be driven by accident. In the RTL this is a simple loop over engines in `src/project.v`; synthesis builds the chain from it.
-
-Why ownership masks with a fixed priority:
+With a single owner this is just that engine's value and direction. With two, one engine can send while another holds a clock line low, and either half of the USB device or of an I2C watcher can act on the bus without knowing about the other.
 
 | Option | Problem | Verdict |
 |---|---|---|
-| OR of all engines' outputs (as in the RP2040 PIO) | two engines on one pin create a wired-OR that neither intended; directions also need separate handling | rejected |
+| OR of all engines' outputs (as in the RP2040 PIO) | a released open-drain line of one engine still reads as a driven value of another; directions need separate handling | rejected |
 | A function-select register per pin (like a microcontroller GPIO mux) | 16 x 2-bit selectors, and an extra register write for every pin of every protocol | rejected |
-| **OWN mask per engine, highest-numbered owner wins (chosen)** | 16 bits per engine; deterministic; a "supervisor" engine (engine 3) can take over a pin from another, for example to force a bus idle | adopted |
+| OWN mask, highest-numbered owner wins (first version) | the higher engine's release hid the lower engine's 0, so two engines could not share an open-drain line (`flex/FINDINGS.md`, F6) | replaced |
+| **OWN mask, owners combine as a wired AND (chosen)** | 16 bits per engine and one gate more per engine and pin; no priority to remember | adopted |
 
 ### Directions on restart
 
-When the host restarts an engine (CMD register), the engine's pin directions are set to its OWN mask: owned pins become outputs, all others inputs. Push-pull protocols (UART, SPI controller) therefore need no setup instruction at all. Open-drain programs start by releasing their lines with their first instruction (`set pindirs, 0`). The alternatives, a separate direction-initialisation register or setup instructions in every program, cost a register per engine or program words (see 12 Design decisions, D6).
+When the host restarts an engine (CMD register), the engine's pin directions are set to its OWN mask: owned pins become outputs, all others inputs. Push-pull protocols (UART, SPI controller) therefore need no setup instruction at all. Open-drain programs on a live bus set `REL_START` (OUTCFG bit 10): restart then releases the owned pins. Without it a restart pulls the lines low until the first instruction runs, which an I2C bus reads as a START. The alternatives, a separate direction-initialisation register or setup instructions in every program, cost a register per engine or program words (see 12 Design decisions, D6).
 
 ### Open drain and SIDE_DIR
 
@@ -107,7 +91,7 @@ Side-set to directions is applied even while the instruction is stalled, like si
 
 ### The registers live next to their engine (engine slices)
 
-Each engine has eleven writable configuration registers (about 150 bits) and four read-only views (CRC, X, state). In the first layout all of them sat in the top level: about 150 wires ran from the top level to each engine, and about 56 read-back wires (CRC, X, PC and state) ran back into one big read multiplexer, several hundred long wires across the die in total. The first place-and-route runs showed the chip's horizontal routing layer Metal3 95% full everywhere (14 PPA and physical design, run 3), so wide buses crossing the chip had to go.
+Each engine has eleven writable configuration registers (about 180 bits) and four read-only views (CRC, X, state). In the first layout all of them sat in the top level: about 150 wires ran from the top level to each engine, and about 56 read-back wires (CRC, X, PC and state) ran back into one big read multiplexer, several hundred long wires across the die in total. The first place-and-route runs showed the chip's horizontal routing layer Metal3 95% full everywhere (14 PPA and physical design, run 3), so wide buses crossing the chip had to go.
 
 The registers now live in an **engine slice** (`src/pemu_slice.v`): the engine plus its own configuration registers and its own 16-way read multiplexer. Only small buses cross the chip:
 
@@ -125,7 +109,7 @@ out: own[15:0] | pin crossbar | the OWN register, needed by the crossbar every c
 out: pins_out, pins_dir, irq_set, irq_clr, stalled | crossbar, IRQ flags, STATUS | engine outputs
 ```
 
-The top level keeps only the global registers (CTRL, CMD, IRQ, HOST_ERR), decodes which slice a write is for, and reads with a small select: one of five global values, or the 16-bit word of the slice given by address bits [7:4]. The register map seen by the host did not change, and the same chip tests pass (they now look inside `eng[e].u_slice`). The effect on routing will be measured by the next flow run (14 PPA and physical design).
+The top level keeps only the global registers (CTRL, CMD, IRQ, HOST_ERR), decodes which slice a write is for, and reads with a small select: one of seven global values, or the 16-bit word of the slice given by address bits [7:4]. The register map seen by the host did not change, and the same chip tests pass (they now look inside `eng[e].u_slice`). The effect on routing will be measured by the next flow run (14 PPA and physical design).
 
 ### Register map
 
@@ -137,14 +121,16 @@ The top level keeps only the global registers (CTRL, CMD, IRQ, HOST_ERR), decode
 | 0x03 | STATUS (read only) | [3:0] TX FIFO full, [7:4] RX FIFO not empty, [11:8] engine stalled, [12] HOST_ERR |
 | 0x04 | ID (read only) | 0x5045 ("PE") |
 | 0x05 | PINS (read only) | the 16 synchronised input pins |
+| 0x06 | TXLEVEL (read only) | words waiting in the TX FIFOs, 4 bits per engine, engine 0 in [3:0] |
+| 0x07 | RXLEVEL (read only) | words waiting in the RX FIFOs, 4 bits per engine |
 | 0x10 x (e + 1) + offset | engine e (e = 0 to 3) | offsets below |
 
 | Offset | Name | Bits |
 |---|---|---|
 | 0x0 | CLKDIV | tick every CLKDIV + 1 clocks |
-| 0x1 | WRAP | [13:8] WRAP_TOP, [5:0] WRAP_BOTTOM (reset: 63 and 0) |
-| 0x2 | START | [5:0] start address used by restart |
-| 0x3 | OUTCFG | [9] OUT_PHASE, [8:4] OUT_COUNT, [3:0] OUT_BASE. OUT_PHASE = 1: the engine's pins and directions change half a tick after the instruction instead of at once. With RX_SYNC the ticks sit mid-bit, so a pin write lands on the bit boundary of the received clock (used by `can_rx` for the ACK slot). 0 (reset) keeps the old timing exactly |
+| 0x1 | WRAP | [15:8] WRAP_TOP, [7:0] WRAP_BOTTOM (reset: 63 and 0) |
+| 0x2 | START | [14] TMR_TICK (1: the cycle timer counts ticks, 0: clocks), [11:8] CLKFRAC (sixteenths of a clock added to the tick period), [7:0] start address used by restart |
+| 0x3 | OUTCFG | [10] REL_START (restart releases the owned pins), [9] OUT_PHASE, [8:4] OUT_COUNT, [3:0] OUT_BASE. OUT_PHASE = 1: the engine's pins and directions change half a tick after the instruction instead of at once. With RX_SYNC the ticks sit mid-bit, so a pin write lands on the bit boundary of the received clock (used by `can_rx` for the ACK slot). 0 (reset) keeps the old timing exactly |
 | 0x4 | SETCFG | [15:7] line coder (see 06 Line coder), [6:4] SET_COUNT, [3:0] SET_BASE |
 | 0x5 | SIDECFG | [6] SIDE_DIR, [5:4] SIDE_COUNT, [3:0] SIDE_BASE |
 | 0x6 | INCFG | [7:4] JMP_PIN, [3:0] IN_BASE |
@@ -153,15 +139,15 @@ The top level keeps only the global registers (CTRL, CMD, IRQ, HOST_ERR), decode
 | 0x9, 0xA | POLY_LO, POLY_HI | CRC polynomial (see 05 CRC unit) |
 | 0xB, 0xC | CRC_LO, CRC_HI (read only) | the CRC register |
 | 0xD | X (read only) | scratch register X, for debugging |
-| 0xE | EVCFG | [15] event enable, [14] polarity, [11:8] pin, [5:0] vector address |
-| 0xF | STATE (read only) | [9] delay pending, [8] stalled, [5:0] PC |
+| 0xE | EVCFG | [15] event enable, [14] polarity, [13:12] EV_SRC (0 pin, 1 time-out, 2 stuffing violation, 3 pin or time-out), [11:8] pin, [7:0] vector address |
+| 0xF | STATE (read only) | [9] delay pending, [8] stalled, [7:0] PC |
 
 Unused bits read as 0; writes to unused bits and to read-only registers are ignored. Addresses with no register read 0. The host can read back everything it wrote, and the read-only views (PC, X, CRC, stall) make a stuck program visible from outside: this observability was kept on purpose (14 PPA and physical design, A11).
 
 ### CTRL, CMD, IRQ and STATUS
 
 - **CTRL** holds the four enable bits. A disabled engine stops at once: its divider, timer and PC freeze, and its pins keep their last values. Only a stopped engine's program memory can be written (see 08 Program memory).
-- **CMD** is a write-only strobe register: each 1 bit acts for one clock. Restart puts the PC at START, clears the shift counts, delay, timer and line coder, preloads the divider so the first instruction runs on the next clock (issue I4), and sets the pin directions to OWN. FIFO clear empties both FIFOs of that engine. Bit 8 clears HOST_ERR. A typical start: write CMD with the restart and FIFO-clear bits of the engine, then set its CTRL bit.
+- **CMD** is a write-only strobe register: each 1 bit acts for one clock. Restart puts the PC at START, clears the shift counts, delay, timer and line coder, preloads the divider so the first instruction runs on the next clock (issue I4), and sets the pin directions to OWN (or releases the pins with REL_START). FIFO clear empties both FIFOs of that engine. Bit 8 clears HOST_ERR. A typical start: write CMD with the restart and FIFO-clear bits of the engine, then set its CTRL bit.
 - **IRQ** shows the eight shared flags. The host writes the high byte to set flags and the low byte to clear them, in one register write.
 - **STATUS** gathers what a host driver polls: FIFO space before a PUSH, data before a POP, which engines are stalled, and the sticky HOST_ERR. HOST_ERR is set by a push to a full FIFO, a pop from an empty one (see 07 Host interface) or a refused program memory access, and stays set until CMD bit 8 clears it.
 
@@ -231,8 +217,8 @@ The chip bench `tb/05_chip` drives the chip only through its real pins, using th
 
 | Test | What it checks |
 |---|---|
-| `test_registers` | ID, CTRL and IRQ reset values; reset values and read/write masks of all eleven writable registers of every engine; CRC and X read-only; EVCFG mask 0xCF3F; ID read-only |
-| `test_ownership_and_oe` | the example above: priority of the highest owner, `uio_oe` following the owner's direction, unowned pins as inputs |
+| `test_registers` | ID, CTRL and IRQ reset values; reset values and read/write masks of all eleven writable registers of every engine; CRC and X read-only; FIFO levels; ID read-only |
+| `test_ownership_and_oe` | two owners on one pin combine as a wired AND, `uio_oe` following the owner's direction, unowned pins as inputs |
 | `test_control` | IRQ set and clear from the host and from an engine, STATUS bits, CMD restart and FIFO clear, HOST_ERR set by an underflow and cleared by CMD |
 | `test_four_engines_random` | four engines run random programs while the host pushes, pops and toggles pins; an observer feeds four reference models with the inputs each engine really received and checks, every clock, each engine's state, the IRQ register and the crossbar outputs (`uio_out`, `uio_oe`, `uo_out[7:1]`) |
 | `test_imem`, `test_uart_out_of_a_pin` | program memory guard (see 08) and a UART byte out of a real output pin |

@@ -11,6 +11,7 @@ set -u
 name=$1; mode=$2; depth=$3; top=$4; shift 4
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 UV="$HOME/.local/bin/uv run --offline --no-project --with yowasp-yosys"
+[ -x "$ROOT/.venv/bin/yowasp-yosys" ] && UV="env PATH=$ROOT/.venv/bin:/opt/homebrew/bin:$PATH"
 export PATH=/opt/homebrew/bin:$PATH
 mkdir -p logs work
 log=logs/${name}_${mode}.log
@@ -18,11 +19,11 @@ t0=$(date +%s)
 {
   echo "check: $name  mode: $mode  depth: $depth  top: $top"
   echo "files: $*"
-  $UV yowasp-yosys -q -p "read_verilog -formal -DFORMAL -DSIM ${DEFS--DCG_AS_ENABLE} -I$ROOT/src -I. -Iwork $* ; prep -top $top ; ${PASSES:-async2sync ; dffunmap} ; write_smt2 -wires work/${name}.smt2" 2>&1
+  $UV yowasp-yosys -q -p "read_verilog -formal -DFORMAL -DSIM ${DEFS--DCG_AS_ENABLE} -I$ROOT/src -I. -Iwork $* ; prep -top $top ; ${PASSES:-async2sync ; dffunmap} ; write_smt2 -wires work/${name}_${mode}.smt2" 2>&1
   case $mode in
-    bmc)   $UV yowasp-yosys-smtbmc -s z3 --presat -t $depth --dump-vcd work/${name}_bmc.vcd work/${name}.smt2 2>&1 ;;
-    prove) $UV yowasp-yosys-smtbmc -s z3 --presat -i -t $depth --dump-vcd work/${name}_ind.vcd work/${name}.smt2 2>&1 ;;
-    cover) $UV yowasp-yosys-smtbmc -s z3 -c -t $depth --dump-vcd work/${name}_cov.vcd work/${name}.smt2 2>&1 ;;
+    bmc)   $UV yowasp-yosys-smtbmc -s z3 --presat -t $depth --dump-vcd work/${name}_bmc.vcd work/${name}_${mode}.smt2 2>&1 ;;
+    prove) $UV yowasp-yosys-smtbmc -s z3 --presat -i -t $depth --dump-vcd work/${name}_ind.vcd work/${name}_${mode}.smt2 2>&1 ;;
+    cover) $UV yowasp-yosys-smtbmc -s z3 -c -t $depth --dump-vcd work/${name}_cov.vcd work/${name}_${mode}.smt2 2>&1 ;;
   esac
   echo "exit: $?"
 } > $log 2>&1

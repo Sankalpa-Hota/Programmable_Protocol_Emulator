@@ -18,16 +18,21 @@
   wire [5:0] f_lo1 = (f_lo == 6'd32) ? 6'd32 : f_lo + 6'd1;   // count including the edge of this clock
   wire [3:0] f_m1  = f_m + 4'd1;
   reg f_pv = 0;
-  reg p_act, p_wpush_full, p_commit_empty;
+  reg p_act, p_wpush_full, p_commit_empty, p_wmem;
+  reg [9:0] p_maddr;
   always @(posedge clk) begin
     f_pv <= rst_n;
     p_act <= active;
+    p_wmem  <= imem_we && active;
+    p_maddr <= imem_addr;
     p_wpush_full   <= bc && (st == 2'd2) && ph && (c == C_PUSH) && tx_full[eng];
     p_commit_empty <= commit && pend_empty;
   end
   always @(posedge clk) if (!f_init && rst_n) begin
     // writes only on a complete 16-bit word after command and address
     if (reg_we || imem_we) assert (f_lo1 >= 6'd32 && f_m1 == 4'd0);
+    // a memory burst goes to the next of the 1,024 words, across pages and engines
+    if (f_pv && p_wmem && p_act && active) assert (imem_addr == p_maddr + 10'd1);
     // pushes only on a complete word after the command byte
     if (|tx_push) assert (f_lo1 >= 6'd24 && f_m1 == 4'd8);
     // nothing happens while chip select is high

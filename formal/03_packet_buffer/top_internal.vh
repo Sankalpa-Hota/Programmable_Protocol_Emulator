@@ -13,6 +13,10 @@
   generate
     for (fg = 0; fg < 4; fg = fg + 1) begin : f_mem
       always @(posedge clk) if (!f_init && rst_n) begin
+        // the engine side of the own-memory handshake (proven in 07): it writes only while it runs
+        assume (!e_owe[fg] || (en_run[fg] && e_oacc[fg]));
+        assume (!e_oacc[fg] || en_run[fg]);
+        if (host_here[fg] || lend[fg]) assert (!e_oacc[fg]);   // own-memory data access never meets another user
         assert (!(host_here[fg] && lend[fg]));          // one user per memory per clock
         if (en[fg]) assert (!lend[fg] && !host_here[fg]); // a running engine's memory serves only it
         if (en[fg]) assert (!f_wen[fg]);                  // and is never written by anyone else
@@ -27,7 +31,15 @@
   generate
     for (fp = 0; fp < 8; fp = fp + 1) begin : f_pin
       always @(posedge clk) if (!f_init && rst_n)
-        if (uio_oe[fp]) assert (e_own[0][fp] || e_own[1][fp] || e_own[2][fp] || e_own[3][fp]);  // only owned pins drive
+        begin
+          if (uio_oe[fp]) assert (e_own[0][fp] || e_own[1][fp] || e_own[2][fp] || e_own[3][fp]);  // only owned pins drive
+          // shared pins combine as a wired AND: an owner that drives low always wins, and a pin is high
+          // only if no owner drives it low
+          if ((e_own[0][fp] && e_pdir[0][fp] && !e_pout[0][fp]) || (e_own[1][fp] && e_pdir[1][fp] && !e_pout[1][fp]) ||
+              (e_own[2][fp] && e_pdir[2][fp] && !e_pout[2][fp]) || (e_own[3][fp] && e_pdir[3][fp] && !e_pout[3][fp]))
+            assert (uio_oe[fp] && !uio_out[fp]);
+          else if (uio_oe[fp]) assert (uio_out[fp]);
+        end
     end
   endgenerate
 `endif

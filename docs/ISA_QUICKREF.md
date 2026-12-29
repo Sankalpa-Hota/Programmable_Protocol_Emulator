@@ -91,3 +91,15 @@ Set per engine by the host (register map in [09](src/09_pins_registers_irq.md)),
 | `ev_en`, `ev_src`, `ev_pin`, `ev_pol`, `ev_pc` | Event vector. `ev_src`: 0 pin edge, 1 time-out (timer has reached Y, Y not 0), 2 stuffing violation, 3 pin edge or time-out |
 | `rel_start` | 1: restart releases the owned pins (open-drain buses), 0: drives them |
 | `tmr_tick` | 1: the timer counts ticks, 0: clocks |
+
+## Global registers
+
+| Address | Name | Bits |
+|---|---|---|
+| 0x00 | CTRL | [3:0] enable engine |
+| 0x01 | CMD | [3:0] restart engine, [7:4] clear its FIFOs, [8] clear HOST_ERR |
+| 0x02 | IRQ | read: flags; write: [15:8] set, [7:0] clear |
+| 0x03 | STATUS | [3:0] TX full, [7:4] RX not empty, [11:8] stalled, [12] HOST_ERR |
+| 0x04 | ID | 0x5045 |
+| 0x05 | PINS | input pins |
+| 0x06, 0x07 | TXLEVEL, RXLEVEL | words in each FIFO, 4 bits per engine |

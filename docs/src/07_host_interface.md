@@ -108,8 +108,10 @@ back: repeats until CS_N rises; CS_N high returns to the command state from anyw
 | `0x2_` READ_REG | address, then 2 bytes per word read on MISO | the register is read into `out_sh` / `hold` one clock after the address byte (and after each word); the address increments |
 | `0x3e` PUSH | data high, data low, repeated | pushes each word into engine e's TX FIFO; if it is full the word is dropped and `err_set` pulses |
 | `0x4e` POP | 2 bytes per word read on MISO | reads words from engine e's RX FIFO with peek-then-commit (below); an empty FIFO reads 0 and pulses `err_set` |
-| `0x5_` WRITE_IMEM | address, then instruction high, low, repeated | writes program memory; address bits [7:6] select the engine, [5:0] the word |
-| `0x6_` READ_IMEM | address, then 2 bytes per word | reads program memory back through the memory pipeline (below) |
+| `0x5p` WRITE_IMEM | address, then instruction high, low, repeated | writes program memory; p (0 to 3) is the 64-word page, address bits [7:6] select the engine, [5:0] the word in the page. A burst runs on through the pages of an engine and then into the next engine |
+| `0x6p` READ_IMEM | address, then 2 bytes per word | reads program memory back through the memory pipeline (below) |
+
+The levels of all FIFOs are in registers 0x06 and 0x07 (09), so a host reads one frame and then moves as many words as fit in one burst per engine.
 
 For PUSH and POP the low two bits of the command byte give the engine number e. Other command values do nothing and MISO stays 0. Every write strobe is combinational: it fires on the very clock that completes the low byte, while the address and data are still valid.
 

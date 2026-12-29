@@ -5,54 +5,76 @@ files: engine_props.sv work/pemu_engine_f.v ../../src/pemu_fifo.v ../../src/pemu
 ##   0:00:00  Checking cover reachability in step 1..
 ##   0:00:00  Checking cover reachability in step 2..
 ##   0:00:00  Checking cover reachability in step 3..
-##   0:00:00  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:35.5-35.20 ($engine_internal.vh:35$cover$856)
+##   0:00:00  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:63.5-63.19 ($engine_internal.vh:63$cover$1016)
+##   0:00:00  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1136)
 ##   0:00:00  Writing trace to VCD file: work/engine_cov.vcd
 ##   0:00:00  Checking cover reachability in step 3..
-##   0:00:00  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:44.59-44.85 ($engine_internal.vh:44$cover$975)
+##   0:00:00  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:57.5-57.30 ($engine_internal.vh:57$cover$999)
 ##   0:00:00  Writing trace to VCD file: work/engine_cov.vcd
 ##   0:00:00  Checking cover reachability in step 3..
-##   0:00:00  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:36.5-36.19 ($engine_internal.vh:36$cover$857)
+##   0:00:00  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:62.5-62.20 ($engine_internal.vh:62$cover$1015)
 ##   0:00:00  Writing trace to VCD file: work/engine_cov.vcd
 ##   0:00:00  Checking cover reachability in step 3..
-##   0:00:00  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:44.59-44.85 ($engine_internal.vh:44$cover$898)
-##   0:00:00  Writing trace to VCD file: work/engine_cov.vcd
-##   0:00:00  Checking cover reachability in step 3..
-##   0:00:00  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:44.59-44.85 ($engine_internal.vh:44$cover$961)
-##   0:00:00  Writing trace to VCD file: work/engine_cov.vcd
-##   0:00:00  Checking cover reachability in step 3..
-##   0:00:00  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:44.59-44.85 ($engine_internal.vh:44$cover$968)
-##   0:00:00  Writing trace to VCD file: work/engine_cov.vcd
-##   0:00:00  Checking cover reachability in step 3..
-##   0:00:00  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:44.59-44.85 ($engine_internal.vh:44$cover$954)
-##   0:00:00  Writing trace to VCD file: work/engine_cov.vcd
-##   0:00:00  Checking cover reachability in step 3..
-##   0:00:00  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:44.59-44.85 ($engine_internal.vh:44$cover$947)
-##   0:00:00  Writing trace to VCD file: work/engine_cov.vcd
-##   0:00:01  Checking cover reachability in step 3..
-##   0:00:01  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:44.59-44.85 ($engine_internal.vh:44$cover$905)
+##   0:00:01  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1059)
 ##   0:00:01  Writing trace to VCD file: work/engine_cov.vcd
 ##   0:00:01  Checking cover reachability in step 3..
-##   0:00:01  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:44.59-44.85 ($engine_internal.vh:44$cover$926)
+##   0:00:01  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1115)
 ##   0:00:01  Writing trace to VCD file: work/engine_cov.vcd
 ##   0:00:01  Checking cover reachability in step 3..
-##   0:00:01  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:44.59-44.85 ($engine_internal.vh:44$cover$933)
+##   0:00:01  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1129)
 ##   0:00:01  Writing trace to VCD file: work/engine_cov.vcd
 ##   0:00:01  Checking cover reachability in step 3..
-##   0:00:01  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:44.59-44.85 ($engine_internal.vh:44$cover$919)
+##   0:00:01  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1157)
 ##   0:00:01  Writing trace to VCD file: work/engine_cov.vcd
 ##   0:00:01  Checking cover reachability in step 3..
-##   0:00:01  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:44.59-44.85 ($engine_internal.vh:44$cover$940)
+##   0:00:01  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:59.5-59.70 ($engine_internal.vh:59$cover$1002)
 ##   0:00:01  Writing trace to VCD file: work/engine_cov.vcd
 ##   0:00:01  Checking cover reachability in step 3..
-##   0:00:01  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:44.59-44.85 ($engine_internal.vh:44$cover$912)
+##   0:00:01  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1087)
 ##   0:00:01  Writing trace to VCD file: work/engine_cov.vcd
-##   0:00:01  Checking cover reachability in step 3..
-##   0:00:01  Checking cover reachability in step 4..
-##   0:00:01  Reached cover statement in step 4 at engine_props.dut: engine_internal.vh:38.5-38.32 ($engine_internal.vh:38$cover$861)
-##   0:00:01  Writing trace to VCD file: work/engine_cov.vcd
-##   0:00:01  Checking cover reachability in step 4..
-##   0:00:02  Reached cover statement in step 4 at engine_props.dut: engine_internal.vh:37.5-37.40 ($engine_internal.vh:37$cover$858)
+##   0:00:02  Checking cover reachability in step 3..
+##   0:00:02  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1073)
 ##   0:00:02  Writing trace to VCD file: work/engine_cov.vcd
-##   0:00:02  Status: PASSED
+##   0:00:02  Checking cover reachability in step 3..
+##   0:00:02  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1101)
+##   0:00:02  Writing trace to VCD file: work/engine_cov.vcd
+##   0:00:02  Checking cover reachability in step 3..
+##   0:00:02  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1122)
+##   0:00:02  Writing trace to VCD file: work/engine_cov.vcd
+##   0:00:02  Checking cover reachability in step 3..
+##   0:00:02  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1143)
+##   0:00:02  Writing trace to VCD file: work/engine_cov.vcd
+##   0:00:02  Checking cover reachability in step 3..
+##   0:00:02  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1080)
+##   0:00:02  Writing trace to VCD file: work/engine_cov.vcd
+##   0:00:02  Checking cover reachability in step 3..
+##   0:00:02  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1066)
+##   0:00:02  Writing trace to VCD file: work/engine_cov.vcd
+##   0:00:02  Checking cover reachability in step 3..
+##   0:00:03  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1094)
+##   0:00:03  Writing trace to VCD file: work/engine_cov.vcd
+##   0:00:03  Checking cover reachability in step 3..
+##   0:00:03  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1108)
+##   0:00:03  Writing trace to VCD file: work/engine_cov.vcd
+##   0:00:03  Checking cover reachability in step 3..
+##   0:00:03  Reached cover statement in step 3 at engine_props.dut: engine_internal.vh:71.59-71.85 ($engine_internal.vh:71$cover$1150)
+##   0:00:03  Writing trace to VCD file: work/engine_cov.vcd
+##   0:00:03  Checking cover reachability in step 3..
+##   0:00:03  Checking cover reachability in step 4..
+##   0:00:03  Reached cover statement in step 4 at engine_props.dut: engine_internal.vh:64.5-64.51 ($engine_internal.vh:64$cover$1017)
+##   0:00:03  Writing trace to VCD file: work/engine_cov.vcd
+##   0:00:04  Checking cover reachability in step 4..
+##   0:00:04  Reached cover statement in step 4 at engine_props.dut: engine_internal.vh:61.5-61.38 ($engine_internal.vh:61$cover$1012)
+##   0:00:04  Writing trace to VCD file: work/engine_cov.vcd
+##   0:00:04  Checking cover reachability in step 4..
+##   0:00:04  Reached cover statement in step 4 at engine_props.dut: engine_internal.vh:58.5-58.20 ($engine_internal.vh:58$cover$1001)
+##   0:00:04  Writing trace to VCD file: work/engine_cov.vcd
+##   0:00:04  Checking cover reachability in step 4..
+##   0:00:04  Reached cover statement in step 4 at engine_props.dut: engine_internal.vh:65.5-65.32 ($engine_internal.vh:65$cover$1022)
+##   0:00:04  Writing trace to VCD file: work/engine_cov.vcd
+##   0:00:04  Checking cover reachability in step 4..
+##   0:00:04  Reached cover statement in step 4 at engine_props.dut: engine_internal.vh:60.5-60.38 ($engine_internal.vh:60$cover$1009)
+##   0:00:04  Writing trace to VCD file: work/engine_cov.vcd
+##   0:00:05  Status: PASSED
 exit: 0
-time: 4 s
+time: 9 s

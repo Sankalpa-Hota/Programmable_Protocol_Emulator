@@ -4,7 +4,7 @@ This document teaches every PEMU instruction, the timing model that makes progra
 
 ## What a PEMU program is
 
-A program is a list of up to 64 instructions of 16 bits in one engine's program memory. The engine runs one instruction per **tick**, and a tick comes every `CLKDIV + 1` system clocks. Each instruction can also move up to 3 pins at the same moment (**side-set**) and then wait a few extra ticks (**delay**). Because nothing else affects timing, the programmer can count exactly when every pin changes. Example: in `uart_tx`, `out pins, 1 [6]` puts one data bit on the TX pin and holds it for 7 ticks; the following `jmp` takes 1 tick, so every bit lasts exactly 8 ticks.
+A program is a list of up to 256 instructions of 16 bits in one engine's program memory. The engine runs one instruction per **tick**, and a tick comes every `CLKDIV + 1` system clocks. Each instruction can also move up to 3 pins at the same moment (**side-set**) and then wait a few extra ticks (**delay**). Because nothing else affects timing, the programmer can count exactly when every pin changes. Example: in `uart_tx`, `out pins, 1 [6]` puts one data bit on the TX pin and holds it for 7 ticks; the following `jmp` takes 1 tick, so every bit lasts exactly 8 ticks.
 
 ## Encoding
 
@@ -12,13 +12,13 @@ Every instruction is 16 bits:
 
 | Bits | Field | Meaning |
 |---|---|---|
-| 15-12 | `OP` | opcode (0 to 9 and 11 used, 10 is NOP, 12 to 15 reserved and executed as NOP) |
+| 15-12 | `OP` | opcode (0 to 9 and 11 to 14 used, 10 is NOP, 15 reserved and executed as NOP) |
 | 11-9 | `DS` | delay / side-set field, split by `SIDE_COUNT` |
 | 8-0 | `ARG` | opcode-specific argument |
 
 | OP | Name | ARG layout |
 |---|---|---|
-| 0 | `JMP cond, addr` | [8:6] cond, [5:0] addr |
+| 0 | `JMP cond, addr` | [8:6] cond, [5:0] addr in the same 64-word page |
 | 1 | `WAIT pol, src, idx` | [8] pol, [7:6] src, [3:0] idx |
 | 2 | `IN src, n` | [8:6] src, [3:0] n - 1 |
 | 3 | `OUT dst, n` | [8:6] dst, [3:0] n - 1 |
@@ -28,7 +28,10 @@ Every instruction is 16 bits:
 | 7 | `SET dst, data` | [8:6] dst, [5:0] data |
 | 8 | `LDI reg, imm` | [8] 0 = X, 1 = Y; [7:0] imm |
 | 9 | `MARK` | none |
-| 11 | `MEM mode` | [7:6] mode: 0 read, 1 write, 2 seek, 3 tell; [5:0] seek address |
+| 11 | `MEM mode` | [8] 0 = partner's memory, 1 = own memory; [7:6] mode: 0 read, 1 write, 2 seek, 3 tell, or seek X with [0] = 1; [5:0] seek address |
+| 12 | `JMP addr`, `CALL addr` | [8] 0 = jump, 1 = call; [7:0] any address |
+| 13 | `ADD SUB AND OR XOR CMP SHR TST` | [8:6] operation, [5] 0 = X, 1 = Y, [4] 1 = constant; [3:0] constant or MOV source |
+| 14 | `RET`, `JMP cond, addr` | [8:6] cond (0 = RET), [5:0] addr in the same page |
 
 ### The DS field: side-set and delay
 
@@ -51,7 +54,7 @@ All pin numbers wrap modulo 16. "Completes" means the instruction finishes this 
 
 ### JMP cond, addr (OP 0)
 
-Jumps to `addr` if the condition holds, else goes to the next instruction. Always completes.
+Jumps to `addr` if the condition holds, else goes to the next instruction. Always completes. The six address bits select a word in the 64-word page that holds the jump; opcodes 12 and 14 below reach further and test more. The assembler picks the opcode.
 
 | cond | Syntax | Jump when | Side effect |
 |---|---|---|---|
@@ -155,9 +158,12 @@ Writes a 6-bit constant.
 | 1 `x`, 2 `y` | register = data (zero-extended) |
 | 3 `event` | data bit 0 arms (1) or disarms (0) the pin-event vector |
 | 4 `pindirs` | `SET_COUNT` directions from `SET_BASE` |
-| 5 to 7 | nothing |
+| 5 `tick` | tick source: 0 `div` (the divider), 1 `rise`, 2 `fall`, 3 `both` edges of `JMP_PIN` |
+| 6, 7 | nothing |
 
-**Pin-event vector:** when `EV_EN` is set and the vector is armed, a change of pin `EV_PIN` to level `EV_POL` makes the engine jump to `EV_PC` on that clock, from any state (waits, delays, stalls). Partial ISR bits are dropped and both line coders restart; registers, OSR and FIFOs are kept. It is one-shot: the handler re-arms it with `set event, 1`. Restart arms it. Details in 03 Engine microarchitecture.
+**Ticks from a clock wire:** after `set tick, both` the engine runs one instruction per edge of `JMP_PIN`, so a loop of one `in` and one `out` follows a clock made by another device (`flex/programs/spi_device_cpha0.pasm`: an SPI device at 5 Mbit/s in 6 words). Restart, a pin event and a time-out event go back to the divider.
+
+**Pin-event vector:** when `EV_EN` is set and the vector is armed, a change of pin `EV_PIN` to level `EV_POL` makes the engine jump to `EV_PC` on that clock, from any state (waits, delays, stalls). Partial ISR bits are dropped and both line coders restart; registers, OSR and FIFOs are kept. It is one-shot: the handler re-arms it with `set event, 1`. Restart arms it. `EV_SRC` can choose another cause: a time-out (the timer has reached Y, and Y is not 0), a broken bit-stuffing rule on the received line (an HDLC flag or a CAN error; the bit timing continues), or a pin change or time-out, whichever comes first. Details in 03 Engine microarchitecture.
 
 **Line coder:** `SET pins` waits until the serializer is empty, then writes directly, like `MOV pins`.
 
@@ -165,18 +171,54 @@ Writes a 6-bit constant.
 
 `ldi x, 200` loads an 8-bit constant, zero-extended. `mark` restarts the cycle timer: it loads 1, so `in timer, 16` executed k clocks later reads k. The timer counts system clocks (not ticks) while the engine is enabled and stops at 0xFFFF. `nop` assembles to opcode 10.
 
-### MEM mode (OP 11): packet buffer
+### MEM mode (OP 11): packet buffer and own memory
 
-Engine e can use the 64 x 16 program memory of its partner engine e^1 (0 with 1, 2 with 3) as a data buffer while the partner is stopped. The engine keeps a 6-bit pointer.
+An engine can keep data in two places: in the 256 x 16 memory of its partner engine e^1 (0 with 1, 2 with 3) while the partner is stopped, or, with `own`, in its own program memory while it runs. One 8-bit pointer serves both.
 
 | Syntax | Effect | Stalls while |
 |---|---|---|
 | `mem read` | OSR = word at the pointer (OSR count 0, full); pointer + 1 | the word is not yet valid: the memory is not lent, or the pointer moved in the last two clocks |
 | `mem write` | word at the pointer = ISR; ISR and its count cleared; pointer + 1 | the memory is not lent this clock |
+| `mem read own`, `mem write own` | the same on the engine's own memory | never |
 | `mem seek n` | pointer = n (0 to 63) | never |
+| `mem seek n own` | pointer = 192 + n: the last 64 words, where programs keep their data | never |
+| `mem seek x` | pointer = the low 8 bits of X | never |
 | `mem tell` | X = pointer | never |
 
-The first MEM instruction after a restart asks for the memory; lending starts on the next clock if the partner is stopped and the host is not using that memory. A read needs the pointer to be stable for two clocks: one for the SRAM read and one for the capture register that carries the word to the engine (08 explains why the register is there). At 4 or more clocks per bit this costs no line time. The pointer wraps from 63 to 0, so a full buffer of 64 words reports a count of 0 with `mem tell`. The host fills or reads the buffer with WRITE_IMEM and READ_IMEM addressed to the partner, before or after the engine uses it.
+**Partner memory.** The first `mem` instruction without `own` after a restart asks for the memory; lending starts on the next clock if the partner is stopped and the host is not using that memory. A read needs the pointer to be stable for two clocks: one for the SRAM read and one for the capture register that carries the word to the engine (08 explains why the register is there). At 4 or more clocks per bit this costs no line time. The pointer wraps from 255 to 0. The host fills or reads the buffer with WRITE_IMEM and READ_IMEM addressed to the partner, before or after the engine uses it.
+
+**Own memory.** The memory has one port, so an access takes the place of an instruction read. The engine reads its next instruction in the following clock; at one tick per clock (`CLKDIV = 0`) the next instruction therefore starts one clock later, and at any slower tick rate the access is free. A program can hold tables, received bytes and small register files this way, with no second engine: the I2C device in `flex/programs/i2c_device.pasm` keeps its 16 registers there. Nothing stops a program from writing over its own instructions.
+
+### JMP and CALL to any address (OP 12), RET and more conditions (OP 14)
+
+| Syntax | Effect |
+|---|---|
+| `jmp label` | to any of the 256 words; the assembler uses this form when the label is in another page |
+| `call label` | the same, and the address of the next instruction is kept in one link register |
+| `ret` | continue after the last `call` |
+| `jmp c, label`, `jmp !c, label` | the flag of the arithmetic instructions is 1, or 0 |
+| `jmp !pin, label` | `JMP_PIN` is low |
+| `jmp txempty, label`, `jmp rxfull, label` | the host has sent nothing, or the RX FIFO has no room |
+| `jmp !isr, label` | the ISR holds no bits |
+
+There is one link register, so a subroutine cannot call another one. A jump with a condition stays in its 64-word page; the assembler reports an error otherwise.
+
+### Arithmetic (OP 13)
+
+`add x, 1` or `sub y, isr`: the first operand is X or Y and takes the result; the second is a constant from 0 to 15 or any `mov` source.
+
+| Operation | Result | Flag |
+|---|---|---|
+| `add` | X + v | carry out |
+| `sub` | X - v | 1 if X was less than v |
+| `cmp` | not written | 1 if X is less than v |
+| `and`, `or`, `xor` | bitwise | unchanged |
+| `shr` | v / 2 | the bit shifted out |
+| `tst` | not written | 1 if X and v have a 1 in common |
+
+### Reading the shared flags
+
+`mov x, irq` copies the eight shared flags without waiting and without clearing them, so one loop can watch several flags. `wait 1 irq n` remains the fastest way to wait for one.
 
 ## Timing model
 
@@ -223,13 +265,15 @@ The same rule on the RTL, from `docs/waves`: a four-instruction loop with one si
 | `.program name` | program name |
 | `.side_set n` | `SIDE_COUNT` (0 to 3); then **every** instruction needs `side v` |
 | `.define NAME value` | named constant |
-| `.origin n` | load address (default 0); the program must fit below 64 |
+| `.origin n` | load address (default 0); the program must fit in 256 words |
+| `.word value` | a data word at this place |
+| `.data` | go on at word 192, where `mem seek 0 own` points |
 | `.wrap_target` / `.wrap` | `WRAP_BOTTOM` is the next instruction / `WRAP_TOP` is the previous one (defaults: origin and the last instruction) |
 | `side v` | side-set value, after the operands |
 | `[n]` | delay, at the very end of the line |
 | numbers | decimal, `0x..`, `0b..`, or a define or label |
 
-Mnemonics: `jmp [cond,] target`, `wait pol src idx` (for example `wait 1 edge 1`), `in src, n`, `out dst, n`, `push [iffull] [block or noblock]`, `pull [ifempty] [block or noblock]` (block is the default), `mov dst, src` with `~` or `::` before the source, `irq set|clear|wait n`, `set dst, value`, `ldi x|y, value`, `mark`, `nop`. Values out of range are errors that name the source line.
+Mnemonics: `jmp [cond,] target`, `wait pol src idx` (for example `wait 1 edge 1`), `in src, n`, `out dst, n`, `push [iffull] [block or noblock]`, `pull [ifempty] [block or noblock]` (block is the default), `mov dst, src` with `~` or `::` before the source, `irq set|clear|wait n`, `set dst, value`, `ldi x|y, value`, `mark`, `nop`, `mem ...`, `call`, `ret`, `add|sub|and|or|xor|cmp|shr|tst x|y, value`. Values out of range are errors that name the source line.
 
 The assembler sets only the program, the wrap points and `SIDE_COUNT`. Pin bases, shift settings, `OWN` and `CLKDIV` are written by the host (`tb/common/chip.py` `load()` shows the order).
 
@@ -352,11 +396,12 @@ Inside a byte SCK has a clean 4-tick period (2 low, 2 high); between bytes SCK s
 
 | Choice | Alternatives and why not |
 |---|---|
-| 16-bit instructions | 32 bits would double program memory (the SRAM macro is 64 x 16) for fields no protocol needed; 8 bits cannot hold an opcode, a pin index and a delay. |
-| 4-bit opcode, 11 used | 3 bits would not fit LDI and MARK, which make loop counts and timing measurement single instructions. The spare codes run as NOP, which let MEM be added as opcode 11 without breaking old programs. |
+| 16-bit instructions | 32 bits would double program memory (the SRAM macro is 256 x 16) for fields no protocol needed; 8 bits cannot hold an opcode, a pin index and a delay. |
+| 4-bit opcode, 14 used | 3 bits would not fit LDI and MARK, which make loop counts and timing measurement single instructions. The spare codes ran as NOP, which let MEM and later the far jumps, arithmetic and extra conditions be added without changing one word of the older programs. |
 | 3-bit DS field split by `SIDE_COUNT` | A fixed split wastes bits: an SPI program spends them on a clock pin, a UART program on delays. A separate delay instruction would cost a tick and a word per bit. |
 | One tick per instruction, no pipeline hazards | Exact timing by construction; a CPU-style pipeline would make timing depend on branches. |
 | Stall instead of polling | `pull block`, `wait` and full FIFOs cost no loop instructions and keep the next edge exact. |
+| Arithmetic, calls and data in the own memory | Added after 12 probe protocols and several device roles showed what a program could not do on the chip (`flex/FINDINGS.md`): compare, average and look up without the host. |
 | Edge waits, timer, CRC, event vector in the ISA | Common protocol needs (device clocks, auto-baud, checksums, frame abort) without long software loops. |
 
 The full comparison with the RP2040 PIO and TI PRU is in 12 Design decisions.

@@ -2,38 +2,42 @@
 
 ## What it is
 
-Each of the four engines has its own **program memory** of 64 words of 16 bits: one word per instruction. The host writes a program into it over SPI while the engine is stopped; the engine then reads one instruction from it every clock while it runs.
+Each of the four engines has its own **program memory** of 256 words of 16 bits: one word per instruction. The host writes a program into it over SPI while the engine is stopped; the engine then reads one instruction from it every clock while it runs.
 
-The memories are not built from flip-flops. Each one is a hard **SRAM macro** from the IHP open PDK, `RM_IHPSG13_1P_64x16_c2`: a ready-made, pre-drawn block of memory cells with its own address decoder and sense amplifiers, placed on the chip as one rectangle. The four macros are the instances `imem0.u_sram` to `imem3.u_sram` in `src/project.v`, each wrapped by `src/pemu_imem.v`.
+The memories are not built from flip-flops. Each one is a hard **SRAM macro** from the IHP open PDK, `RM_IHPSG13_1P_256x16_c2_bm_bist`: a ready-made, pre-drawn block of memory cells with its own address decoder and sense amplifiers, placed on the chip as one rectangle. The four macros are the instances `imem0.u_sram` to `imem3.u_sram` in `src/project.v`, each wrapped by `src/pemu_imem.v`.
 
 Example: the program `loop: out pins, 8` / `jmp loop` is two words, 0x3007 at address 0 and 0x0000 at address 1 of engine 0. The host sends `50 00 30 07 00 00` (WRITE_IMEM, address 0, two words), then restarts and enables the engine.
 
 ## Where it sits
 
 ```pins
-block: pemu_imem (x4) | src/pemu_imem.v · RM_IHPSG13_1P_64x16_c2 · 236.8 x 64.36 um
-in: A_ADDR[5:0] | engine fetch_pc, or the host address when the engine is stopped | word to read or write
+block: pemu_imem (x4) | src/pemu_imem.v · RM_IHPSG13_1P_256x16_c2_bm_bist · 236.8 x 118.78 um
+in: A_ADDR[7:0] | engine fetch_pc, or the host address when the engine is stopped | word to read or write
 in: A_DIN[15:0], A_WEN | host interface (WRITE_IMEM) | instruction to store
 in: A_CLK | chip clock | every access is synchronous
 out: A_DOUT[15:0] | engine instr input, and the host interface (READ_IMEM) | the word at the address of the previous clock
 ```
 
 ```hflow
-Host SPI | WRITE_IMEM, READ_IMEM -address bits 7:6 = engine-> Address select | host or engine | you -A_ADDR-> SRAM n | 64 x 16 -A_DOUT-> Engine n | instr
+Host SPI | WRITE_IMEM, READ_IMEM -address bits 7:6 = engine-> Address select | host or engine | you -A_ADDR-> SRAM n | 256 x 16 -A_DOUT-> Engine n | instr
 ```
 
 ## The macro
 
 | Property | Value |
 |---|---|
-| Cell | `RM_IHPSG13_1P_64x16_c2` (IHP SG13 CMOS5L SRAM library) |
-| Size | 64 words x 16 bits, 236.8 x 64.36 um, about 15,240 um^2 |
-| Ports | one port: `A_CLK`, `A_MEN` (enable), `A_WEN` (write), `A_REN` (read), `A_ADDR[5:0]`, `A_DIN[15:0]`, `A_DOUT[15:0]`, `A_DLY` |
+| Cell | `RM_IHPSG13_1P_256x16_c2_bm_bist` (IHP SG13 CMOS5L SRAM library) |
+| Size | 256 words x 16 bits, 236.8 x 118.78 um, about 28,130 um^2 |
+| Ports | one port: `A_CLK`, `A_MEN` (enable), `A_WEN` (write), `A_REN` (read), `A_ADDR[7:0]`, `A_DIN[15:0]`, `A_DOUT[15:0]`, `A_DLY`; plus a write mask (all bits on) and a self-test port (tied off) |
 | Read | synchronous: the address is captured at a rising clock edge, the word appears on `A_DOUT` after that edge and stays there until the next access |
 | Write | at the clock edge with `A_WEN = 1`; with `A_REN = 1` too, the written word also appears on `A_DOUT` (write-through) |
 | PEMU ties | `A_MEN = 1`, `A_REN = 1`, `A_DLY = 1` (the IHP model requires `A_DLY` high) |
 
 Because `A_REN` is tied to 1, every macro reads its addressed word on every clock. The macro's exact clock-to-output delay comes from the PDK timing libraries (typical, fast and slow corners, listed in `src/config.json`) and is checked by static timing in the flow. For simulation, the IHP behavioural model is used unchanged (`test/models/`, compiled with `-DFUNCTIONAL`); for synthesis and linting `src/sram_bb.v` declares the macro as a black box.
+
+## From 64 to 256 words
+
+The first complete chip used the 64 x 16 macro. Four times the words cost only 1.85 times the area (28,127 against 15,240 um^2), because the decoder, sense amplifiers and port are there once either way. The larger macro has the same width, 236.8 um, and the same positions of its power stripes, so the floorplan and the power connection stayed as they were; the four macros take 51,500 um^2 more of the die in total. What it buys: a USB device, or an I2C device with a register file, fits in one or two engines and answers without the host.
 
 ## Why an SRAM macro (the measured case)
 
@@ -133,7 +137,7 @@ Otherwise the output register still holds the word that is needed, so no read is
 
 ### Lending: the partner engine's packet buffer
 
-Engines are paired, 0 with 1 and 2 with 3. While engine n is stopped and the host is not using its memory, engine n^1 may use it as a 128-byte buffer with the MEM instructions (02). `lend[n]` switches the SRAM address to the borrower's pointer and the write enable to the borrower's MEM WRITE. Lending starts only after the borrower has tried a MEM instruction, so programs that never use the buffer see the original behaviour.
+Engines are paired, 0 with 1 and 2 with 3. While engine n is stopped and the host is not using its memory, engine n^1 may use it as a 512-byte buffer with the MEM instructions (02). `lend[n]` switches the SRAM address to the borrower's pointer and the write enable to the borrower's MEM WRITE. Lending starts only after the borrower has tried a MEM instruction, so programs that never use the buffer see the original behaviour.
 
 | Rule | Why |
 |---|---|
@@ -141,11 +145,15 @@ Engines are paired, 0 with 1 and 2 with 3. While engine n is stopped and the hos
 | an engine whose memory was lent last clock waits one clock after it is enabled (`en_run`) | its memory output is a buffer word, not its instruction; the one-clock wait lets the restore read happen |
 | the buffer word reaches the borrower through a capture register (`g_bcap`, clocked only while lent) | the first version took it straight off the owner's instruction bus. In place and route the extra long branch to the other engine made the tool add a max-capacitance buffer and a long-wire buffer on the owner's critical fetch path, 0.55 ns together (14). The register costs one clock of read latency, which the MEM READ handshake absorbs (03). |
 
-This was chosen over FIFO chaining and a faster host link because it is the only option that holds a full minimum Ethernet frame (128 bytes against the 72 needed on the wire) and it adds no storage (19).
+This was chosen over FIFO chaining and a faster host link because it was the only option that holds a full minimum Ethernet frame (72 bytes on the wire) and it adds no storage (19).
+
+### An engine's own memory as data
+
+`mem read own` and `mem write own` use the engine's own memory while it runs. In that clock `fetch_pc` carries the data pointer instead of the next instruction address (`own_acc`), and `own_we` writes. In the next clock `mbusy` keeps the engine from running the word on the memory output, a read captures that word in the OSR, and the memory reads the instruction at the PC again. So no second port and no extra memory are needed, and the cost is one clock, which a tick of two or more clocks hides. The formal checks (`formal/07_engine`) prove that the word is never run as an instruction and that the access never meets the host or a borrower (`formal/03_packet_buffer`).
 
 ### The flip-flop fallback
 
-`src/pemu_imem.v` contains a second implementation, selected with the define `PEMU_IMEM_FLOPS`: a 64 x 16 flip-flop array with a registered output and the same write-through behaviour, so the timing seen by the engine and the host is identical. It is used if the macro causes trouble in the flow, and for quick simulations without the PDK model. Its cost is large: four memories need 4,096 storage flip-flops, about 200,000 um^2 at 49 um^2 per flop in this library, plus four 64-to-1 read multiplexers. That still fits in the die, but it adds well over half of today's standard-cell area and more routing pressure.
+`src/pemu_imem.v` contains a second implementation, selected with the define `PEMU_IMEM_FLOPS`: a 256 x 16 flip-flop array with a registered output and the same write-through behaviour, so the timing seen by the engine and the host is identical. It is used if the macro causes trouble in the flow, and for quick simulations without the PDK model. Its cost is large: four memories need 16,384 storage flip-flops, about 800,000 um^2 at 49 um^2 per flop in this library, plus the read multiplexers. That does not fit on the die next to the logic, so it is for simulation only.
 
 ## Physical placement on the 8 x 4 die
 
@@ -166,7 +174,7 @@ while x < 1724.16:
     x += 44.96
 box(0, 0, W, H, lw=1.6)
 for n, mx in enumerate((3.36, 273.12, 542.88, 812.64)):
-    box(mx * k, 3.78 * k, (mx + 236.8) * k, (3.78 + 64.36) * k, color='#1f4e8c', lw=1.6)
+    box(mx * k, 3.78 * k, (mx + 236.8) * k, (3.78 + 118.78) * k, color='#1f4e8c', lw=1.6)
 for p in range(27):
     px = (29.8 + p * 6.2) * k
     d += elm.Line(lw=1.0).at((px, H)).to((px, H - 0.15))
@@ -177,8 +185,8 @@ d += elm.Label().at((191 * k + 1.6, H + 0.35)).label('I/O pins: top edge, x 29 t
 plate(0.5 * W, 0.55 * H, 4.9)
 d += elm.Label().at((0.5 * W, 0.55 * H)).label('standard cells: 4 engine slices, host SPI, crossbar', fontsize=10)
 for n, mx in enumerate((3.36, 273.12, 542.88, 812.64)):
-    d += elm.Rect(corner1=((mx + 118.4) * k - 0.42, (3.78 + 64.36) * k + 0.14), corner2=((mx + 118.4) * k + 0.42, (3.78 + 64.36) * k + 0.46), fill='white').at((0, 0)).theta(0).color('white')
-    d += elm.Label().at(((mx + 118.4) * k, (3.78 + 64.36) * k + 0.3)).label('imem%d' % n, fontsize=10)
+    d += elm.Rect(corner1=((mx + 118.4) * k - 0.42, (3.78 + 118.78) * k + 0.14), corner2=((mx + 118.4) * k + 0.42, (3.78 + 118.78) * k + 0.46), fill='white').at((0, 0)).theta(0).color('white')
+    d += elm.Label().at(((mx + 118.4) * k, (3.78 + 118.78) * k + 0.3)).label('imem%d' % n, fontsize=10)
 d += elm.Label().at((0.5 * W, -0.35)).label('1724.16 x 710.64 um; thin vertical lines: Metal4 power stripes', fontsize=10)
 ```
 

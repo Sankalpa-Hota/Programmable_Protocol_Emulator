@@ -14,9 +14,9 @@ files: stubs.v work/project_f.v ../../src/pemu_sync.v ../../src/pemu_imem.v ../.
 ##   0:00:00  Checking assumptions in step 5..
 ##   0:00:00  Checking assertions in step 5..
 ##   0:00:00  Checking assumptions in step 6..
-##   0:00:00  Checking assertions in step 6..
-##   0:00:00  Checking assumptions in step 7..
-##   0:00:00  Checking assertions in step 7..
-##   0:00:01  Status: PASSED
+##   0:00:01  Checking assertions in step 6..
+##   0:00:01  Checking assumptions in step 7..
+##   0:00:01  Checking assertions in step 7..
+##   0:00:02  Status: PASSED
 exit: 0
-time: 3 s
+time: 6 s
