@@ -209,6 +209,12 @@ The parameterised RTL with the I8 fix (branch `param`) then failed the slow corn
 | 23 | Clock-tree level balancing off (final design) | fewer clock buffers in front of the SRAMs | same 2,021 hold endpoints and Metal3 overflow as with balancing: the overflow came from the design | no |
 | 24 | Global-route derate 0.2 (final design) | more Metal3 tracks | removed the overflow, setup violation in the slow corner | only with 25 |
 | 25 | Placement density 40 (final design) | spread the Metal3 hot spots | passes with the derate at 0.2 | yes |
+| 26 | Engines synthesized one by one, flattened afterwards (256-word memories) | the merged address decoders of the four engines had 1 to 1.7 mm wires | 86 overflows gone, 50 MHz met (13, PD8) | yes |
+| 27 | Global-route derate 0.15 instead of 26, and with it | even more Metal3 tracks | routes, but less hold slack | no |
+| 28 | Wire capacitance fitted to our own routed chip | the estimate before routing was 1.9 times too low | slew violations 1,605 to 17, slow-corner setup +0.9 ns (13, PD10) | yes |
+| 29 | Hold target 0.3 instead of 0.2 ns before routing | one path missed hold after 28 | same path still missing, 1,470 more hold buffers | no |
+| 30 | Hold repair after global routing, target 0.35 ns | the clock trunk to the memories gets its real length only there | hold met in every corner (13, PD11); 9 no longer holds for this design | yes |
+| 31 | 0.75 instead of 1 ns slew limit | input slopes of the memories | worst memory input 0.97 to 0.83 ns, setup +0.4 ns, 2% more cell area | yes |
 
 ## 8. What we learned
 

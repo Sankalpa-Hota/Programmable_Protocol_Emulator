@@ -36,6 +36,10 @@ Two words used below: the **reference model** (`sw/pemu/iss.py`) is a Python mod
 | PD5 | floorplan experiment (engine fences) | runs 12 and 13; `scripts/placement_analysis.py` | Fences switched off; run 8 floorplan kept; decisions now made from cut-line, RUDY and connectivity analysis before a run |
 | PD6 | packet buffer, top level | `eth-pbuf` build, slow-corner timing report | Capture register for buffer data |
 | PD7 | final design, global routing | three `ppa-v2` builds, global-routing log and RUDY | Placement density 40 and routing derate 0.2 |
+| PD8 | larger engines, global routing | `gds` job, overflow map | Every engine synthesized on its own, flattened afterwards |
+| PD9 | power grid check at the memories | `gds` job after the flow update | Copy of the macro LEF without its empty Metal4 boxes; the check stays on |
+| PD10 | wire estimates before routing | slew violations of the routed chip | Wire capacitance fitted to our own routed chip |
+| PD11 | hold in the fast corner | sign-off timing of the trial layouts | Hold repair also after global routing, with a target that covers the corners |
 | T1 | planted-bug runner | reading a bug log | Runner requires a real run and a real failure |
 | T2 | `tb/03_engine` stimulus | planted bug `BUG_OSRE_COND` MISSED | Boundary coverage bin and `test_osre_loop` |
 | T3 | `test_osre_loop` expectation | RTL and model agreed | Expectation corrected |
