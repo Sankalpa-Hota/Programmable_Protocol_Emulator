@@ -133,6 +133,7 @@ module tt_um_pemu_protocol_emulator #(
   wire [7:0]  e_iclr  [0:NE-1];
   wire [15:0] e_rdata [0:NE-1];
   wire [NE-1:0] e_stall;
+  wire [15:0] tx_level, rx_level;       // words in each engine's FIFOs, 4 bits per engine
   // packet buffer: engine g may borrow the program memory of its partner g^1 (0 with 1, 2 with 3)
   wire [7:0]  e_baddr  [0:NE-1];
   wire [15:0] e_bwdata [0:NE-1];
@@ -194,6 +195,7 @@ module tt_um_pemu_protocol_emulator #(
           .pins_in(pins), .pins_out(e_pout[g]), .pins_dir(e_pdir[g]), .own(e_own[g]),
           .irq_in(irq), .irq_set(e_iset[g]), .irq_clr(e_iclr[g]),
           .tx_push(tx_push[g]), .tx_wdata(tx_wdata), .tx_full(tx_full[g]),
+          .tx_level(tx_level[g*4 +: 4]), .rx_level(rx_level[g*4 +: 4]),
           .rx_pop(rx_pop[g]), .rx_rdata(rx_rdata[g*16 +: 16]), .rx_empty(rx_empty[g]),
           .stalled(e_stall[g])
       );
@@ -205,7 +207,8 @@ module tt_um_pemu_protocol_emulator #(
       assign e_baddr[g] = 8'd0;   assign e_bwdata[g] = 16'd0;
       assign e_bwe[g]   = 1'b0;   assign e_bact[g]  = 1'b0;   assign e_brd[g] = 1'b0;
       assign tx_full[g] = 1'b1;   assign rx_empty[g] = 1'b1;  assign rx_rdata[g*16 +: 16] = 16'd0;
-      assign e_stall[g] = 1'b0;   assign e_owe[g]   = 1'b0;   assign e_oacc[g] = 1'b0;
+      assign e_stall[g] = 1'b0;   assign tx_level[g*4 +: 4] = 4'd0;  assign rx_level[g*4 +: 4] = 4'd0;
+      assign e_owe[g]   = 1'b0;   assign e_oacc[g] = 1'b0;
     end
   endgenerate
 
@@ -300,6 +303,8 @@ module tt_um_pemu_protocol_emulator #(
       8'h03:   reg_rdata = {3'd0, host_err, e_stall, ~rx_empty, tx_full};
       8'h04:   reg_rdata = 16'h5045;
       8'h05:   reg_rdata = pins;
+      8'h06:   reg_rdata = tx_level;
+      8'h07:   reg_rdata = rx_level;
       default: reg_rdata = reg_eng ? e_rdata[rsel[1:0]] : 16'd0;
     endcase
   end

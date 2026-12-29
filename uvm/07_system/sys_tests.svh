@@ -578,7 +578,7 @@ class test_eth10_tx_buf extends sys_base;
     foreach (frames[i]) begin
       iq words = '{16'h5555, 16'h5555, 16'h5555, 16'hD555}, w2 = to_words(frames[i]); int n0 = mon.nfr;
       foreach (w2[k]) words.push_back(w2[k]);
-      h.write_imem(1 << 6, words);
+      h.write_imem(1 << 8, words);
       h.push(0, '{words.size() - 1});
       wait_ns(words.size() * 16 * 100 + 5000);
       check_int({bnames[i], ": frames decoded"}, mon.nfr - n0, 1);
@@ -607,7 +607,7 @@ class eth_rx_base extends sys_base;
     frame.delete(); pre_ok = 0;
     h.pop_wait(eng, 1, n);
     if (n.size() == 0) return;
-    h.read_imem((eng ^ 1) << 6, n[0] ? n[0] : 64, words);
+    h.read_imem((eng ^ 1) << 8, n[0], words);
     foreach (words[k]) begin raw.push_back(words[k] & 8'hFF); raw.push_back(words[k] >> 8); end
     pre_ok = (raw.size() >= 8 && raw[0:7] == preamble());
     if (!pre_ok) return;
@@ -698,7 +698,7 @@ class test_eth10_loopback extends eth_rx_base;
     frame = eth_frame("[2,0,0,0,0,2]", "[2,0,0,0,0,1]", 16'h0800, "[(k * 5 + 9) & 0xFF for k in range(60)]");
     foreach (frame[k]) data.push_back(frame[k]);
     words = to_words(data);
-    h.write_imem(1 << 6, words);
+    h.write_imem(1 << 8, words);
     h.push(0, '{words.size() - 1});
     rx_frame(2, got, pre);
     check_q("frame received by engine 2", got, frame);

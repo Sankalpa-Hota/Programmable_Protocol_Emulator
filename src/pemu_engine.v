@@ -78,6 +78,8 @@ module pemu_engine #(
     input  wire        tx_push,
     input  wire [15:0] tx_wdata,
     output wire        tx_full,
+    output wire [3:0]  tx_level,     // words waiting in each FIFO
+    output wire [3:0]  rx_level,
     input  wire        rx_pop,
     output wire [15:0] rx_rdata,
     output wire        rx_empty,
@@ -222,14 +224,14 @@ module pemu_engine #(
       .clk(clk), .rst_n(rst_n), .clear(fifo_clear),
       .push(tx_push), .din(tx_wdata),
       .pop(tx_pop_eng), .dout(tx_head),
-      .full(tx_full), .empty(tx_empty)
+      .full(tx_full), .empty(tx_empty), .level(tx_level)
   );
 
   pemu_fifo #(.DEPTH(FIFO_DEPTH)) u_rxf (
       .clk(clk), .rst_n(rst_n), .clear(fifo_clear),
       .push(rx_push_eng), .din(rx_wdata_eng),
       .pop(rx_pop), .dout(rx_rdata),
-      .full(rx_full), .empty(rx_empty)
+      .full(rx_full), .empty(rx_empty), .level(rx_level)
   );
 
   // ------------------------------------------------------------------

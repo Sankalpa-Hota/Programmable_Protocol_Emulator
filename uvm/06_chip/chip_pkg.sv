@@ -70,7 +70,9 @@ package chip_pkg;
   // ---------------- engine configuration (Config in sw/pemu/iss.py) ----------------
   class chip_cfg extends uvm_object;
     rand bit [15:0] clkdiv;
-    rand bit [5:0]  wrap_top, wrap_bot, start, ev_pc;
+    rand bit [7:0]  wrap_top, wrap_bot, start, ev_pc;
+    rand bit [1:0]  ev_src;
+    rand bit        tmr_tick, rel_start;
     rand bit [3:0]  clkfrac, out_base, set_base, side_base, in_base, jmp_pin, ev_pin, pull_thresh, push_thresh;
     rand bit [4:0]  out_count;
     rand bit [2:0]  set_count, stuff_n;
@@ -95,9 +97,9 @@ package chip_pkg;
     }
     function void regs(output bit [15:0] r[11], output bit [15:0] ev);
       r[0] = clkdiv;
-      r[1] = {2'b0, wrap_top, 2'b0, wrap_bot};
-      r[2] = {4'b0, clkfrac, 2'b0, start};
-      r[3] = {7'b0, out_count, out_base};
+      r[1] = {wrap_top, wrap_bot};
+      r[2] = {1'b0, tmr_tick, 2'b0, clkfrac, start};
+      r[3] = {5'b0, rel_start, 1'b0, out_count, out_base};
       r[4] = {rx_code, rx_sync, stuff_any, stuff_n, tx_diff, tx_mode, 1'b0, set_count, set_base};
       r[5] = {8'b0, rx_nrzi, side_dir, side_count, side_base};
       r[6] = {8'b0, jmp_pin, in_base};
@@ -105,7 +107,7 @@ package chip_pkg;
       r[8] = own;
       r[9] = poly[15:0];
       r[10] = poly[31:16];
-      ev = {ev_en, ev_pol, 2'b0, ev_pin, 2'b0, ev_pc};
+      ev = {ev_en, ev_pol, ev_src, ev_pin, ev_pc};
     endfunction
   endclass
 
@@ -142,13 +144,13 @@ package chip_pkg;
     task rd1(int addr, output bit [15:0] v); bit [15:0] q[$]; rd(addr, 1, q); v = q[0]; endtask
     task write_imem(int addr, bit [15:0] words[$]);
       byte unsigned tx[$], rx[$];
-      tx.push_back(8'h50); tx.push_back(8'(addr));
+      tx.push_back(8'h50 | 8'((addr >> 6) & 3)); tx.push_back(8'(((addr >> 2) & 192) | (addr & 63)));
       foreach (words[k]) begin tx.push_back(words[k][15:8]); tx.push_back(words[k][7:0]); end
       xfer(tx, rx);
     endtask
     task read_imem(int addr, int n, output bit [15:0] vals[$]);
       byte unsigned tx[$], rx[$];
-      tx.push_back(8'h60); tx.push_back(8'(addr));
+      tx.push_back(8'h60 | 8'((addr >> 6) & 3)); tx.push_back(8'(((addr >> 2) & 192) | (addr & 63)));
       repeat (2 * n) tx.push_back(0);
       xfer(tx, rx);
       vals.delete();
@@ -205,14 +207,14 @@ package chip_pkg;
       n = int'(py_eval_int("len(_p.words)"));
       origin = int'(py_eval_int("_p.origin"));
       for (int k = 0; k < n; k++) words.push_back(16'(py_eval_int($sformatf("_p.words[%0d]", k))));
-      c.wrap_bot = 6'(py_eval_int("_p.wrap_bottom"));
-      c.wrap_top = 6'(py_eval_int("_p.wrap_top"));
+      c.wrap_bot = 8'(py_eval_int("_p.wrap_bottom"));
+      c.wrap_top = 8'(py_eval_int("_p.wrap_top"));
       c.side_count = 2'(py_eval_int("_p.side_count"));
-      c.start = 6'(origin);
+      c.start = 8'(origin);
       c.clkdiv = clkdiv;
       c.own = own;
       stop(4'b1 << e);
-      write_imem((e << 6) | origin, words);
+      write_imem((e << 8) | origin, words);
       config_eng(e, c);
     endtask
     function int label(string l); return int'(py_eval_int($sformatf("_p.labels['%s']", l))); endfunction
@@ -286,7 +288,7 @@ package chip_pkg;
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     task body();
       bit [15:0] q[$], v, vals[$], ev_got;
-      bit [15:0] MASKS[11] = '{16'hFFFF, 16'h3F3F, 16'h0F3F, 16'h03FF, 16'hFFFF, 16'h00FF, 16'h00FF, 16'h3FFF, 16'hFFFF, 16'hFFFF, 16'hFFFF};
+      bit [15:0] MASKS[11] = '{16'hFFFF, 16'hFFFF, 16'h4FFF, 16'h07FF, 16'hFFFF, 16'h00FF, 16'h00FF, 16'h3FFF, 16'hFFFF, 16'hFFFF, 16'hFFFF};
       bit [15:0] RESET[11] = '{16'h0000, 16'h3F00, 0, 0, 0, 0, 0, 0, 0, 0, 0};
       c.rd1(REG_ID, v); check("ID", v, 16'h5045);
       c.rd1(REG_CTRL, v); check("CTRL reset", v, 0);
@@ -309,7 +311,7 @@ package chip_pkg;
         v = 16'($urandom);
         c.wr1(eng_base(e) + 14, v);
         c.rd1(eng_base(e) + 14, ev_got);
-        check($sformatf("engine %0d EVCFG", e), ev_got, v & 16'hCF3F);
+        check($sformatf("engine %0d EVCFG", e), ev_got, v);
       end
       hit("reg_rw_all"); hit("crc_x_read_only");
       c.wr1(REG_ID, 0);
@@ -323,9 +325,9 @@ package chip_pkg;
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     task body();
       bit [15:0] words[$], q[$], st;
-      repeat (256) words.push_back(16'($urandom));
+      repeat (1024) words.push_back(16'($urandom));
       c.write_imem(0, words);
-      c.read_imem(0, 256, q);
+      c.read_imem(0, 1024, q);
       foreach (words[k]) check($sformatf("imem readback %0d", k), q[k], words[k]);
       hit("imem_readback");
       // every engine: a write to a running engine's memory is refused and flagged
@@ -333,17 +335,17 @@ package chip_pkg;
         bit [15:0] one[$];
         c.wr1(REG_CTRL, 16'(1 << e));
         one.push_back(16'hFFFF);
-        c.write_imem(e << 6, one);
+        c.write_imem(e << 8, one);
         c.status(st);
         check($sformatf("HOST_ERR after write to running engine %0d", e), st[12], 1);
         c.wr1(REG_CMD, 16'h100);
-        c.read_imem(e << 6, 1, q);                         // a read of a running engine is refused too
+        c.read_imem(e << 8, 1, q);                         // a read of a running engine is refused too
         c.status(st);
         check($sformatf("HOST_ERR after read of running engine %0d", e), st[12], 1);
         c.wr1(REG_CMD, 16'h100);
         c.wr1(REG_CTRL, 0);
-        c.read_imem(e << 6, 1, q);
-        check($sformatf("refused write left engine %0d memory unchanged", e), q[0], words[64 * e]);
+        c.read_imem(e << 8, 1, q);
+        check($sformatf("refused write left engine %0d memory unchanged", e), q[0], words[256 * e]);
       end
       hit("imem_blocked_while_running"); hit("imem_write_refused_every_engine"); hit("imem_read_refused_running");
     endtask
@@ -395,19 +397,22 @@ package chip_pkg;
     `uvm_component_utils(chip_ownership_and_oe_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     task body();
-      int exp_val;
+      // shared pins combine as on an open-drain wire: low wins, a released pin is left to the others
+      int DIRS[4] = '{7, 5, 0, 2}, VALS[4] = '{15, 10, 0, 1};
       for (int e = 0; e < 4; e++) begin
         chip_cfg cf = new();
         cf.set_base = 0; cf.set_count = 4;
-        c.load(e, $sformatf(".origin %0d\nset pindirs, 5\nset pins, %0d\nend: jmp end\n", 8 * e, e + 1 + 4 * e),
+        c.load(e, $sformatf(".origin %0d\nset pindirs, %0d\nset pins, %0d\nend: jmp end\n", 70 * e, DIRS[e], VALS[e]),
                cf, e < 3 ? 16'h000F : 16'h0003);
       end
       c.start(4'b1111);
       c.wait_clocks(20);
-      exp_val = ((3 + 1 + 12) & 3) | ((2 + 1 + 8) & 12);
-      check("uio_out pins 0-3", c.vif.uio_out & 8'h0F, exp_val);
-      check("uio_oe pins 0-3", c.vif.uio_oe & 8'h0F, 5);
+      check("uio_out driven pins", c.vif.uio_out & 8'h07, 0);
+      check("uio_oe pins 0-3", c.vif.uio_oe & 8'h0F, 7);
       check("uio_oe unowned pins 4-7", c.vif.uio_oe & 8'hF0, 0);
+      c.stop(4'b0010);
+      c.wr1(eng_base(1) + 8, 0);                          // without engine 1, pins 0 and 2 go high
+      check("uio_out without engine 1", c.vif.uio_out & 8'h07, 5);
       hit("pin_priority"); hit("uio_oe_follows_dir"); hit("unowned_pin_input");
     endtask
   endclass
@@ -498,13 +503,13 @@ package chip_pkg;
                      "    mov isr, osr\n    mem write\n    mem seek 5\n    mem read\n    mov isr, osr\n    push\n",
                      "    mem read\n    mov isr, osr\n    push\n    mem tell\n    mov isr, x\n    push\nend: jmp end\n"};
       repeat (64) fill.push_back(16'h1111);
-      c.write_imem(1 << 6, fill);                         // engine 1's memory, engine 1 stopped
+      c.write_imem(1 << 8, fill);                         // engine 1's memory, engine 1 stopped
       cf0.clkdiv = 0;
       c.load(0, src0, cf0, 0, 0);
       c.start(4'b0001);
       w.push_back(16'hBEEF); c.push(0, w);
       c.wait_clocks(40);
-      c.read_imem((1 << 6) | 5, 1, q);                     // host access while the memory is lent
+      c.read_imem((1 << 8) | 5, 1, q);                     // host access while the memory is lent
       check("host reads the buffer word written by engine 0", q[0], 16'hBEEF);
       hit("pbuf_host_access_while_lent");
       w.delete(); w.push_back(16'hCAFE); c.push(0, w);
@@ -531,26 +536,33 @@ package chip_pkg;
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     function bit [15:0] random_word();
       int op, arg;
-      int r = $urandom_range(0, 64);                     // weights below sum to 65
+      int r = $urandom_range(0, 80);                     // weights below sum to 81
       int SEL[3] = '{0, 1, 3};
-      int W[11] = '{10, 4, 8, 8, 6, 8, 4, 8, 6, 2, 1};
+      int W[16] = '{10, 4, 8, 8, 6, 8, 4, 8, 6, 2, 1, 4, 2, 6, 3, 1};
       op = 0;
-      for (int k = 0, acc = 0; k < 11; k++) begin acc += W[k]; if (r < acc) begin op = k; break; end end
+      for (int k = 0, acc = 0; k < 16; k++) begin acc += W[k]; if (r < acc) begin op = k; break; end end
       if (op == 1) arg = ($urandom_range(0, 1) << 8) | (SEL[$urandom_range(0, 2)] << 6) | $urandom_range(0, 15);
       else if (op == 6) arg = ($urandom_range(0, 1) << 6) | $urandom_range(0, 7);
+      else if (op == 11) arg = 256 | $urandom_range(0, 255);   // the engine's own memory
       else arg = $urandom_range(0, 511);
       return 16'((op << 12) | ($urandom_range(0, 7) << 9) | arg);
     endfunction
     task body();
       bit [15:0] words[$], q[$], w[$];
+      repeat (1024) words.push_back(random_word());
+      c.write_imem(0, words);
       for (int rnd = 0; rnd < 3; rnd++) begin
-        words.delete();
-        repeat (256) words.push_back(random_word());
-        c.write_imem(0, words);
+        int page = 64 * $urandom_range(0, 3);
+        for (int e = 0; e < 4; e++) begin
+          words.delete();
+          repeat (64) words.push_back(random_word());
+          c.write_imem((e << 8) | page, words);
+        end
         for (int e = 0; e < 4; e++) begin
           chip_cfg cf = new();
           if (!cf.randomize()) `uvm_fatal("TEST", "randomize failed")
-          cf.start = 6'($urandom_range(0, 63));
+          cf.start = 8'(page + $urandom_range(0, 63));
+          cf.wrap_bot += 8'(page); cf.wrap_top += 8'(page);
           c.config_eng(e, cf);
         end
         c.start(4'b1111);

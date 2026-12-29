@@ -37,7 +37,7 @@ def load(eng, name, origin=-1, clkdiv=0, clkfrac=-1, own=0, ev_label=None, **cfg
             (c.rx_nrzi << 7) | (c.side_dir << 6) | (c.side_count << 4) | c.side_base, (c.jmp_pin << 4) | c.in_base,
             c.shiftcfg(), own, c.poly & 0xFFFF, (c.poly >> 16) & 0xFFFF]
     ev = (c.ev_en << 15) | (c.ev_pol << 14) | (c.ev_pin << 8) | c.ev_pc
-    return "%d|%s|%d|%s|%d|%d" % ((eng << 6) | prog.origin, ints(prog.words), b, ints(regs), b + 0xE, ev)
+    return "%d|%s|%d|%s|%d|%d" % ((eng << 8) | prog.origin, ints(prog.words), b, ints(regs), b + 0xE, ev)
 
 
 def label(name, lab):

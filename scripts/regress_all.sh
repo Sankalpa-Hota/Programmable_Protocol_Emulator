@@ -21,6 +21,9 @@ for d in "$ROOT"/tb/[0-9]*/; do
   [ $r1 -ne 0 ] && status=1
   [ $r2 -ne 0 ] && status=1
 done
+# the flexibility study: every protocol case on the RTL of the whole chip (flex/DRAW.md, flex/FINDINGS.md)
+"$ROOT/.venv/bin/python" "$ROOT/flex/on_rtl.py" -j "$(getconf _NPROCESSORS_ONLN)" probe roles > "$OUT/flex.txt" 2>&1 || status=1
+printf "%-16s %s\n" flex "$(tail -1 "$OUT/flex.txt")" >> "$SUM"
 "$ROOT/scripts/scrub_paths.sh"   # no machine-specific paths in the committed logs
 cat "$SUM"
 exit $status

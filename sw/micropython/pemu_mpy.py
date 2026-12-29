@@ -93,6 +93,11 @@ class Pemu:
     def status(self):
         return self.rd(REG_STATUS)
 
+    def levels(self):
+        """Words waiting: ([TX FIFO of engine 0..3], [RX FIFO of engine 0..3]), read in one frame."""
+        t, r = self.rd(6, 2)
+        return [(t >> 4 * e) & 15 for e in range(4)], [(r >> 4 * e) & 15 for e in range(4)]
+
     # ---- program memory ----
     # addr = engine << 8 | word; the 64-word page travels in the command byte
     def write_imem(self, addr, words):

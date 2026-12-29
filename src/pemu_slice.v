@@ -64,6 +64,8 @@ module pemu_slice #(
     input  wire        tx_push,
     input  wire [15:0] tx_wdata,
     output wire        tx_full,
+    output wire [3:0]  tx_level,
+    output wire [3:0]  rx_level,
     input  wire        rx_pop,
     output wire [15:0] rx_rdata,
     output wire        rx_empty,
@@ -163,7 +165,7 @@ module pemu_slice #(
       .buf_ok(buf_ok), .buf_rvalid(buf_rvalid), .buf_q(buf_q),
       .pins_in(pins_in), .pins_out(pins_out), .pins_dir(pins_dir),
       .irq_in(irq_in), .irq_set(irq_set), .irq_clr(irq_clr),
-      .tx_push(tx_push), .tx_wdata(tx_wdata), .tx_full(tx_full),
+      .tx_push(tx_push), .tx_wdata(tx_wdata), .tx_full(tx_full), .tx_level(tx_level), .rx_level(rx_level),
       .rx_pop(rx_pop), .rx_rdata(rx_rdata), .rx_empty(rx_empty),
       .dbg_x(e_x), .dbg_crc(e_crc),
       .stalled(stalled), .dly_pending(e_dly)

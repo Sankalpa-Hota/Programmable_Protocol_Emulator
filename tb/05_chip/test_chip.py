@@ -211,6 +211,8 @@ async def test_control(dut):
     await chip.push(1, [1, 2, 3, 4])
     st = await chip.rd(REG_STATUS)
     chk.check("STATUS tx full eng1", (st >> 1) & 1, 1)
+    await chip.push(3, [7, 8])
+    chk.check("TX and RX FIFO levels", await chip.rd(0x06, 2), [0x2040, 0x0000])
     await chip.start(0b0010)                       # restart + FIFO clear + enable
     cov.hit("cmd_restart")
     cov.hit("cmd_fifo_clear")

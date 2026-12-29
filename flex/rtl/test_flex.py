@@ -68,13 +68,16 @@ class Host:
         yield from self.wr(0x10, 0, [(1 << n) - 1])                      # enable
         self.started = True
         while not self.done:
-            st = yield from self.rd(3)
+            lv = yield from self.frame([0x20, 6] + [0] * 4)              # words in the TX and RX FIFOs
+            tx, rx = lv[2] << 8 | lv[3], lv[4] << 8 | lv[5]
             for e in range(n):
-                if todo[e] and not (st >> e) & 1:
-                    yield from self.wr(0x30 | e, None, [todo[e].pop(0)])
-                if (st >> (4 + e)) & 1:
-                    r = yield from self.frame([0x40 | e, 0, 0])
-                    self.rx[e].append(r[1] << 8 | r[2])
+                k, m = 4 - (tx >> 4 * e & 15), rx >> 4 * e & 15
+                if m:
+                    r = yield from self.frame([0x40 | e] + [0] * (2 * m))
+                    self.rx[e] += [r[2 * q + 1] << 8 | r[2 * q + 2] for q in range(m)]
+                if k and todo[e]:
+                    yield from self.wr(0x30 | e, None, todo[e][:k])
+                    del todo[e][:k]
         self.x = []
         for e in range(n):
             self.x.append((yield from self.rd(eng_base(e) + 0xD)))

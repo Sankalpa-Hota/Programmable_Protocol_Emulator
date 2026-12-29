@@ -18,7 +18,8 @@ module pemu_fifo #(
     input  wire        pop,
     output wire [15:0] dout,
     output wire        full,
-    output wire        empty
+    output wire        empty,
+    output wire [3:0]  level     // words in the FIFO (15 also stands for 16)
 );
 
   localparam AW = (DEPTH <= 2) ? 1 : (DEPTH <= 4) ? 2 : (DEPTH <= 8) ? 3 : 4;
@@ -34,6 +35,8 @@ module pemu_fifo #(
   wire do_pop  = pop && !empty;
 
   assign full  = (count == DEPTH[AW:0]);
+  wire [4:0] count5 = {{(4-AW){1'b0}}, count};
+  assign level = count5[4] ? 4'd15 : count5[3:0];
   assign empty = (count == {(AW+1){1'b0}});
   wire [15:0] words [0:DEPTH-1];
   assign dout  = words[rd_ptr];

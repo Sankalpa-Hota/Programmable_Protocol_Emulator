@@ -56,15 +56,16 @@ async def test_sv_random(dut):
         c.crc_on_out, c.crc_on_in = random.getrandbits(1), random.getrandbits(1)
         c.poly = random.choice([0xA001, 0x14, 0xEDB88320])
         c.own = random.getrandbits(16)
-        c.ev_en, c.ev_pol, c.ev_pin, c.ev_pc = int(random.random() < 0.4), random.getrandbits(1), random.getrandbits(4), random.getrandbits(6)
+        c.ev_en, c.ev_pol, c.ev_pin, c.ev_pc = int(random.random() < 0.4), random.getrandbits(1), random.getrandbits(4), random.getrandbits(8)
+        c.ev_src, c.tmr_tick, c.rel_start = random.getrandbits(2), random.getrandbits(1), random.getrandbits(1)
         c.tx_mode, c.tx_diff = random.choice([0, 1, 2, 3]), random.getrandbits(1)
         c.stuff_n, c.stuff_any = random.choice([0, 1, 5, 6]), random.getrandbits(1)
         c.rx_sync, c.rx_code, c.rx_nrzi = random.getrandbits(1), random.getrandbits(1), random.getrandbits(1)
         c.side_count, c.side_dir = random.choice([0, 1, 2, 3]), random.getrandbits(1)
-        c.wrap_bot = random.randint(0, 20)
-        c.wrap_top = random.randint(c.wrap_bot, 63)
-        c.start = random.randint(0, 63)
-        for a in range(64):
+        c.wrap_bot = random.randint(0, 200)
+        c.wrap_top = random.randint(c.wrap_bot, 255)
+        c.start = random.randint(0, 255)
+        for a in range(256) if segment == 0 else random.sample(range(256), 80):
             await b.step(enable=0, imem=(a, te.random_word()))
         await b.step(enable=0, restart=1, fifo_clear=1)
         for _ in range(400):

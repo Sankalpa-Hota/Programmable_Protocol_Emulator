@@ -180,7 +180,7 @@ def i2s_tx():
     def check(rx, p):
         got = [w for w in p[0].out if w[2] == 16]
         n = 20
-        return [] if [w[1] for w in got[:n]] == s[-len(got):][:n] or [w[1] for w in got[:n]] == s[1:n + 1] else [got[:4], [hex(x) for x in s[:4]]]
+        return [] if [w[1] for w in got[:n]] == s[:n] or [w[1] for w in got[:n]] == s[1:n + 1] else [len(got), "sent, received: " + " ".join("%x,%x" % (a, w[1]) for a, w in zip(s, got))]
     return Case("I2S transmit, 16 bit, 48.8 kHz", [e], [I2sRx(0, 1, 2)], 230 * US, check, pull=0xFFF8, host_gap=250)
 
 

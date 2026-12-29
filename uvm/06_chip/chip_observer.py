@@ -11,7 +11,7 @@ from pemu.asm import assemble
 
 class Obs:
     def __init__(self):
-        self.imems = [[0] * 64 for _ in range(4)]
+        self.imems = [[0] * 256 for _ in range(4)]
         self.cfgs = [Config() for _ in range(4)]
         self.models = [Engine(self.cfgs[e], self.imems[e], buf=self.imems[e ^ 1]) for e in range(4)]
         self.flags = 0
@@ -25,9 +25,9 @@ class Obs:
         r_shift, r_poly, r_own, r_ev as the RTL holds them."""
         c = self.cfgs[e]
         c.clkdiv = r[0]
-        c.wrap_top, c.wrap_bot = r[1] >> 6, r[1] & 63
-        c.start, c.clkfrac = r[2] & 63, r[2] >> 6
-        c.out_phase, c.out_count, c.out_base = (r[3] >> 9) & 1, (r[3] >> 4) & 31, r[3] & 15
+        c.wrap_top, c.wrap_bot = r[1] >> 8, r[1] & 255
+        c.start, c.clkfrac, c.tmr_tick = r[2] & 255, (r[2] >> 8) & 15, r[2] >> 12
+        c.rel_start, c.out_phase, c.out_count, c.out_base = r[3] >> 10, (r[3] >> 9) & 1, (r[3] >> 4) & 31, r[3] & 15
         s = r[4]
         c.set_count, c.set_base = (s >> 4) & 7, s & 15
         c.tx_mode, c.tx_diff, c.stuff_n = (s >> 7) & 3, (s >> 9) & 1, (s >> 10) & 7
@@ -42,7 +42,8 @@ class Obs:
         c.poly = r[8]
         c.own = r[9]
         ev = r[10]
-        c.ev_en, c.ev_pol, c.ev_pin, c.ev_pc = (ev >> 15) & 1, (ev >> 14) & 1, (ev >> 8) & 15, ev & 63
+        c.ev_en, c.ev_pol, c.ev_pin, c.ev_pc = (ev >> 15) & 1, (ev >> 14) & 1, (ev >> 8) & 15, ev & 255
+        c.ev_src = (ev >> 12) & 3
 
     def check(self, what, got, exp):
         self.checks += 1
@@ -56,15 +57,16 @@ class Obs:
             for k, n in enumerate(names):
                 self.check("eng%d %s" % (e, n), rtl[e][k], getattr(m, n))
         self.check("irq", irq, self.flags)
-        val = dirs = own_any = 0
-        for p in range(16):
-            for e in range(4):
-                if (own[e] >> p) & 1:
-                    val = (val & ~(1 << p)) | (((self.models[e].pins_out >> p) & 1) << p)
-                    dirs = (dirs & ~(1 << p)) | (((self.models[e].pins_dir >> p) & 1) << p)
-                    own_any |= 1 << p
+        val = dirs = 0
+        for p in range(16):                  # owners of a pin combine as on an open-drain wire: low wins
+            who = [e for e in range(4) if (own[e] >> p) & 1]
+            out = [(self.models[e].pins_out >> p) & 1 for e in who]
+            on = [(self.models[e].pins_dir >> p) & 1 for e in who]
+            if who and all(v or (p < 8 and not d) for v, d in zip(out, on)):
+                val |= 1 << p
+            dirs |= int(any(on)) << p
         self.check("uio_out", uio_out, val & 0xFF)
-        self.check("uio_oe", uio_oe, dirs & own_any & 0xFF)
+        self.check("uio_oe", uio_oe, dirs & 0xFF)
         self.check("uo_out[7:1]", uo_out >> 1, (val >> 9) & 0x7F)
 
     def step(self, cfgregs, imem_we, imem_blocked, imem_addr, imem_wdata, en, en_run, host_here, restart,
@@ -72,7 +74,7 @@ class Obs:
         for e in range(4):
             self.set_cfg(e, cfgregs[e])
         if imem_we and not imem_blocked:
-            self.imems[imem_addr >> 6][imem_addr & 63] = imem_wdata
+            self.imems[imem_addr >> 8][imem_addr & 255] = imem_wdata
         host_set = reg_wdata >> 8 if wr_irq else 0
         host_clr = reg_wdata & 0xFF if wr_irq else 0
         sets, clrs = host_set, host_clr
