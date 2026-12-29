@@ -52,7 +52,31 @@ PASS  test_coder_se0 seed 3
 PASS  test_mem_buffer seed 1
 PASS  test_mem_buffer seed 2
 PASS  test_mem_buffer seed 3
+PASS  test_far_call seed 1
+PASS  test_far_call seed 2
+PASS  test_far_call seed 3
+PASS  test_arithmetic seed 1
+PASS  test_arithmetic seed 2
+PASS  test_arithmetic seed 3
+PASS  test_arithmetic_crc seed 1
+PASS  test_arithmetic_crc seed 2
+PASS  test_arithmetic_crc seed 3
+PASS  test_jmp_fifo_level seed 1
+PASS  test_jmp_fifo_level seed 2
+PASS  test_jmp_fifo_level seed 3
+PASS  test_own_memory seed 1
+PASS  test_own_memory seed 2
+PASS  test_own_memory seed 3
+PASS  test_timeout seed 1
+PASS  test_timeout seed 2
+PASS  test_timeout seed 3
+PASS  test_tick_from_pin seed 1
+PASS  test_tick_from_pin seed 2
+PASS  test_tick_from_pin seed 3
+PASS  test_stuff_violation seed 1
+PASS  test_stuff_violation seed 2
+PASS  test_stuff_violation seed 3
 PASS  test_random seed 1
 PASS  test_random seed 2
 PASS  test_random seed 3
-merged functional coverage = 100.0% (117/117 bins)
+merged functional coverage = 100.0% (164/164 bins)

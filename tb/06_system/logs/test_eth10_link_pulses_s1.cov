@@ -13,6 +13,7 @@
  "eth10_link_pulse": 1,
  "eth10_link_interval": 1,
  "eth10_buf_min_frame": 0,
+ "eth10_buf_120_bytes": 0,
  "eth10_buf_max_frame": 0,
  "eth10_rx_min_frame": 0,
  "eth10_rx_odd_frame": 0,

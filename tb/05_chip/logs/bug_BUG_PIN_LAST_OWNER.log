@@ -1,0 +1,89 @@
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:93   in _embed_init_python              Using Python 3.11.9 interpreter at ./.venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 12.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_chip.test_registers (1/6)
+                                                            Reset values, ID, read/write masks of every engine register, read-only registers.
+264245.00ns INFO     test                               coverage this run: 2 of 19 bins
+264245.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=20 errors=0
+264245.00ns INFO     cocotb.regression                  test_chip.test_registers passed
+264245.00ns INFO     cocotb.regression                  running test_chip.test_imem (2/6)
+                                                            All four engines' program memories written and read back; access to a running engine's
+2902310.00ns INFO     test                               coverage this run: 2 of 19 bins
+2902310.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=3 errors=0
+2902310.00ns INFO     cocotb.regression                  test_chip.test_imem passed
+2902310.00ns INFO     cocotb.regression                  running test_chip.test_uart_out_of_a_pin (3/6)
+                                                             The competition's first milestone: a UART transmitter out of a real output pin (uo[1]).
+2949170.00ns INFO     test                               coverage this run: 2 of 19 bins
+2949170.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=4 errors=0
+2949170.00ns INFO     cocotb.regression                  test_chip.test_uart_out_of_a_pin passed
+2949170.00ns INFO     cocotb.regression                  running test_chip.test_ownership_and_oe (4/6)
+                                                             Shared pins combine as on an open-drain wire (low wins, a released pin is left to the others); uio_oe
+3060030.00ns ERROR    ..otb.tt_um_pemu_protocol_emulator MISMATCH uio_out driven pins: got 0x1 expected 0x0
+3065485.00ns ERROR    ..otb.tt_um_pemu_protocol_emulator MISMATCH uio_out without engine 1: got 0x1 expected 0x5
+3121140.00ns ERROR    ..otb.tt_um_pemu_protocol_emulator MISMATCH uo[3:1], two owners: got 0x6 expected 0x2
+3121140.00ns INFO     test                               coverage this run: 3 of 19 bins
+3121140.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=5 errors=3
+3121140.00ns WARNING  ..hip_and_oe.test_ownership_and_oe 3 mismatches
+                                                         assert 3 == 0
+                                                          +  where 3 = <pemu_tb.Checker object at 0x7efc3b5a2b10>.errors
+                                                         Traceback (most recent call last):
+                                                           File "./tb/05_chip/test_chip.py", line 196, in test_ownership_and_oe
+                                                             finish(wave, chk, cov)
+                                                           File "./tb/05_chip/test_chip.py", line 65, in finish
+                                                             chk.finish()
+                                                           File "./tb/common/pemu_tb.py", line 123, in finish
+                                                             assert self.errors == 0, "%d mismatches" % self.errors
+                                                         AssertionError: 3 mismatches
+                                                         assert 3 == 0
+                                                          +  where 3 = <pemu_tb.Checker object at 0x7efc3b5a2b10>.errors
+3121140.00ns WARNING  cocotb.regression                  test_chip.test_ownership_and_oe failed
+3121140.00ns INFO     cocotb.regression                  running test_chip.test_control (5/6)
+                                                             IRQ register from host and engine, STATUS, CMD restart and FIFO clear, HOST_ERR.
+3198415.00ns INFO     test                               coverage this run: 8 of 19 bins
+3198415.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=8 errors=0
+3198415.00ns INFO     cocotb.regression                  test_chip.test_control passed
+3198415.00ns INFO     cocotb.regression                  running test_chip.test_four_engines_random (6/6)
+                                                             Four engines run random programs at once while the host pushes, pops and toggles pins.
+4856975.00ns ERROR    ..otb.tt_um_pemu_protocol_emulator MISMATCH cycle 165847 uio_out: got 0x0 expected 0x79
+4856985.00ns ERROR    ..otb.tt_um_pemu_protocol_emulator MISMATCH cycle 165848 uio_out: got 0x0 expected 0x79
+4856995.00ns ERROR    ..otb.tt_um_pemu_protocol_emulator MISMATCH cycle 165849 uio_out: got 0x0 expected 0x79
+4857005.00ns ERROR    ..otb.tt_um_pemu_protocol_emulator MISMATCH cycle 165850 uio_out: got 0x0 expected 0x79
+4857015.00ns ERROR    ..otb.tt_um_pemu_protocol_emulator MISMATCH cycle 165851 uio_out: got 0x0 expected 0x79
+4857025.00ns ERROR    ..otb.tt_um_pemu_protocol_emulator MISMATCH cycle 165852 uio_out: got 0x0 expected 0x79
+4857035.00ns ERROR    ..otb.tt_um_pemu_protocol_emulator MISMATCH cycle 165853 uio_out: got 0x0 expected 0x79
+4857045.00ns ERROR    ..otb.tt_um_pemu_protocol_emulator MISMATCH cycle 165854 uio_out: got 0x0 expected 0x79
+4857055.00ns ERROR    ..otb.tt_um_pemu_protocol_emulator MISMATCH cycle 165855 uio_out: got 0x0 expected 0x79
+4857065.00ns ERROR    ..otb.tt_um_pemu_protocol_emulator MISMATCH cycle 165856 uio_out: got 0x0 expected 0x79
+5890800.00ns INFO     test                               coverage this run: 2 of 19 bins
+5890800.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=11846076 errors=145866
+5890800.00ns WARNING  .._random.test_four_engines_random 145866 mismatches
+                                                         assert 145866 == 0
+                                                          +  where 145866 = <pemu_tb.Checker object at 0x7efc3b90ed90>.errors
+                                                         Traceback (most recent call last):
+                                                           File "./tb/05_chip/test_chip.py", line 400, in test_four_engines_random
+                                                             finish(wave, chk, cov)
+                                                           File "./tb/05_chip/test_chip.py", line 65, in finish
+                                                             chk.finish()
+                                                           File "./tb/common/pemu_tb.py", line 123, in finish
+                                                             assert self.errors == 0, "%d mismatches" % self.errors
+                                                         AssertionError: 145866 mismatches
+                                                         assert 145866 == 0
+                                                          +  where 145866 = <pemu_tb.Checker object at 0x7efc3b90ed90>.errors
+5890800.00ns WARNING  cocotb.regression                  test_chip.test_four_engines_random failed
+5890800.00ns INFO     cocotb.regression                  ********************************************************************************************
+                                                         ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                         ********************************************************************************************
+                                                         ** test_chip.test_registers             PASS      264245.00           3.96      66802.01  **
+                                                         ** test_chip.test_imem                  PASS     2638065.00          40.41      65278.10  **
+                                                         ** test_chip.test_uart_out_of_a_pin     PASS       46860.00           0.81      58151.96  **
+                                                         ** test_chip.test_ownership_and_oe      FAIL      171970.00           3.14      54791.38  **
+                                                         ** test_chip.test_control               PASS       77275.00           1.30      59595.99  **
+                                                         ** test_chip.test_four_engines_random   FAIL     2692385.00         170.54      15787.07  **
+                                                         ********************************************************************************************
+                                                         ** TESTS=6 PASS=4 FAIL=2 SKIP=0                  5890800.00         220.17      26756.12  **
+                                                         ********************************************************************************************
+make[2]: *** [./.venv/lib/python3.11/site-packages/cocotb_tools/makefiles/simulators/Makefile.icarus:67: results_bug.xml] Error 2
+make[1]: *** [./.venv/lib/python3.11/site-packages/cocotb_tools/makefiles/Makefile.inc:17: sim] Error 2

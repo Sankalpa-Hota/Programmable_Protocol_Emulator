@@ -1,18 +1,18 @@
-     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ~/Documents/GIT/protocol_emulator_asic/.venv/bin/python
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:93   in _embed_init_python              Using Python 3.11.9 interpreter at ./.venv/bin/python
      -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
-     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 12.0 (stable)
      0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
-     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ~/Documents/GIT/protocol_emulator_asic/.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_chip.test_imem (1/1)
                                                             All four engines' program memories written and read back; access to a running engine's
-671985.00ns INFO     test                               coverage this run: 2 of 19 bins
-671985.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=3 errors=0
-671985.00ns INFO     cocotb.regression                  test_chip.test_imem passed
-671985.00ns INFO     cocotb.regression                  **************************************************************************************
-                                                        ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
-                                                        **************************************************************************************
-                                                        ** test_chip.test_imem            PASS      671985.00           5.11     131443.80  **
-                                                        **************************************************************************************
-                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0             671985.00           5.12     131369.84  **
-                                                        **************************************************************************************
+2638065.00ns INFO     test                               coverage this run: 2 of 19 bins
+2638065.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=3 errors=0
+2638065.00ns INFO     cocotb.regression                  test_chip.test_imem passed
+2638065.00ns INFO     cocotb.regression                  **************************************************************************************
+                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                         **************************************************************************************
+                                                         ** test_chip.test_imem            PASS     2638065.00          39.43      66908.48  **
+                                                         **************************************************************************************
+                                                         ** TESTS=1 PASS=1 FAIL=0 SKIP=0            2638065.00          39.44      66895.99  **
+                                                         **************************************************************************************

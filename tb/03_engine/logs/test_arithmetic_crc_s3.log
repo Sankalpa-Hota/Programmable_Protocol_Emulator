@@ -1,0 +1,18 @@
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:93   in _embed_init_python              Using Python 3.11.9 interpreter at ./.venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 12.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 3
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_engine.test_arithmetic_crc (1/1)
+                                                            Each arithmetic operation with the CRC as operand, right after 16 bits went into the CRC unit: the
+ 22925.00ns INFO     test                               coverage this run: 38 of 164 bins
+ 22925.00ns INFO     cocotb.tb_engine                   checks=120336 errors=0
+ 22925.00ns INFO     cocotb.regression                  test_engine.test_arithmetic_crc passed
+ 22925.00ns INFO     cocotb.regression                  *****************************************************************************************
+                                                        ** TEST                             STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                        *****************************************************************************************
+                                                        ** test_engine.test_arithmetic_crc   PASS       22925.00           0.84      27262.17  **
+                                                        *****************************************************************************************
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0                 22925.00           0.86      26681.32  **
+                                                        *****************************************************************************************

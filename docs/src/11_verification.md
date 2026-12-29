@@ -205,21 +205,23 @@ Only CAUGHT passes. The printed first mismatch makes it easy to open the log and
 
 ## 8. Results
 
-From `results/sim/summary.txt` (the latest full run of `scripts/regress_all.sh`, on the final RTL with `OUT_PHASE`). `06_system` includes the 11 protocol checks, the PS/2 host, the JTAG data register test and the four-protocol concurrency test:
+From `results/sim/summary.txt` (the full run of `scripts/regress_all.sh` on GitHub, on the final RTL). `06_system` includes the 11 protocol checks, the PS/2 host, the JTAG data register test and the four-protocol concurrency test:
 
 | Bench | Runs | Pass | Merged coverage | Planted bugs caught |
 |---|---|---|---|---|
 | `01_fifo` | 9 | 9 | 100.0% (13/13) | 2/2 |
 | `02_sync` | 6 | 6 | 100.0% (6/6) | 1/1 |
-| `03_engine` | 57 | 57 | 100.0% (117/117) | 19/19 |
+| `03_engine` | 81 | 81 | 100.0% (164/164) | 21/21 |
 | `04_host_spi` | 18 | 18 | 100.0% (16/16) | 4/4 |
-| `05_chip` | 18 | 18 | 100.0% (19/19) | none planted |
-| `06_system` | 31 | 31 | 100.0% (75/75) | none planted |
-| **Total** | **139** | **139** | **246/246 bins** | **26/26** |
+| `05_chip` | 18 | 18 | 100.0% (19/19) | 1/1 |
+| `06_system` | 31 | 31 | 100.0% (76/76) | none planted |
+| **Total** | **163** | **163** | **294/294 bins** | **29/29** |
 
-The 11 protocol checks (parallel bus, CAN, NRZ, SWD, 1-Wire) were run one by one on the final RTL; their results are in `results/sim/protocol_gaps.txt`.
+The same run drives the flexibility study: 60 of 60 protocol cases (12 probe, 8 device roles, 40 held out) pass on the RTL of the whole chip (`results/sim/flex.txt`, 20).
 
-The optimised engine was also proven equal to the previous version by a formal equivalence check (1446 of 1446 points, `scripts/equiv_engine.sh`), so the simulation results and the proof cover the change from two independent directions.
+The 11 protocol checks (parallel bus, CAN, NRZ, SWD, 1-Wire) are part of `06_system`.
+
+Timing optimisations that must not change behaviour are also proven equal to the version before them by a formal equivalence check (`scripts/equiv_engine.sh`), so simulation and proof cover such a change from two independent directions.
 
 The per-bench pass lists are `results/sim/NN_*_regress.txt` and the bug lists `results/sim/NN_*_bugs.txt`.
 
@@ -299,7 +301,7 @@ A test written by the same hand as the RTL can agree with the RTL's own mistake.
 |---|---|
 | RTL and test share one misunderstanding | the reference model is a separate program (Python, written to the specification, not translated from the RTL) and is compared every clock; directed tests also check hand-computed values |
 | The specification itself is wrong | checks against outside standards that no part of the project wrote: the published CRC-16/USB check value, the USB 2.0 NRZI and stuffing rules, the IEEE 1149.1 TAP state table, UART framing, I2C, SPI, PS/2 and WS2812 timing in device models that never import PEMU code. I1 and I2 were found exactly this way |
-| Tests that cannot fail | 23 planted bugs, each of which must make a test fail; a strict runner that tells "failed" from "did not run" (T1) |
+| Tests that cannot fail | 29 planted bugs, each of which must make a test fail; a strict runner that tells "failed" from "did not run" (T1) |
 | Tests that do not reach the hard cases | functional coverage with named bins, merged across runs, 100 percent required; boundary bins after T2 |
 | Errors hidden by optimism | every problem found is recorded in 13 Issue log with its cause and fix, **including mistakes in the testbenches themselves** (T1 to T11): the runner that counted unrun builds as passes, hand expectations off by one, monitors started too late, device models left driving a pin. Writing these down keeps them visible |
 | Unverifiable claims in documents | numbers in the documents come from logs and reports in the repository (`results/`, `tb/*/logs/`), and each waveform figure names the log and time range it was drawn from |
