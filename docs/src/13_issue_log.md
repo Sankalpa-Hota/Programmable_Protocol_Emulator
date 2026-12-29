@@ -305,6 +305,32 @@ SRAM output | 5.37 ns -decode-> Pin-write unit -clock edge-> pins_out_r | regist
 
 **Fix.** Global-routing derate 0.3 to 0.2 and placement density 45 to 40. The derate alone (r1) and the derate with a smaller hold margin (r2) routed but missed setup in the slow corner. Both together (r3) passed, and the final build uses them.
 
+## PD8. The larger design overflowed Metal3 again: decoders shared by all engines
+
+**Seen.** The first layout with 256-word memories stopped in global routing: 86 overflows on Metal3, wire length 3.21 m against 2.78 m before. The hot spot was just above the memories.
+
+**Cause.** The four engines are copies of one module. Synthesis flattened them first and then merged equal logic, so the register address decoders of the four engines became one set. About 25 nets of 1 to 1.7 mm, each with 50 to 90 loads, ran across the whole chip.
+
+**Fix.** `SYNTH_HIERARCHY_MODE` is `deferred_flatten`: every engine is synthesized on its own and flattened afterwards. The RTL did not change. Three variants ran side by side:
+
+| Variant | Routing | Setup slack, slow corner | Smallest hold slack |
+|---|---|---|---|
+| Engines synthesized one by one | clean | +0.72 ns | +0.09 ns |
+| Router derate 0.15 instead of 0.2 | clean | +1.13 ns | +0.03 ns |
+| Both | clean | +0.84 ns | -0.01 ns, one violation |
+
+The first one was chosen: it removes the cause, and hold slack cannot be repaired after fabrication by a slower clock.
+
+## PD9. The power check called 36 stripe crossings a short
+
+**Seen.** All three variants routed and met timing, then stopped at the final power grid check: 36 places where a VPWR stripe is "shorted" to a memory macro. The flow had moved from LibreLane 3.1.0.dev4 to 3.1.0 since the last build.
+
+**Cause.** In each bit-cell column of the macro the pins `VDD!` and `VDDARRAY!` lie in line with a gap of 6.6 um between them. Our stripe crosses the gap, since both pins belong to VPWR. The macro's LEF has Metal4 obstructions in the gap, but its GDS has no metal there.
+
+**Check.** The stripes of the routed layout were laid over the Metal4 of the macro's GDS. Every piece of macro metal that a stripe touches, or comes within 0.2 um of, is a pin of the same supply; there are 9 such gaps per macro, 36 in all.
+
+**Fix.** Place and route reads a copy of the LEF without these 16 empty boxes (`scripts/sram_lef.py`). The check itself stays on.
+
 ## Testbench and method lessons
 
 | # | What went wrong | Effect | Fix and lesson |
