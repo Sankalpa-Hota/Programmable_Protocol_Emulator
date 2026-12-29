@@ -1,29 +1,14 @@
 #!/usr/bin/env bash
-# Run every bench (all tests x seeds, then the planted-bug check) and write
-# results/sim/summary.txt with the per-bench result table.
+# trial branch: the UVM benches on the runner
 set -u
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="$ROOT/results/sim"
-mkdir -p "$OUT"
-SUM="$OUT/summary.txt"
-echo "PEMU regression  $(date '+%Y-%m-%d %H:%M')" > "$SUM"
-printf "%-16s %-10s %-12s %-30s %s\n" bench runs pass coverage bugs >> "$SUM"
-status=0
-for d in "$ROOT"/tb/[0-9]*/; do
-  b=$(basename "$d")
-  ( cd "$d" && make -s regress > "$OUT/${b}_regress.txt" 2>&1 ); r1=$?
-  ( cd "$d" && make -s bugs > "$OUT/${b}_bugs.txt" 2>&1 ); r2=$?
-  runs=$(grep -cE "^(PASS|FAIL) " "$OUT/${b}_regress.txt")
-  pass=$(grep -cE "^PASS " "$OUT/${b}_regress.txt")
-  cov=$(grep -o "merged functional coverage = [^ ]*" "$OUT/${b}_regress.txt" | awk '{print $5}')
-  caught=$(grep -c "CAUGHT" "$OUT/${b}_bugs.txt"); total=$(grep -cE "CAUGHT|MISSED|ERROR" "$OUT/${b}_bugs.txt")
-  printf "%-16s %-10s %-12s %-30s %s\n" "$b" "$runs" "$pass" "${cov:-n/a}" "$caught/$total caught" >> "$SUM"
-  [ $r1 -ne 0 ] && status=1
-  [ $r2 -ne 0 ] && status=1
-done
-# the flexibility study: every protocol case on the RTL of the whole chip (flex/DRAW.md, flex/FINDINGS.md)
-"$ROOT/.venv/bin/python" "$ROOT/flex/on_rtl.py" -j "$(getconf _NPROCESSORS_ONLN)" probe roles heldout > "$OUT/flex.txt" 2>&1 || status=1
-printf "%-16s %s\n" flex "$(tail -1 "$OUT/flex.txt")" >> "$SUM"
-"$ROOT/scripts/scrub_paths.sh"   # no machine-specific paths in the committed logs
-cat "$SUM"
-exit $status
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"; OUT="$ROOT/results/sim"; mkdir -p "$OUT"
+curl -sL --retry 5 -o /tmp/oss.tgz https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-12-29/oss-cad-suite-linux-x64-20261229.tgz
+tar xzf /tmp/oss.tgz -C /tmp; rm /tmp/oss.tgz
+export PATH="$PATH:/tmp/oss-cad-suite/bin"
+verilator --version; g++ --version | head -1; nproc
+"$ROOT/scripts/uvm_all.sh" "$@" 2>&1 | tee "$OUT/uvm_console.txt"; r=${PIPESTATUS[0]}
+"$ROOT/scripts/scrub_paths.sh"
+cp -r "$ROOT/results/uvm" "$ROOT/results/gls" "$OUT/"
+mkdir -p "$OUT/fail"; for b in "$ROOT"/uvm/[0-9]*; do n=$(basename $b); cp $b/build.log "$OUT/fail/$n.build.log" 2>/dev/null; for l in $(grep -LE '^UVM_ERROR : +0' $b/logs*/*_s[0-9].log 2>/dev/null | head -5); do cp $l "$OUT/fail/$n.$(basename $l)"; done; done
+tar czf "$OUT/uvm_logs.tgz" -C "$ROOT/uvm" $(cd "$ROOT/uvm"; ls -d */logs)
+exit $r
