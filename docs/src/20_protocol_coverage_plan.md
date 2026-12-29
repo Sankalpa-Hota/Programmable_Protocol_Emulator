@@ -76,3 +76,15 @@ Observations from the passing checks:
 - The delay field is 3 bits, so the long 1-Wire times use counted loops at 1 us per tick.
 - After losing CAN arbitration the host clears the engine's FIFOs and restarts it before retrying.
 - The ACK must be dominant at every sample point another node may use (50 to 90 percent of the bit). The first version started at 58 percent of the slot, because with `RX_SYNC` every pin write lands mid-bit; the old test sampled only at 75 percent and missed it. `OUT_PHASE` (OUTCFG bit 9) moves pin writes to the bit boundary, and the ACK is now dominant from 8 to 114 percent of the slot, one bit delayed only by the input synchroniser (issue I9). `test_can_rx` checks the whole profile.
+
+## 6. After this plan: the flexibility study
+
+The checks above were chosen by us, so they say little about a protocol nobody thought of. The second step used a draw. From a list of 52 more protocols a script picked 12 to probe the RTL. What they could not do became the list of changes F1 to F11 in `flex/FINDINGS.md`: more program memory, own data memory, arithmetic, time-outs, a clock from a pin, and shared open-drain pins. The RTL was then frozen (tag `rtl-v3-freeze`), and only after that the other 40 programs were written. All 40 run on the frozen RTL of the whole chip.
+
+| Set | Cases | Where |
+|---|---|---|
+| Probe | 12 | `flex/probe.py` |
+| Device roles: I2C, SPI in four modes, low-speed USB at three clock offsets | 8 | `flex/roles.py` |
+| Held out | 40 | `flex/heldout.py` |
+
+`scripts/regress_all.sh` runs all 60 on the RTL. Limits per protocol are listed in `flex/FINDINGS.md`.
