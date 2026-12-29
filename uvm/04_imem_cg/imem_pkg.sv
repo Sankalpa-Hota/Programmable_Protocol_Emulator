@@ -17,6 +17,13 @@ package imem_pkg;
     `uvm_object_utils(imem_seq)
     function new(string name = "imem_seq"); super.new(name); endfunction
     task body();
+      for (int k = 0; k < 512; k++) begin          // every address once written, then once read
+        imem_item it = imem_item::type_id::create("it");
+        start_item(it);
+        if (!it.randomize()) `uvm_fatal("SEQ", "randomize failed")
+        it.addr = k[7:0]; it.wen = k < 256; it.ren = k >= 256;
+        finish_item(it);
+      end
       repeat (n) begin
         imem_item it = imem_item::type_id::create("it");
         start_item(it);
