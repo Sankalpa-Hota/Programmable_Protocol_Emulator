@@ -331,6 +331,16 @@ The first one was chosen: it removes the cause, and hold slack cannot be repaire
 
 **Fix.** Place and route reads a copy of the LEF without these 16 empty boxes (`scripts/sram_lef.py`). The check itself stays on.
 
+**Confirmed.** With the new LEF copy the check reports "All shapes on net VPWR are connected", and the same for VGND. The chip before this change, built again with the new flow version, stops at the same check, so the cause was the flow update and not the RTL.
+
+## PD10. Wires were estimated at half their capacitance
+
+**Seen.** Before routing the flow counted 3 slew violations, after routing 1,605. Among them were 15 input pins of the memories. The worst had a slope of 1.71 ns in the slow corner, and the memory is characterised only up to 0.595 ns. Setup and hold passed, but for these pins with numbers extrapolated beyond the tables. The chip before had the same problem on 15 pins, up to 0.92 ns.
+
+**Cause.** Until the wires are routed, the flow estimates them from the technology LEF: 0.092 fF per um. That value leaves out the coupling to neighbouring wires. A fit over all 36,756 nets of our routed chip (`scripts/fit_wire_rc.py`, R2 = 0.98) gives 0.170, 0.185 and 0.138 fF per um on Metal2, Metal3 and Metal4, in total 1.9 times the estimate. The resistance was right. Placement, buffering and timing repair had all worked with wires that looked half as heavy as they are.
+
+**Fix.** `LAYERS_RC` in `src/config.json` holds the fitted values.
+
 ## Testbench and method lessons
 
 | # | What went wrong | Effect | Fix and lesson |
