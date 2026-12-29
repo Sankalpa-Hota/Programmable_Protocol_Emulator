@@ -30,4 +30,4 @@ tee -o $ROUT/area_$TAG.txt stat -liberty $LIB
 YS
 ~/.local/bin/uv run --offline --no-project --with yowasp-yosys yowasp-yosys -q -s "$OUT/synth_$TAG.ys" > "$OUT/synth_$TAG.log" 2>&1
 grep -E "Chip area|Number of cells|RM_IHPSG13" "$OUT/area_$TAG.txt"
-echo "(SRAM macros are counted separately: 15240.448 um^2 each, from the macro liberty file)"
+echo "(SRAM macros are counted separately: 28127.104 um^2 each, from the macro liberty file)"
