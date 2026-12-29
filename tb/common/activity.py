@@ -11,7 +11,7 @@ import os
 import cocotb
 from cocotb.triggers import RisingEdge
 
-ENGINE_GATES = ["en_ins", "en_tmr", "en_crc", "en_txc", "en_rxc", "en_buf"]
+ENGINE_GATES = ["en_ins", "en_tmr", "en_crc", "en_txc", "en_rxc", "en_buf", "en_pin"]
 
 
 def _val(h):
