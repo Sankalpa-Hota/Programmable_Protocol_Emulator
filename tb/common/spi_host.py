@@ -57,14 +57,15 @@ class SpiHost:
         r = await self.xfer([0x20, addr] + [0] * (2 * n))
         return [(r[2 + 2 * k] << 8) | r[3 + 2 * k] for k in range(n)]
 
+    # program memory: addr = engine << 8 | word; the 64-word page travels in the command byte
     async def write_imem(self, addr, words):
-        data = [0x50, addr]
+        data = [0x50 | (addr >> 6) & 3, (addr >> 2) & 0xC0 | addr & 63]
         for v in words:
             data += [(v >> 8) & 0xFF, v & 0xFF]
         await self.xfer(data)
 
     async def read_imem(self, addr, n):
-        r = await self.xfer([0x60, addr] + [0] * (2 * n))
+        r = await self.xfer([0x60 | (addr >> 6) & 3, (addr >> 2) & 0xC0 | addr & 63] + [0] * (2 * n))
         return [(r[2 + 2 * k] << 8) | r[3 + 2 * k] for k in range(n)]
 
     async def push(self, eng, words):

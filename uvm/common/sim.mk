@@ -40,7 +40,7 @@ COV_FLAGS = $(if $(filter 1,$(CODE_COV)),--coverage-line --coverage-toggle --cov
 ifeq ($(GL),1)
 GL_NETLIST ?= $(ROOT)/uvm/gls/gate_level_netlist.v
 GL_CELLS   ?= $(ROOT)/uvm/gls/cells_gl.v
-RTL      := $(if $(GL_RTL),$(GL_RTL),$(GL_NETLIST)) $(GL_CELLS) $(ROOT)/test/models/RM_IHPSG13_1P_64x16_c2.v $(ROOT)/test/models/RM_IHPSG13_1P_core_behavioral.v
+RTL      := $(if $(GL_RTL),$(GL_RTL),$(GL_NETLIST)) $(GL_CELLS) $(ROOT)/test/models/RM_IHPSG13_1P_256x16_c2_bm_bist.v $(ROOT)/test/models/RM_IHPSG13_1P_core_behavioral_bm_bist.v
 DEFS     += +define+GL +define+FUNCTIONAL
 CODE_COV := 0
 LOGDIR   := logs_gl

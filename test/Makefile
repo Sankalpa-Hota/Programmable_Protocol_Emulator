@@ -36,7 +36,7 @@ VERILOG_SOURCES += $(PWD)/gate_level_netlist.v
 endif
 
 # IHP SRAM macro simulation models (functional view), needed for RTL and gate level
-VERILOG_SOURCES += $(PWD)/models/RM_IHPSG13_1P_64x16_c2.v $(PWD)/models/RM_IHPSG13_1P_core_behavioral.v
+VERILOG_SOURCES += $(PWD)/models/RM_IHPSG13_1P_256x16_c2_bm_bist.v $(PWD)/models/RM_IHPSG13_1P_core_behavioral_bm_bist.v
 COMPILE_ARGS    += -DFUNCTIONAL -DSIM
 
 # Allow sharing configuration between design and testbench via `include`:

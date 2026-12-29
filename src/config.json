@@ -67,7 +67,7 @@
   "//": "---------------- IHP SRAM macros (program memories) ----------------",
   "//": "Recipe from the Tiny Tapeout CMOS5L SRAM example (ttcodebot/ttihp-cmos5l-sram-example),",
   "//": "adapted from Ken Pettit's CMOS5L SRAM design: the stripe step below powers each macro",
-  "//": "through the tile's Metal4 stripes. Four RM_IHPSG13_1P_64x16_c2 macros (236.8 x 64.36 um)",
+  "//": "through the tile's Metal4 stripes. Four RM_IHPSG13_1P_256x16_c2_bm_bist macros (236.8 x 118.78 um)",
   "//": "side by side at the bottom, flipped (FS) so their pins face the logic, at x = 3.36 + 24n x 11.24 um",
   "//": "so the stripes land on their power columns (one per quarter was tried in runs 10 to 13; see docs 14).",
   "//": "Engine placement regions (Project.EngineRegions, runs 10 to 13) are switched off: the netlist and",
@@ -90,19 +90,19 @@
   },
 
   "MACROS": {
-    "RM_IHPSG13_1P_64x16_c2": {
+    "RM_IHPSG13_1P_256x16_c2_bm_bist": {
       "instances": {
         "imem0.u_sram": { "location": [3.36, 3.78], "orientation": "FS" },
         "imem1.u_sram": { "location": [273.12, 3.78], "orientation": "FS" },
         "imem2.u_sram": { "location": [542.88, 3.78], "orientation": "FS" },
         "imem3.u_sram": { "location": [812.64, 3.78], "orientation": "FS" }
       },
-      "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_64x16_c2.gds"],
-      "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_64x16_c2.lef"],
+      "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_256x16_c2_bm_bist.gds"],
+      "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_256x16_c2_bm_bist.lef"],
       "lib": {
-        "*_typ_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_typ_1p20V_25C.lib"],
-        "*_fast_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_fast_1p32V_m55C.lib"],
-        "*_slow_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_64x16_c2_slow_1p08V_125C.lib"]
+        "*_typ_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x16_c2_bm_bist_typ_1p20V_25C.lib"],
+        "*_fast_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x16_c2_bm_bist_fast_1p32V_m55C.lib"],
+        "*_slow_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x16_c2_bm_bist_slow_1p08V_125C.lib"]
       }
     }
   },

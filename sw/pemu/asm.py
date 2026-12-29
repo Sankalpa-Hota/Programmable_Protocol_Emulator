@@ -18,6 +18,13 @@ Source syntax (one instruction per line, ';' or '#' start a comment):
 
 Mnemonics (see docs/02_instruction_set.pdf):
     jmp [cond,] target       cond: !x x-- !y y-- x!=y pin !osre
+                                   c !c (flag) !pin txempty rxfull !isr (ISR has no bits)
+                             a jump with a condition stays in its 64-word page; one without reaches all 256 words
+    call target              jump, and keep the address of the next instruction (one level)
+    ret                      jump to the address kept by call
+    add|sub|and|or|xor|cmp|shr|tst  x|y, value
+                             value: 0..15 or a source of mov. cmp sets only the flag. shr: x|y = value >> 1.
+                             flag: carry (add), borrow = less than (sub, cmp), bit shifted out (shr), any bit in common (tst)
     wait pol src idx         src: pin inpin irq edge
     in src, n                src: pins x y null timer crc isr osr      n = 1..16
     out dst, n               dst: pins x y null pindirs pc isr crc     n = 1..16
@@ -25,10 +32,12 @@ Mnemonics (see docs/02_instruction_set.pdf):
     pull [ifempty] [block|noblock]
     mov dst, [~|::|%]src     dst: pins x y crc pindirs pc isr osr  (%isr / %osr read the shift counters)
     irq set|clear|wait n
-    set dst, value           dst: pins x y event pindirs, value 0..63 (set event, 1 re-arms the pin-event vector)
+    set dst, value           dst: pins x y event pindirs, value 0..63 (set event, 1 re-arms the event vector)
+    set tick, div|rise|fall|both   where ticks come from: the divider, or the edges of JMP_PIN
     ldi x|y, value           value 0..255
     mem read|write|tell      packet buffer in the partner engine's memory (read: OSR = word, write: word = ISR,
-    mem seek n                 tell: X = pointer; read and write step the pointer), n = 0..63
+    mem seek n|x               tell: X = pointer; read and write step the pointer), n = 0..63
+    mem read|write|seek own  the engine's own memory instead (seek n own: word 192 + n)
     mark
     nop
 
@@ -38,14 +47,17 @@ Command line: python -m pemu.asm file.pasm  prints the words in hex.
 import re
 import sys
 
-OPS = {"jmp": 0, "wait": 1, "in": 2, "out": 3, "pp": 4, "mov": 5, "irq": 6, "set": 7, "ldi": 8, "mark": 9, "nop": 10, "mem": 11}
+OPS = {"jmp": 0, "wait": 1, "in": 2, "out": 3, "pp": 4, "mov": 5, "irq": 6, "set": 7, "ldi": 8, "mark": 9, "nop": 10, "mem": 11, "far": 12, "alu": 13, "jx": 14}
 JMP_COND = {"": 0, "!x": 1, "x--": 2, "!y": 3, "y--": 4, "x!=y": 5, "pin": 6, "!osre": 7}
+JX_COND = {"c": 1, "!c": 2, "!pin": 3, "txempty": 4, "rxfull": 5, "!isr": 6}
+ALU_OP = {"add": 0, "sub": 1, "and": 2, "or": 3, "xor": 4, "cmp": 5, "shr": 6, "tst": 7}
+TICK_SRC = {"div": 0, "rise": 1, "fall": 2, "both": 3}
 WAIT_SRC = {"pin": 0, "inpin": 1, "irq": 2, "edge": 3}
 IN_SRC = {"pins": 0, "x": 1, "y": 2, "null": 3, "timer": 4, "crc": 5, "isr": 6, "osr": 7}
 OUT_DST = {"pins": 0, "x": 1, "y": 2, "null": 3, "pindirs": 4, "pc": 5, "isr": 6, "crc": 7}
 MOV_DST = {"pins": 0, "x": 1, "y": 2, "crc": 3, "pindirs": 4, "pc": 5, "isr": 6, "osr": 7}
 MOV_SRC = IN_SRC
-SET_DST = {"pins": 0, "x": 1, "y": 2, "event": 3, "pindirs": 4}
+SET_DST = {"pins": 0, "x": 1, "y": 2, "event": 3, "pindirs": 4, "tick": 5}
 IRQ_MODE = {"set": 0, "clear": 1, "wait": 2}
 MEM_MODE = {"read": 0, "write": 1, "seek": 2, "tell": 3}
 
@@ -125,7 +137,7 @@ def assemble(text, origin=None):
             elif d == ".define":
                 defines[parts[1]] = _num(parts[2], defines)
             elif d == ".origin":
-                org = _need(_num(parts[1], defines), 0, 63, "origin")
+                org = _need(_num(parts[1], defines), 0, 255, "origin")
             elif d == ".wrap_target":
                 wrap_target = len(body)
             elif d == ".wrap":
@@ -149,14 +161,14 @@ def assemble(text, origin=None):
 
     if origin is not None:
         org = origin
-    if org + len(body) > 64:
-        raise AsmError("program does not fit in 64 words")
+    if org + len(body) > 256:
+        raise AsmError("program does not fit in 256 words")
     abs_labels = {k: v + org for k, v in labels.items()}
 
     words = []
-    for src, mn, ops, side, delay in body:
+    for k, (src, mn, ops, side, delay) in enumerate(body):
         try:
-            words.append(_encode(mn, ops, side, delay, side_count, defines, abs_labels))
+            words.append(_encode(mn, ops, side, delay, side_count, defines, abs_labels, org + k))
         except AsmError as e:
             raise AsmError("%s  (in: %s)" % (e, src))
 
@@ -165,7 +177,7 @@ def assemble(text, origin=None):
     return Program(name, words, org, wrap_bottom, wrap_top, side_count, abs_labels, [b[0] for b in body])
 
 
-def _encode(mn, ops, side, delay, side_count, defines, labels):
+def _encode(mn, ops, side, delay, side_count, defines, labels, pc=0):
     dly_bits = 3 - side_count
     _need(delay, 0, (1 << dly_bits) - 1, "delay")
     ds = delay
@@ -189,9 +201,32 @@ def _encode(mn, ops, side, delay, side_count, defines, labels):
             cond, tgt = ops[0].replace(" ", "").lower(), ops[1]
         else:
             raise AsmError("jmp takes [cond,] target")
-        if cond not in JMP_COND:
+        if cond not in JMP_COND and cond not in JX_COND:
             raise AsmError("bad jmp condition " + cond)
-        return word(OPS["jmp"], (JMP_COND[cond] << 6) | _need(_num(tgt, defines, labels), 0, 63, "jump target"))
+        t = _need(_num(tgt, defines, labels), 0, 255, "jump target")
+        if t >> 6 != pc >> 6:
+            if cond:
+                raise AsmError("jump with a condition from word %d to %d leaves its 64-word page" % (pc, t))
+            return word(OPS["far"], t)
+        if cond in JX_COND:
+            return word(OPS["jx"], (JX_COND[cond] << 6) | (t & 63))
+        return word(OPS["jmp"], (JMP_COND[cond] << 6) | (t & 63))
+
+    if mn == "call":
+        if len(ops) != 1:
+            raise AsmError("call target")
+        return word(OPS["far"], 0x100 | _need(_num(ops[0], defines, labels), 0, 255, "call target"))
+
+    if mn == "ret":
+        return word(OPS["jx"], 0)
+
+    if mn in ALU_OP:
+        if len(ops) != 2 or ops[0].lower() not in ("x", "y"):
+            raise AsmError("%s x|y, value" % mn)
+        a = (ALU_OP[mn] << 6) | ((ops[0].lower() == "y") << 5)
+        if ops[1].lower() in MOV_SRC:
+            return word(OPS["alu"], a | MOV_SRC[ops[1].lower()])
+        return word(OPS["alu"], a | 16 | _need(_num(ops[1], defines), 0, 15, "operand"))
 
     if mn == "wait":
         p = (ops[0] if ops else "").split()
@@ -251,6 +286,10 @@ def _encode(mn, ops, side, delay, side_count, defines, labels):
     if mn == "set":
         if len(ops) != 2 or ops[0].lower() not in SET_DST:
             raise AsmError("set dst, value")
+        if ops[0].lower() == "tick":
+            if ops[1].lower() not in TICK_SRC:
+                raise AsmError("set tick, div|rise|fall|both")
+            return word(OPS["set"], (SET_DST["tick"] << 6) | TICK_SRC[ops[1].lower()])
         return word(OPS["set"], (SET_DST[ops[0].lower()] << 6) | _need(_num(ops[1], defines), 0, 63, "set value"))
 
     if mn == "ldi":
@@ -259,11 +298,16 @@ def _encode(mn, ops, side, delay, side_count, defines, labels):
         return word(OPS["ldi"], ((1 if ops[0].lower() == "y" else 0) << 8) | _need(_num(ops[1], defines), 0, 255, "ldi value"))
 
     if mn == "mem":
-        p = (ops[0] if ops else "").split()
-        if not p or p[0].lower() not in MEM_MODE or (len(p) == 2) != (p[0].lower() == "seek") or len(p) > 2:
-            raise AsmError("mem read|write|tell, or mem seek n")
-        n = _need(_num(p[1], defines), 0, 63, "mem seek address") if len(p) == 2 else 0
-        return word(OPS["mem"], (MEM_MODE[p[0].lower()] << 6) | n)
+        p = (ops[0] if ops else "").lower().split()
+        own = 0x100 if p and p[-1] == "own" else 0
+        if own:
+            p = p[:-1]
+        if not p or p[0] not in MEM_MODE or (len(p) == 2) != (p[0] == "seek") or len(p) > 2 or (own and p[0] == "tell"):
+            raise AsmError("mem read|write|seek n|seek x [own], or mem tell")
+        if p[0] == "seek" and p[1] == "x":
+            return word(OPS["mem"], own | (MEM_MODE["tell"] << 6) | 1)
+        n = _need(_num(p[1], {k.lower(): v for k, v in defines.items()}), 0, 63, "mem seek address") if len(p) == 2 else 0
+        return word(OPS["mem"], own | (MEM_MODE[p[0]] << 6) | n)
 
     if mn == "mark":
         return word(OPS["mark"], 0)

@@ -15,7 +15,7 @@ from pemu_tb import setup, TextWave, Coverage, Checker, to_int
 from pemu.asm import assemble
 from pemu.iss import Engine, Config
 
-BINS = (["op_%d" % k for k in range(12)]
+BINS = (["op_%d" % k for k in range(16)]
         + ["mem_read_done", "mem_read_stall", "mem_write_done", "mem_write_stall", "mem_seek", "mem_tell"]
         + ["jmp%d_%s" % (c, t) for c in range(8) for t in ("taken", "not") if (c, t) != (0, "not")]
         + ["wait%d_%s" % (s, r) for s in range(4) for r in ("done", "stall")]
@@ -25,7 +25,9 @@ BINS = (["op_%d" % k for k in range(12)]
         + ["push_c%d_b%d" % (c, b) for c in range(2) for b in range(2)]
         + ["pull_c%d_b%d" % (c, b) for c in range(2) for b in range(2)]
         + ["irq_mode%d" % m for m in range(3)]
-        + ["set_dst%d" % d for d in (0, 1, 2, 3, 4)]
+        + ["set_dst%d" % d for d in (0, 1, 2, 3, 4)] + ["tick_src%d" % k for k in range(4)] + ["event_src%d" % k for k in range(4)]
+        + ["alu%d_done" % k for k in range(8)] + ["alu%d_stall" % k for k in range(8)] + ["call", "jmp_far", "jx0_taken"]
+        + ["jx%d_%s" % (k, t) for k in range(1, 7) for t in ("taken", "not")] + ["mem_own_read", "mem_own_write", "mem_seek_x"]
         + ["tx_code_bit", "tx_code_stuff", "tx_code_full", "tx_code_drain", "tx_code_append",
            "rx_code_take", "rx_code_wait", "rx_code_destuff", "tx_mode_1", "tx_mode_2", "tx_mode_3",
            "frac_stretch", "mov_count", "coder_release"]
@@ -42,14 +44,15 @@ STATE = [("pc", "pc"), ("x", "x"), ("y", "y"), ("osr", "osr"), ("osr_cnt", "osr_
          ("line_e", "line"), ("trun", "trun"), ("tlast", "tlast"), ("lvl_e", "coder_lvl"), ("rbuf", "rbuf"),
          ("rcnt", "rcnt"), ("rprev", "rprev"), ("rrun", "rrun"), ("rlast", "rlast"), ("rx_lvl", "rx_lvl"),
          ("fracc", "fracc"), ("stretch", "stretch"), ("coder_own", "coder_own"), ("pins_out", "pins_out"),
-         ("pins_dir", "pins_dir"), ("bptr", "bptr"), ("bmoved", "bmoved"), ("bmoved2", "bmoved2"), ("buf_act", "bact")]
+         ("pins_dir", "pins_dir"), ("bptr", "bptr"), ("bmoved", "bmoved"), ("bmoved2", "bmoved2"), ("buf_act", "bact"), ("link", "link"), ("flag", "flag"),
+         ("xt", "xt"), ("jp_q", "jp_q"), ("tmo_q", "tmo_q"), ("viol_q", "viol_q"), ("mbusy", "mbusy")]
 
 
 class Bench:
     def __init__(self, dut, name_wave=True):
         self.dut = dut
         self.cfg = Config()
-        self.imem = [0] * 64
+        self.imem = [0] * 256
         self.model = Engine(self.cfg, self.imem)
         self.flags = 0
         self.chk = Checker(dut)
@@ -60,7 +63,7 @@ class Bench:
         for name in ("enable", "restart", "fifo_clear", "clkdiv", "wrap_top", "wrap_bot", "start_pc",
                      "out_base", "out_count", "out_phase", "set_base", "set_count", "side_base", "side_count", "side_dir",
                      "in_base", "jmp_pin", "shiftcfg", "poly", "own", "ev_en", "ev_pol", "ev_pin", "ev_pc",
-                     "tx_mode", "tx_diff", "stuff_n", "stuff_any", "rx_sync", "rx_code", "clkfrac", "rx_nrzi", "pins_in", "imem_we", "imem_addr",
+                     "tx_mode", "tx_diff", "stuff_n", "stuff_any", "rx_sync", "rx_code", "clkfrac", "rx_nrzi", "ev_src", "tmr_tick", "rel_start", "pins_in", "imem_we", "imem_addr",
                      "imem_wdata", "host_irq_set", "host_irq_clr", "tx_push", "tx_wdata", "rx_pop", "buf_lend"):
             getattr(dut, name).value = 0
         self.apply_cfg()
@@ -97,7 +100,7 @@ class Bench:
         d.ev_pol.value = c.ev_pol
         d.ev_pin.value = c.ev_pin
         d.ev_pc.value = c.ev_pc
-        for k in ("tx_mode", "tx_diff", "stuff_n", "stuff_any", "rx_sync", "rx_code", "clkfrac", "rx_nrzi"):
+        for k in ("tx_mode", "tx_diff", "stuff_n", "stuff_any", "rx_sync", "rx_code", "clkfrac", "rx_nrzi", "ev_src", "tmr_tick", "rel_start"):
             getattr(d, k).value = getattr(c, k)
 
     async def start(self):
@@ -814,11 +817,245 @@ async def test_coder_se0(dut):
     b.finish()
 
 
+@cocotb.test()
+async def test_far_call(dut):
+    """Programs above word 63: far jump, call and return, a jump with a condition inside page 2,
+    running over a page boundary, and wrap at word 255."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    jmp far
+    .program far
+    back:
+    mov isr, x
+    push
+    end: jmp end
+    """ + "nop\n" * 122 + """
+    add2: add x, 2
+    ret                     ; word 127
+    far:                    ; word 128
+    ldi x, 5
+    call add2
+    call add2
+    ldi y, 2
+    l: call add2
+    jmp y-- l               ; three times
+    jmp back
+    """
+    prog = assemble(src)
+    b.chk.check("layout", (prog.labels["add2"], prog.labels["far"]), (126, 128))
+    await b.load(prog)
+    await b.run(60)
+    await b.pop_all()
+    b.chk.check("5 + 5 x 2", b.rx_words, [15])
+    await b.load(assemble("ldi x, 1\n.wrap_target\nadd x, 3\nmov isr, x\npush\n.wrap", origin=252), clkdiv=0)
+    await b.run(8)
+    await b.pop_all()
+    b.chk.check("wrap at word 255", b.rx_words[1:3], [4, 7])
+    b.finish()
+
+
+@cocotb.test()
+async def test_arithmetic(dut):
+    """Each arithmetic operation and its flag, with operands from a constant and from registers."""
+    b = Bench(dut)
+    await b.start()
+    M = 0xFFFF
+    ops = {"add": lambda a, v: ((a + v) & M, a + v > M), "sub": lambda a, v: ((a - v) & M, a < v),
+           "and": lambda a, v: (a & v, None), "or": lambda a, v: (a | v, None), "xor": lambda a, v: (a ^ v, None),
+           "cmp": lambda a, v: (a, a < v), "shr": lambda a, v: (v >> 1, bool(v & 1)), "tst": lambda a, v: (a, (a & v) != 0)}
+    vals = [(0, 0), (5, 7), (7, 5), (M, 1), (1, M), (0x8000, 0x8000), (0x1234, 0x0F0F), (M, M), (6, 6)]
+    for name, fn in ops.items():
+        src = "pull block\nmov x, osr\npull block\nmov y, osr\n%s x, y\nmov isr, x\npush\njmp c one\nset x, 0\njmp out\none: set x, 1\nout: mov isr, x\npush"
+        await b.load(assemble(src % name), pull_thresh=0)
+        flag = 0
+        for a, v in vals:
+            await b.step(tx=a)
+            await b.step(tx=v)
+            await b.run(14)
+            b.rx_words = []
+            await b.pop_all()
+            res, f = fn(a, v)
+            flag = flag if f is None else int(f)
+            b.chk.check("%s %x %x" % (name, a, v), b.rx_words, [res, flag])
+    await b.load(assemble("ldi y, 200\nadd y, 15\nsub y, 6\nand y, 12\nor y, 3\nxor y, 9\ncmp y, 3\nmov isr, y\npush\nend: jmp end"))
+    b.rx_words = []
+    await b.run(20)
+    await b.pop_all()
+    b.chk.check("constants on Y", b.rx_words, [(((200 + 15 - 6) & 12) | 3) ^ 9])
+    b.finish()
+
+
+@cocotb.test()
+async def test_own_memory(dut):
+    """The engine uses its own memory while it runs: a table and variables beside the program. Every read is
+    followed at once by an instruction, with ticks 1, 2 and 3 clocks apart; a pin event right after a read
+    still runs its vector, and the word still arrives."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    ldi x, 0x5A
+    mov isr, x
+    mem seek 0 own
+    mem write own           ; word 192
+    mov isr, ~x
+    mem write own           ; word 193
+    ldi x, 192
+    mem seek x own
+    mem read own
+    mov y, osr
+    mem read own
+    mov isr, osr
+    push
+    mov isr, y
+    push
+    end: jmp end
+    vec: mov isr, osr
+    push
+    jmp end
+    """
+    prog = assemble(src)
+    for clkdiv in (0, 1, 2):
+        b.rx_words = []
+        await b.load(prog, clkdiv=clkdiv)
+        await b.run(60)
+        await b.pop_all()
+        b.chk.check("read back, clkdiv %d" % clkdiv, b.rx_words, [0xFFA5, 0x005A])
+        b.chk.check("partner memory not asked for", b.model.bact, 0)
+    for clkdiv in (0, 1, 4):
+        b.rx_words = []
+        await b.load(prog, clkdiv=clkdiv, ev_en=1, ev_pol=1, ev_pin=3, ev_pc=prog.labels["vec"])
+        for _ in range(80):
+            await b.step(pins=0)
+            if b.model.mread == 0x005A:
+                break
+        await b.run(20, pins=8)                 # the edge falls in the clock in which the word is on its way
+        await b.pop_all()
+        b.chk.check("event during a read, clkdiv %d" % clkdiv, b.rx_words, [0x005A])
+    b.finish()
+
+
+@cocotb.test()
+async def test_timeout(dut):
+    """Time-out event: a WAIT for a device that never answers ends when TIMER reaches Y; with the timer
+    counting ticks it covers more than 65,535 clocks; an answer in time wins with source 3."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    set event, 0
+    ldi y, 50
+    mark
+    set event, 1
+    wait 1 pin 2
+    jmp ok
+    late: ldi x, 99
+    ok: mov isr, x
+    push
+    end: jmp end
+    """
+    prog = assemble(src)
+    cfg = dict(ev_en=1, ev_pol=1, ev_pin=2, ev_pc=prog.labels["late"])
+    await b.load(prog, ev_src=1, **cfg)
+    t = 0
+    while b.model.x != 99 and t < 200:
+        await b.step(pins=0)
+        t += 1
+    # MARK is clock 3 and leaves TIMER = 1, so TIMER = 50 after clock 52; compare, jump and LDI take one each
+    b.chk.check("time-out 50 clocks after MARK", t, 3 + 49 + 3)
+    b.rx_words = []
+    await b.load(prog, ev_src=1, **cfg)
+    await b.run(20, pins=0)
+    await b.run(10, pins=4)
+    await b.pop_all()
+    b.chk.check("answer in time", b.rx_words, [0])
+    await b.load(prog, ev_src=1, tmr_tick=1, clkdiv=9, **cfg)
+    t = 0
+    while b.model.x != 99 and t < 2000:
+        await b.step(pins=0)
+        t += 1
+    b.chk.check("50 ticks of 10 clocks", 500 <= t <= 560, True)
+    b.finish()
+
+
+@cocotb.test()
+async def test_tick_from_pin(dut):
+    """Ticks from a clock wire: an SPI target in full duplex, two instructions per bit, with 4 clocks per half
+    period of SCK. Both directions are checked by a controller written here (mode 0, MSB first)."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    idle: jmp idle
+    sel:
+    out pins, 1             ; first bit before the first edge
+    set tick, both
+    .wrap_target
+    in pins, 1              ; rising edge
+    out pins, 1             ; falling edge
+    .wrap
+    """
+    prog = assemble(src)
+    await b.load(prog, in_base=5, out_base=7, jmp_pin=4, autopull=1, pull_thresh=0, autopush=1, push_thresh=8,
+                 ev_en=1, ev_pol=0, ev_pin=6, ev_pc=prog.labels["sel"], own=1 << 7)
+    down = [0xC3A5, 0x0FF1]                      # target to controller
+    up = [0x5A, 0xE7, 0x01, 0x80]
+    await b.run(4, pins=1 << 6)
+    for w in down:
+        await b.step(tx=w)
+    await b.run(8, pins=0)
+    got = 0
+    for byte in up:
+        for k in range(8):
+            d = ((byte >> (7 - k)) & 1) << 5
+            await b.run(4, pins=d)
+            got = (got << 1) | ((b.model.pins_out >> 7) & 1)     # sampled at the rising edge
+            await b.run(4, pins=d | 16)
+    await b.run(4, pins=0)
+    await b.pop_all()
+    b.chk.check("controller to target", b.rx_words, up)
+    b.chk.check("target to controller", got, (down[0] << 16) | down[1])
+    b.finish()
+
+
+@cocotb.test()
+async def test_stuff_violation(dut):
+    """HDLC: a flag (six ones) is a stuffing violation after five. The event finds each flag in the bit stream
+    and the next bits are read with destuffing at the same sample points."""
+    b = Bench(dut)
+    await b.start()
+    src = """
+    idle: jmp idle
+    flag: set event, 1
+    in pins, 1              ; the 0 that ends the flag
+    mov isr, null
+    byte: in pins, 8
+    push
+    jmp byte
+    """
+    prog = assemble(src)
+    await b.load(prog, in_base=2, in_right=1, stuff_n=5, rx_sync=1, rx_code=1, clkdiv=7,
+                 ev_en=1, ev_src=2, ev_pc=prog.labels["flag"])
+    data = [0xFF, 0x7E, 0x00, 0x1F, 0xA5]
+    bits, ones = [], 0
+    for v in data:
+        for k in range(8):
+            bits.append((v >> k) & 1)
+            ones = ones + 1 if bits[-1] else 0
+            if ones == 5:
+                bits.append(0)
+                ones = 0
+    flag = [0, 1, 1, 1, 1, 1, 1, 0]
+    for lvl in [1, 0, 0, 1, 0] + flag + flag + bits + flag + [0] * 3:
+        await b.run(8, pins=lvl << 2, rx_pop=1)
+    await b.pop_all()
+    b.chk.check("frame bytes", b.rx_words[:5], data)
+    b.finish()
+
+
 # ----------------------------------------------------------------------
 # random test
 # ----------------------------------------------------------------------
 def random_word():
-    op = random.choices(range(16), weights=[10, 6, 8, 8, 6, 8, 4, 8, 6, 2, 1, 1, 1, 1, 1, 1])[0]
+    op = random.choices(range(16), weights=[10, 6, 8, 8, 6, 8, 4, 8, 6, 2, 1, 4, 2, 6, 3, 1])[0]
     ds = random.getrandbits(3)
     if op == 0:
         arg = (random.getrandbits(3) << 6) | random.getrandbits(6)
@@ -850,7 +1087,7 @@ async def test_random(dut):
             poly=random.choice([0xA001, 0x14, 0xEDB88320, random.getrandbits(32)]),
             own=random.getrandbits(16),
             ev_en=int(random.random() < 0.4), ev_pol=random.getrandbits(1),
-            ev_pin=random.getrandbits(4), ev_pc=random.getrandbits(6),
+            ev_pin=random.getrandbits(4), ev_pc=random.getrandbits(8), ev_src=random.getrandbits(2), tmr_tick=random.getrandbits(1), rel_start=random.getrandbits(1),
             tx_mode=random.choice([0, 0, 1, 2, 3]), tx_diff=random.getrandbits(1),
             stuff_n=random.choice([0, 0, 1, 2, 5, 6]), stuff_any=random.getrandbits(1),
             rx_sync=random.getrandbits(1), rx_code=random.getrandbits(1),
@@ -860,11 +1097,11 @@ async def test_random(dut):
             setattr(b.cfg, k, v)
         b.cfg.side_count = random.choice([0, 0, 1, 2, 3])
         b.cfg.side_dir = random.getrandbits(1)
-        b.cfg.wrap_bot = random.randint(0, 20)
-        b.cfg.wrap_top = random.randint(b.cfg.wrap_bot, 63)
-        b.cfg.start = random.randint(0, 63)
+        b.cfg.wrap_bot = random.randint(0, 200)
+        b.cfg.wrap_top = random.randint(b.cfg.wrap_bot, 255)
+        b.cfg.start = random.randint(0, 255)
         b.apply_cfg()
-        for a in range(64):
+        for a in range(256) if segment == 0 else random.sample(range(256), 80):
             await b.step(enable=0, imem=(a, random_word()))
         await b.step(enable=0, restart=1, fifo_clear=1)
         p_tx, p_rx, p_pin = random.choice([0.05, 0.3, 0.8]), random.choice([0.05, 0.3, 0.8]), random.choice([0.02, 0.2, 0.6])

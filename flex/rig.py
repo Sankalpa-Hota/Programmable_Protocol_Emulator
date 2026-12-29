@@ -85,7 +85,7 @@ def run_model(case, trace=None):
     """The host moves one word per host_gap clocks per direction, as a polling SPI host does."""
     engs = []
     for e in case.engs:
-        m = Engine(e.cfg, (e.prog.words + [0] * 512)[:max(64, len(e.prog.words))])
+        m = Engine(e.cfg, (e.prog.words + [0] * 512)[:256])
         m.restart(case.pull)
         engs.append(m)
     rx, todo = [[] for _ in engs], [list(e.push) for e in case.engs]

@@ -62,19 +62,19 @@ class Chip:
         if clkfrac is not None:
             cfg.clkfrac = clkfrac
         await self.stop(1 << eng)          # program memory can only be written while the engine is stopped
-        await self.spi.write_imem((eng << 6) | prog.origin, prog.words)   # engine's own memory
+        await self.spi.write_imem((eng << 8) | prog.origin, prog.words)   # engine's own memory
         await self.config(eng, cfg, own)
         return cfg
 
     async def config(self, eng, cfg, own):
         b = eng_base(eng)
-        await self.wr(b, cfg.clkdiv, (cfg.wrap_top << 8) | cfg.wrap_bot, (cfg.clkfrac << 8) | cfg.start,
-                      (cfg.out_phase << 9) | (cfg.out_count << 4) | cfg.out_base,
+        await self.wr(b, cfg.clkdiv, (cfg.wrap_top << 8) | cfg.wrap_bot, (cfg.tmr_tick << 14) | (cfg.clkfrac << 8) | cfg.start,
+                      (cfg.rel_start << 10) | (cfg.out_phase << 9) | (cfg.out_count << 4) | cfg.out_base,
                       (cfg.rx_code << 15) | (cfg.rx_sync << 14) | (cfg.stuff_any << 13) | (cfg.stuff_n << 10)
                       | (cfg.tx_diff << 9) | (cfg.tx_mode << 7) | (cfg.set_count << 4) | cfg.set_base,
                       (cfg.rx_nrzi << 7) | (cfg.side_dir << 6) | (cfg.side_count << 4) | cfg.side_base, (cfg.jmp_pin << 4) | cfg.in_base,
                       cfg.shiftcfg(), own, cfg.poly & 0xFFFF, (cfg.poly >> 16) & 0xFFFF)
-        await self.wr(b + 0xE, (cfg.ev_en << 15) | (cfg.ev_pol << 14) | (cfg.ev_pin << 8) | cfg.ev_pc)
+        await self.wr(b + 0xE, (cfg.ev_en << 15) | (cfg.ev_pol << 14) | (cfg.ev_src << 12) | (cfg.ev_pin << 8) | cfg.ev_pc)
 
     async def start(self, mask):
         """Restart and clear FIFOs of the engines in mask, then enable them (keeps others running)."""

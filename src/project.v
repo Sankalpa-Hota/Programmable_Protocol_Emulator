@@ -5,8 +5,8 @@
 
 `default_nettype none
 
-// PEMU: programmable protocol emulator. Four protocol engines share a 64-word
-// program memory; a host loads programs and moves data over an SPI target.
+// PEMU: programmable protocol emulator. Four protocol engines with 256 words of
+// memory each; a host loads programs and moves data over an SPI target.
 // See docs/01_architecture.pdf.
 //
 // Parameters (the defaults are the taped-out chip; the port list never changes):
@@ -57,7 +57,7 @@ module tt_um_pemu_protocol_emulator #(
   reg  [15:0] reg_rdata;
   wire        imem_we;
   wire        imem_re;
-  wire [7:0]  imem_addr;
+  wire [9:0]  imem_addr;
   wire [15:0] imem_wdata;
   wire [3:0]  tx_push;
   wire [15:0] tx_wdata;
@@ -85,7 +85,7 @@ module tt_um_pemu_protocol_emulator #(
 
   // Program memory access by the host is only allowed while that engine is stopped
   // (the memory has one port, used by the engine for fetching while it runs).
-  wire [1:0] imem_sel     = imem_addr[7:6];
+  wire [1:0] imem_sel     = imem_addr[9:8];
   wire       imem_access  = imem_we || imem_re;
   wire       imem_blocked = imem_access && en[imem_sel];
   always @(posedge clk) begin
@@ -124,8 +124,8 @@ module tt_um_pemu_protocol_emulator #(
   // ------------------------------------------------------------------
   // engines
   // ------------------------------------------------------------------
-  wire [5:0]  e_fetch [0:NE-1];
-  wire [NE-1:0] e_fen;
+  wire [7:0]  e_fetch [0:NE-1];
+  wire [NE-1:0] e_fen, e_owe, e_oacc;    // e_oacc: MEM READ / WRITE OWN uses the engine's own memory
   wire [15:0] e_pout  [0:NE-1];
   wire [15:0] e_pdir  [0:NE-1];
   wire [15:0] e_own   [0:NE-1];
@@ -134,7 +134,7 @@ module tt_um_pemu_protocol_emulator #(
   wire [15:0] e_rdata [0:NE-1];
   wire [NE-1:0] e_stall;
   // packet buffer: engine g may borrow the program memory of its partner g^1 (0 with 1, 2 with 3)
-  wire [5:0]  e_baddr  [0:NE-1];
+  wire [7:0]  e_baddr  [0:NE-1];
   wire [15:0] e_bwdata [0:NE-1];
   wire [NE-1:0] e_bwe, e_bact, e_brd;
   wire [3:0]  host_here;
@@ -188,7 +188,7 @@ module tt_um_pemu_protocol_emulator #(
           .enable(en_run[g]), .restart(restart[g]), .fifo_clear(fclear[g]),
           .cfg_we(reg_we && reg_eng && (rsel == g)), .cfg_addr(reg_addr[3:0]), .cfg_wdata(reg_wdata),
           .cfg_rdata(e_rdata[g]),
-          .fetch_pc(e_fetch[g]), .fetch_en(e_fen[g]), .instr(imem_q[g]),
+          .fetch_pc(e_fetch[g]), .fetch_en(e_fen[g]), .own_we(e_owe[g]), .own_acc(e_oacc[g]), .instr(imem_q[g]),
           .buf_addr(e_baddr[g]), .buf_we(e_bwe[g]), .buf_wdata(e_bwdata[g]), .buf_act(e_bact[g]), .buf_rd(e_brd[g]),
           .buf_ok(lend[g ^ 1]), .buf_rvalid(lend_q2[g ^ 1]), .buf_q(buf_cap[g ^ 1]),
           .pins_in(pins), .pins_out(e_pout[g]), .pins_dir(e_pdir[g]), .own(e_own[g]),
@@ -199,13 +199,13 @@ module tt_um_pemu_protocol_emulator #(
       );
     end
     for (g = NUM_ENGINES; g < NE; g = g + 1) begin : g_absent
-      assign e_fetch[g] = 6'd0;   assign e_fen[g]   = 1'b0;
+      assign e_fetch[g] = 8'd0;   assign e_fen[g]   = 1'b0;
       assign e_pout[g]  = 16'd0;  assign e_pdir[g]  = 16'd0;  assign e_own[g] = 16'd0;
       assign e_iset[g]  = 8'd0;   assign e_iclr[g]  = 8'd0;   assign e_rdata[g] = 16'd0;
-      assign e_baddr[g] = 6'd0;   assign e_bwdata[g] = 16'd0;
+      assign e_baddr[g] = 8'd0;   assign e_bwdata[g] = 16'd0;
       assign e_bwe[g]   = 1'b0;   assign e_bact[g]  = 1'b0;   assign e_brd[g] = 1'b0;
       assign tx_full[g] = 1'b1;   assign rx_empty[g] = 1'b1;  assign rx_rdata[g*16 +: 16] = 16'd0;
-      assign e_stall[g] = 1'b0;
+      assign e_stall[g] = 1'b0;   assign e_owe[g]   = 1'b0;   assign e_oacc[g] = 1'b0;
     end
   endgenerate
 
@@ -231,23 +231,23 @@ module tt_um_pemu_protocol_emulator #(
     for (g = 0; g < NE; g = g + 1) begin : g_ren
       assign imem_ren[g] = host_here[g] || (lend[g] ? (e_brd[g ^ 1] || !lend_q[g]) : (e_fen[g] || imem_dirty[g]));
       always @(posedge clk) begin
-        if (!rst_n || host_here[g] || lend[g]) imem_dirty[g] <= 1'b1;
+        if (!rst_n || host_here[g] || lend[g] || e_oacc[g]) imem_dirty[g] <= 1'b1;
         else if (imem_ren[g])                  imem_dirty[g] <= 1'b0;
       end
     end
   endgenerate
-  pemu_imem imem0 (.clk(clk), .addr(host_here[0] ? imem_addr[5:0] : (lend[0] ? e_baddr[1] : e_fetch[0])), .ren(imem_ren[0]),
-                   .wen((host_here[0] && imem_we) || (lend[0] && e_bwe[1])),
-                   .wdata(host_here[0] ? imem_wdata : e_bwdata[1]), .rdata(imem_q[0]));
-  pemu_imem imem1 (.clk(clk), .addr(host_here[1] ? imem_addr[5:0] : (lend[1] ? e_baddr[0] : e_fetch[1])), .ren(imem_ren[1]),
-                   .wen((host_here[1] && imem_we) || (lend[1] && e_bwe[0])),
-                   .wdata(host_here[1] ? imem_wdata : e_bwdata[0]), .rdata(imem_q[1]));
-  pemu_imem imem2 (.clk(clk), .addr(host_here[2] ? imem_addr[5:0] : (lend[2] ? e_baddr[3] : e_fetch[2])), .ren(imem_ren[2]),
-                   .wen((host_here[2] && imem_we) || (lend[2] && e_bwe[3])),
-                   .wdata(host_here[2] ? imem_wdata : e_bwdata[3]), .rdata(imem_q[2]));
-  pemu_imem imem3 (.clk(clk), .addr(host_here[3] ? imem_addr[5:0] : (lend[3] ? e_baddr[2] : e_fetch[3])), .ren(imem_ren[3]),
-                   .wen((host_here[3] && imem_we) || (lend[3] && e_bwe[2])),
-                   .wdata(host_here[3] ? imem_wdata : e_bwdata[2]), .rdata(imem_q[3]));
+  pemu_imem imem0 (.clk(clk), .addr(host_here[0] ? imem_addr[7:0] : (lend[0] ? e_baddr[1] : e_fetch[0])), .ren(imem_ren[0]),
+                   .wen((host_here[0] && imem_we) || (lend[0] && e_bwe[1]) || e_owe[0]),
+                   .wdata(host_here[0] ? imem_wdata : (lend[0] ? e_bwdata[1] : e_bwdata[0])), .rdata(imem_q[0]));
+  pemu_imem imem1 (.clk(clk), .addr(host_here[1] ? imem_addr[7:0] : (lend[1] ? e_baddr[0] : e_fetch[1])), .ren(imem_ren[1]),
+                   .wen((host_here[1] && imem_we) || (lend[1] && e_bwe[0]) || e_owe[1]),
+                   .wdata(host_here[1] ? imem_wdata : (lend[1] ? e_bwdata[0] : e_bwdata[1])), .rdata(imem_q[1]));
+  pemu_imem imem2 (.clk(clk), .addr(host_here[2] ? imem_addr[7:0] : (lend[2] ? e_baddr[3] : e_fetch[2])), .ren(imem_ren[2]),
+                   .wen((host_here[2] && imem_we) || (lend[2] && e_bwe[3]) || e_owe[2]),
+                   .wdata(host_here[2] ? imem_wdata : (lend[2] ? e_bwdata[3] : e_bwdata[2])), .rdata(imem_q[2]));
+  pemu_imem imem3 (.clk(clk), .addr(host_here[3] ? imem_addr[7:0] : (lend[3] ? e_baddr[2] : e_fetch[3])), .ren(imem_ren[3]),
+                   .wen((host_here[3] && imem_we) || (lend[3] && e_bwe[2]) || e_owe[3]),
+                   .wdata(host_here[3] ? imem_wdata : (lend[3] ? e_bwdata[2] : e_bwdata[3])), .rdata(imem_q[3]));
 
   // ------------------------------------------------------------------
   // IRQ flags: set wins over clear in the same cycle
@@ -261,29 +261,33 @@ module tt_um_pemu_protocol_emulator #(
   end
 
   // ------------------------------------------------------------------
-  // pin crossbar: highest-numbered owning engine drives the pin
+  // pin crossbar. Several engines may own a pin: they combine as on an open-drain wire, low wins. On
+  // the bidirectional pins an engine that released the pin (direction 0) leaves it to the others. The
+  // dedicated outputs always drive, so there every owner's value counts.
   // ------------------------------------------------------------------
   reg [15:0] pin_val;
   reg [15:0] pin_dir;
-  reg [15:0] pin_own;
   integer p, e;
   always @* begin
-    pin_val = 16'd0;
-    pin_dir = 16'd0;
-    pin_own = 16'd0;
     for (p = 0; p < 16; p = p + 1) begin
+      pin_val[p] = 1'b1;
+      pin_dir[p] = 1'b0;
       for (e = 0; e < NE; e = e + 1) begin
         if (e_own[e][p]) begin
-          pin_val[p] = e_pout[e][p];
-          pin_dir[p] = e_pdir[e][p];
-          pin_own[p] = 1'b1;
+`ifdef BUG_PIN_LAST_OWNER
+          pin_val[p] = e_pout[e][p];                                       // planted bug: the highest engine wins
+`else
+          if (!e_pout[e][p] && (e_pdir[e][p] || (p >= 8))) pin_val[p] = 1'b0;
+`endif
+          if (e_pdir[e][p]) pin_dir[p] = 1'b1;
         end
       end
+      if (!(e_own[0][p] || e_own[1][p] || e_own[2][p] || e_own[3][p])) pin_val[p] = 1'b0;
     end
   end
 
   assign uio_out = pin_val[7:0];
-  assign uio_oe  = pin_dir[7:0] & pin_own[7:0];
+  assign uio_oe  = pin_dir[7:0];
   assign uo_out  = {pin_val[15:9], miso};
 
   // ------------------------------------------------------------------
@@ -300,6 +304,6 @@ module tt_um_pemu_protocol_emulator #(
     endcase
   end
 
-  wire _unused = &{ena, pin_val[8], pin_dir[15:8], pin_own[15:8], 1'b0};
+  wire _unused = &{ena, pin_val[8], pin_dir[15:8], 1'b0};
 
 endmodule
