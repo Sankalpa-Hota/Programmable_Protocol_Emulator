@@ -51,7 +51,7 @@ The RTL is parameterised on the top module (`src/project.v`). The defaults are t
 | HAS_CRC | 1 | 0 or 1 | CRC unit |
 | CLKDIV_WIDTH | 16 | 1 to 16 | Bits of the clock divider register |
 
-Local synthesis (typical corner, standard cells only): default 334,216 um^2; two engines with 8-word FIFOs 188,833 um^2 (-43%); no packet buffer, line coder or CRC and an 8-bit divider 286,947 um^2 (-14%).
+Local synthesis (typical corner, standard cells only): default 367,488 um^2; two engines with 8-word FIFOs 206,465 um^2 (-44%); no packet buffer, line coder or CRC and an 8-bit divider 318,541 um^2 (-13%).
 
 ## Programming PEMU
 

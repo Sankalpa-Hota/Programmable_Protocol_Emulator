@@ -1,0 +1,35 @@
+Preparing to run yowasp-yosys. This might take a while...
+======== ABC command line "source /tmp/yosys-liberty-scl-cache/yosys_merged_scl_convert_1b903155_0.script"
+Parsing finished successfully.  Parsing time =     0.02 sec
+Scl_LibertyReadGenlib() skipped cell "sg13cmos5l_antennanp" due to dont_use attribute.
+Scl_LibertyReadGenlib() skipped cell "sg13cmos5l_decap_4" due to dont_use attribute.
+Scl_LibertyReadGenlib() skipped cell "sg13cmos5l_decap_8" due to dont_use attribute.
+Scl_LibertyReadGenlib() skipped sequential cell "sg13cmos5l_dfrbp_1".
+Scl_LibertyReadGenlib() skipped sequential cell "sg13cmos5l_dfrbp_2".
+Scl_LibertyReadGenlib() skipped sequential cell "sg13cmos5l_dfrbpq_1".
+Scl_LibertyReadGenlib() skipped sequential cell "sg13cmos5l_dfrbpq_2".
+Scl_LibertyReadGenlib() skipped sequential cell "sg13cmos5l_dlhq_1".
+Scl_LibertyReadGenlib() skipped sequential cell "sg13cmos5l_dlhr_1".
+Scl_LibertyReadGenlib() skipped sequential cell "sg13cmos5l_dlhrq_1".
+Scl_LibertyReadGenlib() skipped sequential cell "sg13cmos5l_dllr_1".
+Scl_LibertyReadGenlib() skipped sequential cell "sg13cmos5l_dllrq_1".
+Scl_LibertyReadGenlib() skipped three-state cell "sg13cmos5l_ebufn_2".
+Scl_LibertyReadGenlib() skipped three-state cell "sg13cmos5l_ebufn_4".
+Scl_LibertyReadGenlib() skipped three-state cell "sg13cmos5l_ebufn_8".
+Scl_LibertyReadGenlib() skipped three-state cell "sg13cmos5l_einvn_2".
+Scl_LibertyReadGenlib() skipped three-state cell "sg13cmos5l_einvn_4".
+Scl_LibertyReadGenlib() skipped three-state cell "sg13cmos5l_einvn_8".
+Scl_LibertyReadGenlib() skipped cell "sg13cmos5l_fill_1" due to dont_use attribute.
+Scl_LibertyReadGenlib() skipped cell "sg13cmos5l_fill_2" due to dont_use attribute.
+Scl_LibertyReadGenlib() skipped cell "sg13cmos5l_fill_4" due to dont_use attribute.
+Scl_LibertyReadGenlib() skipped cell "sg13cmos5l_fill_8" due to dont_use attribute.
+Scl_LibertyReadGenlib() skipped cell "sg13cmos5l_lgcp_1" due to dont_use attribute.
+Scl_LibertyReadGenlib() skipped sequential cell "sg13cmos5l_sdfbbp_1".
+Scl_LibertyReadGenlib() skipped sequential cell "sg13cmos5l_sdfrbp_1".
+Scl_LibertyReadGenlib() skipped sequential cell "sg13cmos5l_sdfrbp_2".
+Scl_LibertyReadGenlib() skipped sequential cell "sg13cmos5l_sdfrbpq_1".
+Scl_LibertyReadGenlib() skipped sequential cell "sg13cmos5l_sdfrbpq_2".
+Scl_LibertyReadGenlib() skipped cell "sg13cmos5l_sighold" due to dont_use attribute.
+Scl_LibertyReadGenlib() skipped cell "sg13cmos5l_slgcp_1" due to dont_use attribute.
+Library "sg13cmos5l_stdcell_typ_1p20V_25C" from "./../pdk/sg13cmos5l_stdcell_typ.lib" has 54 cells (30 skipped: 14 seq; 6 tri-state; 0 no func; 10 dont_use; 0 with 2 outputs; 0 with 3+ outputs).  Time =     0.03 sec
+Memory =    2.25 MB. Time =     0.03 sec
