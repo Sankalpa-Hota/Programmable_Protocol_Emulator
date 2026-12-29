@@ -83,5 +83,9 @@ bug:
 	perl -pi -e 's|\Q$(ROOT)\E|.|g' $(LOGDIR)/bug_$(BUG).log ; \
 	$(ROOT)/uvm/common/check_log.sh $(LOGDIR)/bug_$(BUG).log expect_fail | tee -a $(LOGDIR)/bugs.txt
 
+# print a variable, for scripts/uvm_all.sh
+print-%:
+	@echo $($*)
+
 clean:
 	rm -rf obj_dir* build.log

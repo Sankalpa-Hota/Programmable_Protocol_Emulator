@@ -5,10 +5,10 @@ Clock Skew (Setup)
 ======================= nom_slow_1p08V_125C Corner ===================================
 
 Clock clk
-1.985057 source latency _44548_/CLK ^
--0.923334 target latency eng[0].u_slice.u_eng.u_cg_ins.u_icg/CLK ^
+1.838005 source latency eng[2].u_slice._1303_/CLK ^
+-0.711082 target latency eng[2].u_slice.u_eng.u_cg_ins.u_icg/CLK ^
 0.250000 clock uncertainty
--0.091739 CRPR
+-0.054754 CRPR
 --------------
-1.219984 setup skew
+1.322170 setup skew
 

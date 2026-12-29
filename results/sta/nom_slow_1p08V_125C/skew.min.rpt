@@ -5,10 +5,10 @@ Clock Skew (Hold)
 ======================= nom_slow_1p08V_125C Corner ===================================
 
 Clock clk
-1.616605 source latency _44543_/CLK ^
--1.986223 target latency _44545_/CLK ^
+1.419364 source latency eng[3].u_slice.u_eng._10566_/CLK ^
+-1.905276 target latency eng[3].u_slice.u_eng._10469_/CLK ^
 -0.250000 clock uncertainty
--0.195839 CRPR
+-0.054754 CRPR
 --------------
--0.815457 hold skew
+-0.790666 hold skew
 

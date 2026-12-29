@@ -27,3 +27,4 @@ docs/waves/build
 docs/waves/build.log
 uvm/*/logs_gl/
 formal/*/work
+uvm/gls/blocks/*.log

@@ -222,6 +222,8 @@ package eng_pkg;
   `ENG_TEST(test_push_full_and_drain, 0)
   `ENG_TEST(test_far_call, 0)
   `ENG_TEST(test_arithmetic, 0)
+  `ENG_TEST(test_arithmetic_crc, 0)
+  `ENG_TEST(test_jmp_fifo_level, 0)
   `ENG_TEST(test_own_memory, 0)
   `ENG_TEST(test_timeout, 0)
   `ENG_TEST(test_tick_from_pin, 0)

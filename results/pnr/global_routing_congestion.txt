@@ -1,17 +1,16 @@
-
 [INFO GRT-0096] Final congestion report:
-Layer         Resource        Demand        Usage (%)    Max H / Max V / Total Overflow
+Layer         Resource        Demand        Usage (%)    Max H / Max V / Total Congestion
 ---------------------------------------------------------------------------------------
 Metal1               0             0            0.00%             0 /  0 /  0
-Metal2          221887        109078           49.16%             0 /  0 /  0
-Metal3          283288        185570           65.51%             0 /  0 /  0
-Metal4          207259          7470            3.60%             0 /  0 /  0
+Metal2          213404        119106           55.81%             0 /  0 /  0
+Metal3          270950        163098           60.19%             0 /  0 /  0
+Metal4          198967          7679            3.86%             0 /  0 /  0
 ---------------------------------------------------------------------------------------
-Total           712434        302118           42.41%             0 /  0 /  0
+Total           683321        289883           42.42%             0 /  0 /  0
 
-[INFO GRT-0018] Total wirelength: 2777868 um
-[INFO GRT-0014] Routed nets: 32685
-[INFO GRT-0303] Global routing runtime = 00:00:06
+[INFO GRT-0018] Total wirelength: 2737634 um
+[INFO GRT-0014] Routed nets: 36754
+[INFO GRT-0303] Global routing runtime = 00:00:02
 Setting global connections for newly added cells…
 [INFO] Setting global connections...
 imem0.u_sram matched with imem0.u_sram
@@ -24,7 +23,7 @@ imem3.u_sram matched with imem3.u_sram
 imem3.u_sram matched with imem3.u_sram
 [INFO ODB-0403] 0 connections made, 0 conflicts skipped.
 Updating metrics…
-Cell type report:                       Count       Area
-  Macro                                     4   60961.79
-  Buffer                                    1       7.26
-  Clock buffer                            836
+Cell type report:                       Count        Area
+  Macro                                     4   112508.42
+  Buffer                                    1        7.26
+  Clock buffer                            835    32753.55
