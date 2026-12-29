@@ -1,0 +1,209 @@
+run 52476439612  commit 7e024d7e277212e539d14552ad9baa6ddba6a05b  Tue Dec 29 08:58:22 UTC 2026
+== flow steps present
+01-verilator-lint
+02-checker-linttimingconstructs
+03-checker-linterrors
+04-checker-lintwarnings
+05-yosys-jsonheader
+06-yosys-synthesis
+07-checker-yosysunmappedcells
+08-checker-yosyssynthchecks
+09-checker-netlistassignstatements
+10-openroad-checksdcfiles
+11-openroad-checkmacroinstances
+12-openroad-staprepnr
+13-openroad-floorplan
+14-openroad-dumprcvalues
+15-odb-checkmacroantennaproperties
+16-odb-setpowerconnections
+17-odb-manualmacroplacement
+18-openroad-cutrows
+19-openroad-tapendcapinsertion
+20-odb-addpdnobstructions
+21-openroad-generatepdn
+22-project-extendpowerstripes
+23-odb-removepdnobstructions
+24-odb-addroutingobstructions
+25-openroad-globalplacementskipio
+26-openroad-ioplacement
+27-odb-customioplacement
+28-odb-applydeftemplate
+29-openroad-globalplacement
+30-odb-writeverilogheader
+31-checker-powergridviolations
+32-openroad-stamidpnr
+33-openroad-repairdesignpostgpl
+34-odb-manualglobalplacement
+35-openroad-detailedplacement
+36-openroad-cts
+37-openroad-stamidpnr-1
+38-openroad-resizertimingpostcts
+39-openroad-stamidpnr-2
+40-openroad-globalrouting
+41-openroad-checkantennas
+42-openroad-repairdesignpostgrt
+43-odb-diodesonports
+44-openroad-repairantennaspostgrt
+45-openroad-stamidpnr-3
+46-openroad-detailedrouting
+47-openroad-repairantennaspostdrt
+48-odb-removeroutingobstructions
+49-openroad-checkantennas-1
+50-checker-trdrc
+51-odb-reportdisconnectedpins
+52-checker-disconnectedpins
+53-odb-reportwirelength
+54-checker-wirelength
+55-openroad-fillinsertion
+56-odb-cellfrequencytables
+57-openroad-rcx
+58-openroad-stapostpnr
+59-openroad-irdropreport
+== error.log
+[PSM-0069] Check connectivity failed on VPWR.
+[PSM-0069] Check connectivity failed on VGND.
+[PSM-0069] Check connectivity failed on VPWR.
+== flow.log tail
+Logging subprocess to [repr.filename]'runs/wokwi/56-odb-cellfrequencytables/odb-cellfrequencytables.log'[/repr.filename]…
+Running 'OpenROAD.RCX' at 'runs/wokwi/57-openroad-rcx'…
+Running RCX for corners matching nom_* (/home/runner/work/Programmable_Protocol_Emulator/Programmable_Protocol_Emulator/runs/wokwi/57-openroad-rcx/nom/rcx.log)…
+OpenROAD will use 4 threads
+Logging subprocess to [repr.filename]'runs/wokwi/57-openroad-rcx/nom/rcx.log'[/repr.filename]…
+Finished RCX for corners matching nom_*.
+Running 'OpenROAD.STAPostPNR' at 'runs/wokwi/58-openroad-stapostpnr'…
+Starting STA for the nom_fast_1p32V_m40C timing corner…
+Starting STA for the nom_slow_1p08V_125C timing corner…
+Starting STA for the nom_typ_1p20V_25C timing corner…
+Logging subprocess to [repr.filename]'runs/wokwi/58-openroad-stapostpnr/nom_slow_1p08V_125C/sta.log'[/repr.filename]…
+Logging subprocess to [repr.filename]'runs/wokwi/58-openroad-stapostpnr/nom_fast_1p32V_m40C/sta.log'[/repr.filename]…
+Logging subprocess to [repr.filename]'runs/wokwi/58-openroad-stapostpnr/nom_typ_1p20V_25C/sta.log'[/repr.filename]…
+Finished STA for the nom_typ_1p20V_25C timing corner.
+Logging subprocess to [repr.filename]'runs/wokwi/58-openroad-stapostpnr/nom_typ_1p20V_25C/filter_unannotated.log'[/repr.filename]…
+Finished STA for the nom_fast_1p32V_m40C timing corner.
+Finished STA for the nom_slow_1p08V_125C timing corner.
+Logging subprocess to [repr.filename]'runs/wokwi/58-openroad-stapostpnr/nom_fast_1p32V_m40C/filter_unannotated.log'[/repr.filename]…
+Logging subprocess to [repr.filename]'runs/wokwi/58-openroad-stapostpnr/nom_slow_1p08V_125C/filter_unannotated.log'[/repr.filename]…
+Running 'OpenROAD.IRDropReport' at 'runs/wokwi/59-openroad-irdropreport'…
+'VSRC_LOC_FILES' was not given a value, which may make the results of IR drop analysis inaccurate. If you are not integrating a top-level chip for manufacture, you may ignore this warning, otherwise, see the documentation for 'VSRC_LOC_FILES'.
+OpenROAD will use 4 threads
+Logging subprocess to [repr.filename]'runs/wokwi/59-openroad-irdropreport/openroad-irdropreport.log'[/repr.filename]…
+[PSM-0043] Shorted shape on net VPWR to instance imem0.u_sram at (7.620um, 22.935um) - (10.430um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem0.u_sram at (30.100um, 22.935um) - (32.910um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem0.u_sram at (52.580um, 22.935um) - (55.390um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem0.u_sram at (75.060um, 22.935um) - (77.870um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem0.u_sram at (154.410um, 22.935um) - (157.220um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem0.u_sram at (176.890um, 22.935um) - (179.700um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem0.u_sram at (188.130um, 22.935um) - (190.940um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem0.u_sram at (199.370um, 22.935um) - (202.180um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem0.u_sram at (233.090um, 22.935um) - (235.900um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem1.u_sram at (277.380um, 22.935um) - (280.190um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem1.u_sram at (299.860um, 22.935um) - (302.670um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem1.u_sram at (322.340um, 22.935um) - (325.150um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem1.u_sram at (344.820um, 22.935um) - (347.630um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem1.u_sram at (424.170um, 22.935um) - (426.980um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem1.u_sram at (446.650um, 22.935um) - (449.460um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem1.u_sram at (457.890um, 22.935um) - (460.700um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem1.u_sram at (469.130um, 22.935um) - (471.940um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem1.u_sram at (502.850um, 22.935um) - (505.660um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem2.u_sram at (547.140um, 22.935um) - (549.950um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem2.u_sram at (569.620um, 22.935um) - (572.430um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem2.u_sram at (592.100um, 22.935um) - (594.910um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem2.u_sram at (614.580um, 22.935um) - (617.390um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem2.u_sram at (693.930um, 22.935um) - (696.740um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem2.u_sram at (716.410um, 22.935um) - (719.220um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem2.u_sram at (727.650um, 22.935um) - (730.460um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem2.u_sram at (738.890um, 22.935um) - (741.700um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem2.u_sram at (772.610um, 22.935um) - (775.420um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem3.u_sram at (816.900um, 22.935um) - (819.710um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem3.u_sram at (839.380um, 22.935um) - (842.190um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem3.u_sram at (861.860um, 22.935um) - (864.670um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem3.u_sram at (884.340um, 22.935um) - (887.150um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem3.u_sram at (963.690um, 22.935um) - (966.500um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem3.u_sram at (986.170um, 22.935um) - (988.980um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem3.u_sram at (997.410um, 22.935um) - (1000.220um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem3.u_sram at (1008.650um, 22.935um) - (1011.460um, 29.055um), layer: Metal4.
+[PSM-0043] Shorted shape on net VPWR to instance imem3.u_sram at (1042.370um, 22.935um) - (1045.180um, 29.055um), layer: Metal4.
+[PSM-0069] Check connectivity failed on VPWR.
+== synthesis
+== floorplan utilisation
+[INFO IFP-0102] Core area:                      1208172.672 um^2
+[INFO IFP-0104] Effective utilization:                0.347
+== global placement overflow
+[INFO GPL-0041] Total routing overflow: 110.8947
+[INFO GPL-0042] Number of overflowed tiles: 745 (6.24%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.4498
+[INFO GPL-0041] Total routing overflow: 135.9550
+[INFO GPL-0042] Number of overflowed tiles: 783 (6.55%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.5276
+[INFO GPL-0041] Total routing overflow: 80.8682
+[INFO GPL-0042] Number of overflowed tiles: 651 (5.42%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.3521
+[INFO GPL-0041] Total routing overflow: 87.6874
+[INFO GPL-0042] Number of overflowed tiles: 660 (5.48%)
+[INFO GPL-0047] Routability iteration weighted routing congestion: 1.3956
+== global routing congestion
+[INFO GRT-0096] Final congestion report:
+Layer         Resource        Demand        Usage (%)    Max H / Max V / Total Congestion
+---------------------------------------------------------------------------------------
+Metal1               0             0            0.00%             0 /  0 /  0
+Metal2          222326        112880           50.77%             0 /  0 /  0
+Metal3          283566        188219           66.38%             0 /  0 /  0
+Metal4          208087          8662            4.16%             0 /  0 /  0
+---------------------------------------------------------------------------------------
+Total           713979        309761           43.39%             0 /  0 /  0
+
+[INFO GRT-0018] Total wirelength: 2840947 um
+[INFO GRT-0014] Routed nets: 33132
+[INFO GRT-0303] Global routing runtime = 00:00:06
+[INFO GRT-0018] Total wirelength: 2840947 um
+== detailed routing violations per iteration
+[INFO DRT-0195] Start 0th optimization iteration.
+[INFO DRT-0199]   Number of violations = 28392.
+[INFO DRT-0195] Start 1st optimization iteration.
+[INFO DRT-0199]   Number of violations = 17560.
+[INFO DRT-0195] Start 2nd optimization iteration.
+[INFO DRT-0199]   Number of violations = 16134.
+[INFO DRT-0195] Start 3rd optimization iteration.
+[INFO DRT-0199]   Number of violations = 797.
+[INFO DRT-0195] Start 4th optimization iteration.
+[INFO DRT-0199]   Number of violations = 33.
+[INFO DRT-0195] Start 5th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 7.
+[INFO DRT-0195] Start 6th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 6.
+[INFO DRT-0195] Start 7th guides tiles iteration.
+[INFO DRT-0199]   Number of violations = 6.
+[INFO DRT-0195] Start 8th stubborn tiles iteration.
+[INFO DRT-0199]   Number of violations = 0.
+== timing summaries
+-- runs/wokwi/12-openroad-staprepnr/summary.rpt
+┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┓
+┃                      ┃         ┃ ←         ┃          ┃           ┃ ←        ┃          ┃ ←         ┃ Setup    ┃ Setup     ┃ ←        ┃ Max Cap   ┃ Max Slew ┃
+┃ Corner/Group         ┃ Hold WS ┃ Reg-to-R… ┃ Hold TNS ┃ Hold Vios ┃ Reg-to-… ┃ Setup WS ┃ Reg-to-R… ┃ TNS      ┃ Vios      ┃ Reg-to-… ┃ Vios      ┃ Vios     ┃
+┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━┩
+│ Overall              │ -0.6018 │ -0.6018   │ -79.4628 │ 1916      │ 1916     │ -10.5841 │ 4.1148    │ -4617.0… │ 970       │ 0        │ 20        │ 9142     │
+│ nom_fast_1p32V_m40C  │ -0.4343 │ -0.4343   │ -79.4628 │ 1711      │ 1711     │ 4.1303   │ 13.2835   │ 0.0000   │ 0         │ 0        │ 20        │ 2454     │
+│ nom_slow_1p08V_125C  │ -0.6018 │ -0.6018   │ -45.1666 │ 100       │ 100      │ -10.5841 │ 4.1148    │ -4617.0… │ 767       │ 0        │ 18        │ 9142     │
+│ nom_typ_1p20V_25C    │ -0.4867 │ -0.4867   │ -37.1417 │ 105       │ 105      │ -1.2104  │ 9.8245    │ -131.34… │ 203       │ 0        │ 19        │ 4534     │
+└──────────────────────┴─────────┴───────────┴──────────┴───────────┴──────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┘
+-- runs/wokwi/58-openroad-stapostpnr/summary.rpt
+┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┓
+┃                      ┃         ┃ ←         ┃          ┃           ┃ ←        ┃          ┃ ←         ┃ Setup    ┃ Setup     ┃ ←        ┃ Max Cap   ┃ Max Slew ┃
+┃ Corner/Group         ┃ Hold WS ┃ Reg-to-R… ┃ Hold TNS ┃ Hold Vios ┃ Reg-to-… ┃ Setup WS ┃ Reg-to-R… ┃ TNS      ┃ Vios      ┃ Reg-to-… ┃ Vios      ┃ Vios     ┃
+┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━┩
+│ Overall              │ -0.0383 │ -0.0383   │ -0.0697  │ 3         │ 3        │ -0.1664  │ -0.1664   │ -0.3593  │ 4         │ 4        │ 19        │ 2347     │
+│ nom_fast_1p32V_m40C  │ -0.0383 │ -0.0383   │ -0.0697  │ 3         │ 3        │ 11.8442  │ 11.8442   │ 0.0000   │ 0         │ 0        │ 19        │ 8        │
+│ nom_slow_1p08V_125C  │ 0.5855  │ 0.5855    │ 0.0000   │ 0         │ 0        │ -0.1664  │ -0.1664   │ -0.3593  │ 4         │ 4        │ 19        │ 2347     │
+│ nom_typ_1p20V_25C    │ 0.1798  │ 0.1798    │ 0.0000   │ 0         │ 0        │ 7.3891   │ 7.3891    │ 0.0000   │ 0         │ 0        │ 19        │ 113      │
+└──────────────────────┴─────────┴───────────┴──────────┴───────────┴──────────┴──────────┴───────────┴──────────┴───────────┴──────────┴───────────┴──────────┘
+== engine regions
+== slow-corner setup violators
+
+===========================================================================
+Violator List
+============================================================================
+[setup reg-reg] imem2.u_sram/A_DOUT[0] -> imem2.u_sram/A_ADDR[4] : -0.166368
+[setup reg-reg] imem2.u_sram/A_DOUT[0] -> imem2.u_sram/A_ADDR[1] : -0.134539
+[setup reg-reg] imem2.u_sram/A_DOUT[0] -> imem2.u_sram/A_ADDR[2] : -0.039222
+[setup reg-reg] imem2.u_sram/A_DOUT[0] -> imem2.u_sram/A_ADDR[0] : -0.019122
+== final metrics
