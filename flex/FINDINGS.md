@@ -20,3 +20,8 @@ the change planned for this RTL revision.
 
 F8 together with the existing clock recovery gives an engine three time bases: its own divider, the edges
 of the data line, or a clock wire.
+
+The hardest role so far is the low-speed USB device (`programs/usb_device_rx.pasm`, `usb_device_tx.pasm`): two
+engines check address, endpoint, CRC5 and CRC16, answer ACK, NAK or data, and send a packet again from memory
+when the host did not acknowledge it. The host of the chip has no part in the timing. The answer starts 3 to 5.7
+bit times after a packet (the bus allows 7.5), with the USB host's clock up to 1.5 % off either way.

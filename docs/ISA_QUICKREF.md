@@ -67,6 +67,7 @@ With delay and side-set:
 | `.origin n` | Load address (default 0) |
 | `.wrap_target` / `.wrap` | Loop for free: after the instruction before `.wrap`, continue at `.wrap_target` |
 | `.word value` | A data word at this place |
+| `.data` | Go on at word 192, where `mem seek 0 own` points |
 | `label:` | Names the next instruction |
 | `; text` or `# text` | Comment |
 

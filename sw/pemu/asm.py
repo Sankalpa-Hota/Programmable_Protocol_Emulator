@@ -6,6 +6,7 @@ Source syntax (one instruction per line, ';' or '#' start a comment):
     .side_set 1               number of side-set bits (0-3) taken from the delay field
     .define BITS 7            named constant
     .origin 0                 load address (default 0)
+    .data                     go on at word 192, where mem seek 0 own points
     .word 0xB001              a data word at this place (read it with mem ... own)
     .wrap_target              loop start used by .wrap
     .wrap                     after the previous instruction, continue at .wrap_target
@@ -139,6 +140,8 @@ def assemble(text, origin=None):
                 defines[parts[1]] = _num(parts[2], defines)
             elif d == ".word":
                 body.append((raw.strip(), d, [parts[1]], None, 0))
+            elif d == ".data":
+                body += [("", ".word", ["0"], None, 0)] * (192 - org - len(body))
             elif d == ".origin":
                 org = _need(_num(parts[1], defines), 0, 255, "origin")
             elif d == ".wrap_target":
