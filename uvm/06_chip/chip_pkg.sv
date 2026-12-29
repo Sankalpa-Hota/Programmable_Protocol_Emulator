@@ -413,6 +413,14 @@ package chip_pkg;
       c.stop(4'b0010);
       c.wr1(eng_base(1) + 8, 0);                          // without engine 1, pins 0 and 2 go high
       check("uio_out without engine 1", c.vif.uio_out & 8'h07, 5);
+      for (int e = 0; e < 2; e++) begin                   // dedicated outputs: uo[3:1] = pins 11-9, every owner counts
+        chip_cfg cf = new();
+        cf.set_base = 9; cf.set_count = 3;
+        c.load(e, $sformatf("set pins, %0d\nend: jmp end\n", e == 0 ? 3 : 6), cf, 16'h0E00);
+      end
+      c.start(4'b0011);
+      c.wait_clocks(20);
+      check("uo[3:1], two owners", (c.vif.uo_out >> 1) & 8'h07, 2);
       hit("pin_priority"); hit("uio_oe_follows_dir"); hit("unowned_pin_input");
     endtask
   endclass

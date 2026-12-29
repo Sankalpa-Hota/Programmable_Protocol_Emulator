@@ -8,5 +8,7 @@ SEEDS    = 1 2 3
 
 include ../common/sim.mk
 
+# the planted bug of the top level (block and engine bugs are run by their benches)
 bugs:
-	@echo "no planted bugs for the chip level (block and engine bugs are run by their benches)" > logs/bugs.txt
+	@rm -f logs/bugs.txt
+	@$(MAKE) -s bug BUG=BUG_PIN_LAST_OWNER TEST=chip_ownership_and_oe_test CODE_COV=0
