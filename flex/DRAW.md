@@ -60,3 +60,8 @@ Pool of 52, seed commit 7e024d7. Made by `flex/draw.py`.
 39. Wiegand receive
 40. Z80 bus memory
 
+## RTL freeze
+
+The behaviour of the RTL was frozen at tag `rtl-v3-freeze` before any held-out program was written
+(`cat src/*.v | shasum -a 256` starts with 2c37d6f07b8617ac). Work on the layout may still change flow settings. If a held-out
+protocol shows a fault in the RTL, the fault, the fix and the new freeze are recorded in FINDINGS.md.
