@@ -34,7 +34,7 @@ export PEMU_ROOT := $(ROOT)
 # Code coverage of the RTL (line, branch, toggle): on by default, CODE_COV=0 to switch off.
 CODE_COV ?= 1
 # newer Verilator versions count branches only with a switch of their own
-COV_BRANCH := $(shell verilator --help | grep -o -m1 -e '--coverage-branch' | head -1)
+COV_BRANCH := $(shell verilator --help 2>/dev/null | grep -o -m1 -e '--coverage-branch' | head -1)
 COV_FLAGS = $(if $(filter 1,$(CODE_COV)),--coverage-line $(COV_BRANCH) --coverage-toggle --coverage-max-width 64)
 
 # Gate-level run: GL=1. The chip and system benches use the post-PnR netlist (GL_NETLIST); a block bench
