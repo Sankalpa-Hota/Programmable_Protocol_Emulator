@@ -627,7 +627,9 @@ class Engine:
                 elif o == 2:
                     v = rev16(v)
                 elif o == 3:
-                    v = self.isr_cnt if s == 6 else (self.osr_cnt if s == 7 else v)   # %isr / %osr counters
+                    v = {6: self.isr_cnt, 7: self.osr_cnt, 3: irq & 255}.get(s, v)   # %isr / %osr counters, IRQ flags
+                    if s == 3:
+                        ev.append('mov_irq')
                 ev.append('mov_dst%d' % d)
                 ev.append('mov_op%d' % o)
                 if (s == 5 or d == 3) and self.crc_n:

@@ -27,7 +27,7 @@ BINS = (["op_%d" % k for k in range(16)]
         + ["irq_mode%d" % m for m in range(3)]
         + ["set_dst%d" % d for d in (0, 1, 2, 3, 4)] + ["tick_src%d" % k for k in range(4)] + ["event_src%d" % k for k in range(4)]
         + ["alu%d_done" % k for k in range(8)] + ["alu%d_stall" % k for k in range(8)] + ["call", "jmp_far", "jx0_taken"]
-        + ["jx%d_%s" % (k, t) for k in range(1, 7) for t in ("taken", "not")] + ["mem_own_read", "mem_own_write", "mem_seek_x"]
+        + ["jx%d_%s" % (k, t) for k in range(1, 7) for t in ("taken", "not")] + ["mem_own_read", "mem_own_write", "mem_seek_x", "mov_irq"]
         + ["tx_code_bit", "tx_code_stuff", "tx_code_full", "tx_code_drain", "tx_code_append",
            "rx_code_take", "rx_code_wait", "rx_code_destuff", "tx_mode_1", "tx_mode_2", "tx_mode_3",
            "frac_stretch", "mov_count", "coder_release"]
@@ -367,6 +367,8 @@ async def test_wait_irq_timer(dut):
     ldi x, 77
     mov isr, x
     push
+    mov isr, irq            ; read the flags without waiting
+    push
     end: jmp end
     """
     await b.load(assemble(src), in_base=9)
@@ -376,7 +378,7 @@ async def test_wait_irq_timer(dut):
     b.chk.check("irq flag 3 set by engine", (b.flags >> 3) & 1, 1)
     await b.step(irq_clr=1 << 3)
     await b.run(5)
-    await b.step(irq_set=1 << 4)
+    await b.step(irq_set=1 << 4 | 1 << 6 | 1)
     await b.run(5)
     await b.pop_all()
     # MARK runs one clock after the rising edge is seen and IN runs one clock after the falling
@@ -384,6 +386,7 @@ async def test_wait_irq_timer(dut):
     b.chk.check("measured width", b.rx_words[0], 30)
     b.chk.check("flag 4 consumed", (b.flags >> 4) & 1, 0)
     b.chk.check("after handshake", b.rx_words[1], 77)
+    b.chk.check("flags read (4 was consumed)", b.rx_words[2], 0x41)
     b.finish()
 
 

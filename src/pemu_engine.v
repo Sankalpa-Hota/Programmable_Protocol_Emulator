@@ -521,7 +521,8 @@ module pemu_engine #(
     out_val   = out_right ? (osr_in & nmask) : shl32[31:16];
     case (arg[5:4])
       2'd1:    mov_val = ~src_v;
-      2'd3:    mov_val = (arg[2:0] == 3'd6) ? {11'd0, isr_cnt} : (arg[2:0] == 3'd7) ? {11'd0, osr_cnt} : src_v;
+      2'd3:    mov_val = (arg[2:0] == 3'd6) ? {11'd0, isr_cnt} : (arg[2:0] == 3'd7) ? {11'd0, osr_cnt} :
+                         (arg[2:0] == 3'd3) ? {8'd0, irq_in} : src_v;
       2'd2:    mov_val = rev16(src_v);
       default: mov_val = src_v;
     endcase
@@ -728,13 +729,7 @@ module pemu_engine #(
 
         // ------------------------------------------------------------
         OP_MOV: begin
-          case (arg[5:4])
-            2'd1:    val = ~src_v;
-            2'd3:    val = (arg[2:0] == 3'd6) ? {11'd0, isr_cnt} :          // %isr: bits in ISR
-                           (arg[2:0] == 3'd7) ? {11'd0, osr_cnt} : src_v;   // %osr: bits shifted out of OSR
-            2'd2:    val = rev16(src_v);
-            default: val = src_v;
-          endcase
+          val      = mov_val;                         // copy, inverted, reversed, or %: counters and flags
           mov_dst  = arg[8:6];
           need_crc = (arg[2:0] == 3'd5) || (mov_dst == 3'd3);
           if (need_crc && crc_busy) begin

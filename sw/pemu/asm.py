@@ -6,6 +6,7 @@ Source syntax (one instruction per line, ';' or '#' start a comment):
     .side_set 1               number of side-set bits (0-3) taken from the delay field
     .define BITS 7            named constant
     .origin 0                 load address (default 0)
+    .word 0xB001              a data word at this place (read it with mem ... own)
     .wrap_target              loop start used by .wrap
     .wrap                     after the previous instruction, continue at .wrap_target
 
@@ -30,7 +31,7 @@ Mnemonics (see docs/02_instruction_set.pdf):
     out dst, n               dst: pins x y null pindirs pc isr crc     n = 1..16
     push [iffull] [block|noblock]
     pull [ifempty] [block|noblock]
-    mov dst, [~|::|%]src     dst: pins x y crc pindirs pc isr osr  (%isr / %osr read the shift counters)
+    mov dst, [~|::|%]src     dst: pins x y crc pindirs pc isr osr  (%isr / %osr read the shift counters; src irq: the 8 flags)
     irq set|clear|wait n
     set dst, value           dst: pins x y event pindirs, value 0..63 (set event, 1 re-arms the event vector)
     set tick, div|rise|fall|both   where ticks come from: the divider, or the edges of JMP_PIN
@@ -136,6 +137,8 @@ def assemble(text, origin=None):
                 side_count = _need(_num(parts[1], defines), 0, 3, "side_set")
             elif d == ".define":
                 defines[parts[1]] = _num(parts[2], defines)
+            elif d == ".word":
+                body.append((raw.strip(), d, [parts[1]], None, 0))
             elif d == ".origin":
                 org = _need(_num(parts[1], defines), 0, 255, "origin")
             elif d == ".wrap_target":
@@ -178,6 +181,8 @@ def assemble(text, origin=None):
 
 
 def _encode(mn, ops, side, delay, side_count, defines, labels, pc=0):
+    if mn == ".word":
+        return _need(_num(ops[0], defines, labels), 0, 0xFFFF, "word")
     dly_bits = 3 - side_count
     _need(delay, 0, (1 << dly_bits) - 1, "delay")
     ds = delay
@@ -267,6 +272,8 @@ def _encode(mn, ops, side, delay, side_count, defines, labels, pc=0):
             raise AsmError("mov dst, src")
         s = ops[1].replace(" ", "").lower()
         op = 0
+        if s == "irq":
+            s = "%null"                     # the eight shared flags
         if s.startswith("~") or s.startswith("!"):
             op, s = 1, s[1:]
         elif s.startswith("%"):

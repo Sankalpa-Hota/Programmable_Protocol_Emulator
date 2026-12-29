@@ -32,7 +32,7 @@ An instruction that does not stall takes `1 + delay` ticks. One tick is `CLKDIV 
 | 3 | `out dst, n` | [8:6] dst, [3:0] n - 1 | Shift n bits out of the OSR. dst: `pins x y null pindirs pc isr crc` | `out pins, 1` | `3000` |
 | 4 | `push [iffull] [block\|noblock]` | [8] = 0, [7] iffull, [6] block | ISR to the RX FIFO | `push block` | `4040` |
 | 4 | `pull [ifempty] [block\|noblock]` | [8] = 1, [7] ifempty, [6] block | TX FIFO to the OSR. noblock on empty loads X | `pull noblock` | `4100` |
-| 5 | `mov dst, [~\|::\|%]src` | [8:6] dst, [5:4] op, [2:0] src | Copy, invert (`~`), bit-reverse (`::`) or read a shift count (`%isr`, `%osr`). dst: `pins x y crc pindirs pc isr osr` | `mov x, ~osr` | `5057` |
+| 5 | `mov dst, [~\|::\|%]src` | [8:6] dst, [5:4] op, [2:0] src | Copy, invert (`~`), bit-reverse (`::`) or read a shift count (`%isr`, `%osr`) or the IRQ flags (`irq`). dst: `pins x y crc pindirs pc isr osr` | `mov x, ~osr` | `5057` |
 | 6 | `irq set\|clear\|wait n` | [7:6] mode, [2:0] flag | Set, clear, or set and wait for one of 8 shared flags | `irq wait 2` | `6082` |
 | 7 | `set dst, value` | [8:6] dst, [5:0] value | 6-bit constant. dst: `pins x y event pindirs` (`event` arms the event vector) | `set pins, 1` | `7001` |
 | 7 | `set tick, div\|rise\|fall\|both` | [8:6] = 5, [1:0] source | Where ticks come from: the divider, or the edges of JMP_PIN | `set tick, both` | `7143` |
@@ -66,6 +66,7 @@ With delay and side-set:
 | `.define NAME value` | Named constant |
 | `.origin n` | Load address (default 0) |
 | `.wrap_target` / `.wrap` | Loop for free: after the instruction before `.wrap`, continue at `.wrap_target` |
+| `.word value` | A data word at this place |
 | `label:` | Names the next instruction |
 | `; text` or `# text` | Comment |
 

@@ -16,6 +16,7 @@ the change planned for this RTL revision.
 | F8 | A clock from outside is followed with WAIT instructions, 6 or more ticks per bit. The SPI target stops at f/24. | HDLC, SPI target | the tick can come from the edges of a pin: one instruction per outside clock edge |
 | F9 | Restart drives every owned pin, low, until the first instruction. On a live open-drain bus that is a false START. The model hid it; the chip-level run of the I2C device showed it. | I2C device | OUTCFG bit 10: restart releases the pins |
 | F10 | The host learns only "full" or "empty", so it must poll once per word (480 clocks at SCK = clock / 8). I2S and HDLC at 1 Mbit/s, which the engine handles, fail through the real host port. | I2S, HDLC on the chip | Registers 6 and 7 give the number of words in every FIFO: one poll, then a burst |
+| F11 | An engine can wait for a shared flag but not look at the flags, so it cannot watch for two things. | USB device | `mov x, irq` |
 
 F8 together with the existing clock recovery gives an engine three time bases: its own divider, the edges
 of the data line, or a clock wire.
