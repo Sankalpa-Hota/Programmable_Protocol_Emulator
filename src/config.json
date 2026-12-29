@@ -16,7 +16,7 @@
   "//": "Run 3 (2026-11-11): 22% of routing tiles overflowed at density 60 and detailed routing did not",
   "//": "converge in 6 hours (only Metal2-Metal4 route signals on CMOS5L). Spread the cells: the die has room.",
   "PL_TARGET_DENSITY_PCT": 40,
-  "GRT_ADJUSTMENT": 0.2,
+  "GRT_ADJUSTMENT": 0.15,
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
@@ -61,6 +61,10 @@
   "//": "Area-oriented synthesis: fewer, smaller cells and fewer wires (the default DELAY 4 upsized the",
   "//": "netlist to 504k um^2). Ken Pettit's CMOS5L SRAM design signs off with AREA 0.",
   "SYNTH_STRATEGY": "AREA 0",
+
+  "//": "Each engine slice is synthesized on its own and flattened afterwards. Flattening first merged the",
+  "//": "register address decoders of the four engines into one set, whose wires (1 to 1.7 mm) crossed the chip.",
+  "SYNTH_HIERARCHY_MODE": "deferred_flatten",
 
   "//": "Configuration docs: https://librelane.readthedocs.io/en/latest/reference/configuration.html",
 
