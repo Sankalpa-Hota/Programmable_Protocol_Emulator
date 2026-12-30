@@ -345,7 +345,7 @@ The first one was chosen: it removes the cause, and hold slack cannot be repaire
 
 **Fix.** `LAYERS_RC` in `src/config.json` holds the fitted values.
 
-**Result.** Same RTL, same flow, only the wire values and the margins of the repair after global routing changed: slew violations in the slow corner fell from 1,605 to 17, pins over their load limit from 14 to 0, and setup slack in the slow corner rose from +0.78 to +1.66 ns. The memory pins improved from 1.71 to 0.94 ns but stayed over their own limit, because the repair step aims at the one global limit in the configuration and not at the limit of each pin. A lower global limit moves them closer. With correct wires the flow also found that hold was not met: PD11.
+**Result.** Same RTL, same flow, only the wire values and the margins of the repair after global routing changed: slew violations in the slow corner fell from 1,605 to 17, pins over their load limit from 14 to 0, and setup slack in the slow corner rose from +0.78 to +1.66 ns. The memory pins improved from 1.71 to 0.94 ns but stayed over their own limit, because the repair step aims at the one global limit in the configuration and not at the limit of each pin. A lower global limit fixes them: with 0.75 ns 11 pins were over (worst 0.83 ns), with 0.6 ns 2 (0.67 ns), and with 0.5 ns, the final setting, none in any corner. That costs 6% more cell area than the 1 ns limit. With correct wires the flow also found that hold was not met: PD11.
 
 ## PD11. Hold was repaired before the clock wires were known
 
@@ -361,7 +361,7 @@ The first one was chosen: it removes the cause, and hold slack cannot be repaire
 
 The branch of the clock tree to the memories has a long trunk wire. Its real length is known only after global routing, and then the clock reaches memory 3 later by 0.33 ns. The hold repair had already run, and the second one, after global routing, had been switched off since an early build in which it overflowed Metal3. The repair steps also look at the typical corner only, and the fast corner came out about 0.2 ns worse.
 
-**Fix.** The hold repair after global routing is on again (`RUN_POST_GRT_RESIZER_TIMING`), with a target of 0.35 ns to cover the difference between the corners. Hold is now positive in every corner, and Metal3 does not overflow.
+**Fix.** The hold repair after global routing is on again (`RUN_POST_GRT_RESIZER_TIMING`), with a target of 0.35 ns to cover the difference between the corners. Hold is now positive in every corner (+0.26 ns at worst in the final layout), and Metal3 does not overflow (62% used).
 
 **Lesson.** A margin helps only in a step that sees the problem. Follow the slack of the failing path through the steps before raising a margin.
 

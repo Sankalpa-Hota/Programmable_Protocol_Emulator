@@ -1,7 +1,7 @@
 %Warning-PINMISSING: /home/runner/work/Programmable_Protocol_Emulator/Programmable_Protocol_Emulator/src/pemu_cg.v:33:21: Instance has missing pin: 'VDD'
    33 |   sg13cmos5l_lgcp_1 u_icg (.CLK(clk), .GATE(en), .GCLK(gclk));
       |                     ^~~~~
-                     /home/runner/work/Programmable_Protocol_Emulator/Programmable_Protocol_Emulator/runs/wokwi/tmp/dd16692ab9994b859b3efcf034e4d431.bb.v:602:43: ... Location of port declaration
+                     /home/runner/work/Programmable_Protocol_Emulator/Programmable_Protocol_Emulator/runs/wokwi/tmp/1038319b74d84850a29519696fb3d419.bb.v:602:43: ... Location of port declaration
   602 | module sg13cmos5l_lgcp_1(GCLK, CLK, GATE, VDD, VSS);
       |                                           ^~~
                      ... For warning description see https://verilator.org/warn/PINMISSING?v=5.054
@@ -9,7 +9,7 @@
 %Warning-PINMISSING: /home/runner/work/Programmable_Protocol_Emulator/Programmable_Protocol_Emulator/src/pemu_cg.v:33:21: Instance has missing pin: 'VSS'
    33 |   sg13cmos5l_lgcp_1 u_icg (.CLK(clk), .GATE(en), .GCLK(gclk));
       |                     ^~~~~
-                     /home/runner/work/Programmable_Protocol_Emulator/Programmable_Protocol_Emulator/runs/wokwi/tmp/dd16692ab9994b859b3efcf034e4d431.bb.v:602:48: ... Location of port declaration
+                     /home/runner/work/Programmable_Protocol_Emulator/Programmable_Protocol_Emulator/runs/wokwi/tmp/1038319b74d84850a29519696fb3d419.bb.v:602:48: ... Location of port declaration
   602 | module sg13cmos5l_lgcp_1(GCLK, CLK, GATE, VDD, VSS);
       |                                                ^~~
 %Warning-WIDTHEXPAND: /home/runner/work/Programmable_Protocol_Emulator/Programmable_Protocol_Emulator/src/pemu_engine.v:146:70: Operator GTE expects 32 bits on the LHS, but LHS's SEL generates 4 bits.
@@ -40,4 +40,4 @@
       |               ^~~~~
 - V e r i l a t i o n   R e p o r t: Verilator 5.054 2026-11-01 rev v5.054
 - Verilator: Built from 1.196 MB sources in 117 modules, into 1.807 MB in 7 C++ files needing 0.000 MB
-- Verilator: Walltime 0.203 s (elab=0.014, cvt=0.157, bld=0.000); cpu 0.203 s on 1 threads; allocated 36.145 MB
+- Verilator: Walltime 0.267 s (elab=0.020, cvt=0.204, bld=0.000); cpu 0.267 s on 1 threads; allocated 36.043 MB

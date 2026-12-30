@@ -13,6 +13,13 @@ module sg13cmos5l_a21oi_1 (Y, A1, A2, B1);
   input B1;
   assign Y = ~((A1&A2)|B1);
 endmodule
+module sg13cmos5l_a21oi_2 (Y, A1, A2, B1);
+  output Y;
+  input A1;
+  input A2;
+  input B1;
+  assign Y = ~((A1&A2)|B1);
+endmodule
 module sg13cmos5l_a221oi_1 (Y, A1, A2, B1, B2, C1);
   output Y;
   input A1;
@@ -36,6 +43,12 @@ module sg13cmos5l_and2_1 (X, A, B);
   input B;
   assign X = (A&B);
 endmodule
+module sg13cmos5l_and2_2 (X, A, B);
+  output X;
+  input A;
+  input B;
+  assign X = (A&B);
+endmodule
 module sg13cmos5l_and3_1 (X, A, B, C);
   output X;
   input A;
@@ -44,6 +57,14 @@ module sg13cmos5l_and3_1 (X, A, B, C);
   assign X = (A&B&C);
 endmodule
 module sg13cmos5l_and4_1 (X, A, B, C, D);
+  output X;
+  input A;
+  input B;
+  input C;
+  input D;
+  assign X = (A&B&C&D);
+endmodule
+module sg13cmos5l_and4_2 (X, A, B, C, D);
   output X;
   input A;
   input B;
@@ -84,6 +105,13 @@ endmodule
 module sg13cmos5l_decap_8 ();
 endmodule
 module sg13cmos5l_dfrbpq_1 (Q, CLK, D, RESET_B);
+  output reg Q;
+  input CLK, D, RESET_B;
+  always @(posedge CLK or negedge RESET_B)
+    if (!RESET_B) Q <= 1'b0;
+    else          Q <= D;
+endmodule
+module sg13cmos5l_dfrbpq_2 (Q, CLK, D, RESET_B);
   output reg Q;
   input CLK, D, RESET_B;
   always @(posedge CLK or negedge RESET_B)
@@ -144,7 +172,19 @@ module sg13cmos5l_nand2_1 (Y, A, B);
   input B;
   assign Y = ~(A&B);
 endmodule
+module sg13cmos5l_nand2_2 (Y, A, B);
+  output Y;
+  input A;
+  input B;
+  assign Y = ~(A&B);
+endmodule
 module sg13cmos5l_nand2b_1 (Y, A_N, B);
+  output Y;
+  input A_N;
+  input B;
+  assign Y = ~(~A_N&B);
+endmodule
+module sg13cmos5l_nand2b_2 (Y, A_N, B);
   output Y;
   input A_N;
   input B;
@@ -178,13 +218,32 @@ module sg13cmos5l_nor2_1 (Y, A, B);
   input B;
   assign Y = ~(A|B);
 endmodule
+module sg13cmos5l_nor2_2 (Y, A, B);
+  output Y;
+  input A;
+  input B;
+  assign Y = ~(A|B);
+endmodule
 module sg13cmos5l_nor2b_1 (Y, A, B_N);
   output Y;
   input A;
   input B_N;
   assign Y = ~(A|~B_N);
 endmodule
+module sg13cmos5l_nor2b_2 (Y, A, B_N);
+  output Y;
+  input A;
+  input B_N;
+  assign Y = ~(A|~B_N);
+endmodule
 module sg13cmos5l_nor3_1 (Y, A, B, C);
+  output Y;
+  input A;
+  input B;
+  input C;
+  assign Y = ~(A|B|C);
+endmodule
+module sg13cmos5l_nor3_2 (Y, A, B, C);
   output Y;
   input A;
   input B;

@@ -1,0 +1,47 @@
+workload                           mW   saving
+can_arb                          2.81     6.3x
+can_rx                           2.50     7.1x
+can_tx                           2.42     7.3x
+concurrent_protocols             3.05     5.8x
+eth10_link_pulses                2.58     6.9x
+eth10_loopback                   3.20     5.5x
+eth10_rx_buf                     2.91     6.1x
+eth10_tx                         2.44     7.3x
+eth10_tx_buf                     2.91     6.1x
+four_engines_random              2.40     7.4x
+i2c_eeprom                       2.28     7.8x
+jtag                             2.35     7.6x
+jtag_user_dr                     2.35     7.5x
+nrz_loop                         2.99     5.9x
+onewire                          2.30     7.7x
+par8_bus                         2.42     7.3x
+par8_capture                     4.02     4.4x
+par8_read                        2.35     7.6x
+par8_ready                       2.45     7.3x
+par8_write                       2.38     7.5x
+ps2_host                         2.30     7.7x
+ps2_rx                           3.95     4.5x
+spi_modes                        2.33     7.6x
+spi_target                       3.47     5.1x
+swd                              2.51     7.1x
+uart_autobaud                    2.64     6.7x
+uart_concurrent_loopback         2.43     7.3x
+uart_rx                          2.30     7.7x
+uart_tx                          2.31     7.7x
+usb_ls_rx                        2.54     7.0x
+usb_ls_tx                        2.41     7.4x
+ws2812                           2.47     7.2x
+every gate open, every memory reading: 17.77 mW
+share of the saving, average over the workloads:
+  cfg               22.1%
+  en_ins            20.8%
+  memory reads      17.9%
+  fifo words        16.6%
+  en_crc             5.7%
+  en_txc             3.9%
+  en_tmr             3.7%
+  en_rxc             3.0%
+  en_pin             2.8%
+  buffer capture     2.0%
+  en_buf             1.5%
+(at 50 MHz)

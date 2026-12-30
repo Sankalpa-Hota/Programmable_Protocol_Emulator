@@ -134,7 +134,7 @@ python -m pemu sim examples/tutorial_pulse_tx.pasm --cfg set_base=0,set_count=1,
 | Planted bugs | 29 deliberate bugs. Each one must make a test fail, and all are caught. |
 | UVM (SystemVerilog, Verilator) | Seven benches from FIFO to the whole chip, a superset of the cocotb flow. The reference model runs inside UVM through a DPI-C bridge. Functional and code coverage per bench. Logs in `uvm/*/logs`. |
 | Formal (Yosys, SMT) | FIFO, host SPI, clock gate, packet buffer and engine properties proven by induction; clock gating and known state after reset checked with bounded miters; 39 reachability covers |
-| Gate level | The template test runs on the routed netlist on every build, and all seven UVM benches run on gates (147 of 147 pass, [results/gls](results/gls/README.md)) |
+| Gate level | The template test runs on the routed netlist on every build, and all seven UVM benches run on gates (171 of 171 pass, [results/gls](results/gls/README.md)) |
 
 Known limitations and open items are listed in [results/report/EVALUATION.md](results/report/EVALUATION.md#known-limitations-and-open-items).
 
@@ -189,20 +189,20 @@ Every cocotb test, coverage bin and planted bug up to the protocol tests above h
 | Number | Value |
 |---|---|
 | Die | 1,724 x 711 um (8x4 tiles) |
-| Standard cells | 32,988 cells, 454,255 um^2 |
-| Flip-flops | 2,637, with 68 clock gates |
-| Program memory | 4 SRAM macros of 64 x 16 |
-| Utilisation | 42.6% |
-| Wire length | 2,228 mm |
+| Standard cells | 43,498 cells, 585,365 um^2 |
+| Flip-flops | 2,767, with 68 clock gates |
+| Program memory | 4 SRAM macros of 256 x 16 |
+| Utilisation | 57.8% |
+| Wire length | 2,204 mm |
 | Routing DRC errors | 0 |
-| Power on protocol traffic | 1.9 to 3.4 mW from the activity model (11.6 mW without gating) |
+| Power on protocol traffic | 2.3 to 4.0 mW from the activity model (17.8 mW with every clock gate open and every memory reading) |
 
 ## Timing results (50 MHz, after routing)
 
 | Corner | Setup slack | Hold slack |
 |---|---|---|
-| Slow (1.08 V, 125 C) | +1.80 ns | +0.59 ns |
-| Typical (1.20 V, 25 C) | +8.68 ns | +0.25 ns |
-| Fast (1.32 V, -40 C) | +12.39 ns | +0.06 ns |
+| Slow (1.08 V, 125 C) | +2.11 ns | +1.06 ns |
+| Typical (1.20 V, 25 C) | +8.79 ns | +0.57 ns |
+| Fast (1.32 V, -40 C) | +12.27 ns | +0.26 ns |
 
 All corners meet timing.

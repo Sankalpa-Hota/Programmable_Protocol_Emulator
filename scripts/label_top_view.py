@@ -65,7 +65,7 @@ for (tx, ty), cnt in tiles.items():
     ax.add_patch(Rectangle((tx * T * sx, ih - (ty + 1) * T * sy), T * sx, T * sy, color=COL[g], alpha=0.28, lw=0))
 for i, (x, y, w, h) in enumerate(macros):
     ax.add_patch(Rectangle((x * sx, ih - (y + h) * sy), w * sx, h * sy, fill=False, ec="white", lw=2.5))
-    ax.text((x + w / 2) * sx, ih - (y + h / 2) * sy, "Program memory %d\n(64 x 16 SRAM)" % i, ha="center", va="center",
+    ax.text((x + w / 2) * sx, ih - (y + h / 2) * sy, "Program memory %d\n(256 x 16 SRAM)" % i, ha="center", va="center",
             fontsize=13, color="white", weight="bold")
 for g, (sxx, syy, n) in cent.items():
     if g not in NAME or n < 50:

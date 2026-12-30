@@ -45,7 +45,7 @@ fig = plt.figure(figsize=(16, 9), dpi=110); ax = fig.add_subplot(111, projection
 for k in sorted(L, key=lambda k: L[k][0]):
     if faces[k]:
         z0, z1, c, a = L[k]
-        ax.add_collection3d(Poly3DCollection(faces[k], facecolor=c, edgecolor=(0, 0, 0, 0.15), linewidths=0.2, alpha=a))
+        ax.add_collection3d(Poly3DCollection(faces[k], facecolor=c, edgecolor=(0, 0, 0, 0.15), linewidths=0.2, alpha=a), autolim=False)
 ax.set_xlim(x0, x0 + w); ax.set_ylim(y0, y0 + h); ax.set_zlim(0, 3.2)
 ax.set_box_aspect((w, h, 3.2 * float(sys.argv[9]) if len(sys.argv) > 9 else 6))
 ax.view_init(elev=elev, azim=azim); ax.set_axis_off()
