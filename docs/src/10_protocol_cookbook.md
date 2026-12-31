@@ -821,7 +821,7 @@ The four engines are independent. Each has its own program memory (256 words), i
 
 | Shared resource | Rule |
 |---|---|
-| Output pins | each engine's `OWN` mask says which pins it drives; if two masks overlap, the highest-numbered engine wins |
+| Output pins | each engine's `OWN` mask says which pins it drives; if two masks overlap, the engines act like chips on one open-drain wire and a low wins |
 | Input pins | every engine can read every pin, so two engines can watch the same line |
 | IRQ flags | 8 flags shared by all engines and the host: engines can signal each other |
 | Host SPI port | one port for all four engines; the host time-shares it, so the sum of all data rates must fit the host link |
