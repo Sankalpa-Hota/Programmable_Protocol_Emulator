@@ -2,7 +2,7 @@
 """Snapshots of the raw reports in results/ as figures: every line is copied from the file, "[...]" marks lines left out."""
 import sys, pathlib, re, html, subprocess, tempfile
 from concurrent.futures import ThreadPoolExecutor
-H = pathlib.Path(__file__).resolve().parent; R = H.parents[1] / "results"
+H = pathlib.Path(__file__).resolve().parent; R = H.parent / "results"
 CH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 def rd(f): return (R / f).read_text().splitlines()
 def pick(f, *rng):

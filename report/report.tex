@@ -3,7 +3,7 @@
 \usepackage{graphicx,booktabs,tabularx,array,amsmath,fancyhdr,titlesec,microtype,listings,xcolor,enumitem}
 \usepackage[font=small,labelfont=bf]{caption}
 \usepackage[hidelinks]{hyperref}
-\graphicspath{{fig/}{../img/}{../img/waves/}}
+\graphicspath{{fig/}{../docs/img/}{../docs/img/waves/}}
 \pagestyle{fancy}\fancyhf{}\lhead{Protocol Emulator ASIC Competition}\rhead{PEMU}\cfoot{\thepage}
 \titleformat{\section}{\large\bfseries}{\thesection}{.6em}{}
 \titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{.6em}{}
@@ -61,7 +61,8 @@ Line coding, CRC, clock recovery on chip & \ref{sec:line}\\
 How it was verified, gate-level simulation & \ref{sec:ver}\\
 GDS, precheck, SRAM power connection & \ref{sec:pd}\\
 Assembler, examples, how to run it & \ref{sec:run}\\
-Tools used & \ref{sec:run}\\\bottomrule
+Tools used & \ref{sec:run}\\
+How AI tools were used & \ref{sec:ai}\\\bottomrule
 \end{tabularx}
 \caption{Where to find each point.}\label{tab:map}
 \end{table}
@@ -406,6 +407,15 @@ Our scripts & congestion, wire fit, clock tree, power model\\\bottomrule
 \caption{Tools. Exact versions are in \f{requirements.md}.}\label{tab:tools}
 \end{table}
 
+\section{Use of AI Tools}\label{sec:ai}
+We used Claude from Anthropic, through Claude Code. The models were Claude Opus 5.5, Claude Opus 5.6 and Claude Fable 5.1. We used them for:
+\begin{itemize}
+\item documentation, including this report and its diagrams,
+\item checking the report logs of simulation, formal, timing and layout,
+\item finding, checking and fixing bugs in the RTL and the tests.
+\end{itemize}
+The numbers in this report come from the tools in Table~\ref{tab:tools}. Their raw reports are in \f{results}.
+
 \section{Limits}
 \begin{itemize}
 \item No FPGA or silicon test yet. Every result here is simulation, proof or analysis.
@@ -419,6 +429,7 @@ Our scripts & congestion, wire fit, clock tree, power model\\\bottomrule
 \section{Conclusion}
 The held-out study is the result we care about most: 40 protocols, chosen before the RTL was changed and written after it was frozen, run without touching it. The 12 probes made that possible, because they showed what a general pin engine lacks once it has to be a device: memory of its own, arithmetic, a time-out, and a foreign clock. The next step is the same chip on an FPGA with real parts.
 
+\makeatletter\setlength{\@fpsep}{3pt plus 1fil}\makeatother\setlength{\floatsep}{3pt plus 3pt}\setlength{\intextsep}{4pt plus 3pt}\captionsetup{skip=3pt}
 \section*{Appendix: Reports}
 Each figure is copied from the file named in its grey bar. ``[...]'' marks lines left out.
 
@@ -426,15 +437,15 @@ Each figure is copied from the file named in its grey bar. ``[...]'' marks lines
 \begin{figure}[h]\includegraphics[width=\columnwidth]{log_flex.pdf}\caption{Flexibility study on the RTL of the chip.}\label{fig:flexlog}\end{figure}
 \begin{figure}[h]\includegraphics[width=\columnwidth]{log_bugs.pdf}\caption{Planted bugs in the engine and the first mismatch of each.}\label{fig:buglog}\end{figure}
 \begin{figure}[h]\includegraphics[width=\columnwidth]{log_model.pdf}\caption{Activity-based power model per protocol.}\end{figure}
-\begin{figure}[h]\includegraphics[width=.86\columnwidth]{log_uvm.pdf}\caption{UVM engine bench, one seed of every test.}\end{figure}
+\begin{figure}[h]\includegraphics[width=.72\columnwidth]{log_uvm.pdf}\caption{UVM engine bench, one seed of every test.}\end{figure}
 \begin{figure}[h]\includegraphics[width=.86\columnwidth]{log_cov.pdf}\caption{Code coverage of the engine bench.}\end{figure}
-\begin{figure}[h]\includegraphics[width=.9\columnwidth]{log_gls.pdf}\caption{UVM system bench on the routed netlist.}\end{figure}
+\begin{figure}[h]\includegraphics[width=.74\columnwidth]{log_gls.pdf}\caption{UVM system bench on the routed netlist.}\end{figure}
 \begin{figure}[h]\includegraphics[width=\columnwidth]{log_gl.pdf}\caption{Tiny Tapeout gate-level test (source paths left out).}\end{figure}
 \begin{figure}[h]\includegraphics[width=.9\columnwidth]{log_formal.pdf}\caption{Induction proof of the engine properties.}\end{figure}
 \begin{figure}[h]\includegraphics[width=\columnwidth]{log_sta.pdf}\caption{Timing after routing, in ns.}\label{fig:stalog}\end{figure}
 \begin{figure}[h]\includegraphics[width=\columnwidth]{log_path.pdf}\caption{Worst setup path, slow corner.}\label{fig:path}\end{figure}
 \begin{figure}[h]\includegraphics[width=\columnwidth]{log_route.pdf}\caption{Detailed-routing violations per iteration and routing demand per layer.}\end{figure}
-\begin{figure}[h]\includegraphics[width=.55\columnwidth]{log_precheck.pdf}\caption{Tiny Tapeout precheck.}\end{figure}
+\begin{figure}[h]\includegraphics[width=.4\columnwidth]{log_precheck.pdf}\caption{Tiny Tapeout precheck.}\end{figure}
 \begin{figure}[h]\includegraphics[width=.95\columnwidth]{log_lvs.pdf}\caption{LVS.}\end{figure}
-\begin{figure}[h]\includegraphics[width=.9\columnwidth]{log_power.pdf}\caption{OpenSTA power, typical corner, default activity.}\end{figure}
+\begin{figure}[h]\includegraphics[width=.72\columnwidth]{log_power.pdf}\caption{OpenSTA power, typical corner, default activity.}\end{figure}
 \end{document}

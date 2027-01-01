@@ -99,7 +99,7 @@ The PC row is the engine's program counter register. During a delay it already h
 The host does five things over SPI (frames in [07 Host interface](src/07_host_interface.md)):
 
 1. Stop the engine: write `CTRL` (register 0x00).
-2. Load the words with `WRITE_IMEM` (command 0x50) at address `engine * 64 + origin`.
+2. Load the words with `WRITE_IMEM` (command `0x50 + page`, a page is 64 words, 0 to 3) at address `engine * 64 + word in the page`.
 3. Write the engine's configuration registers (engine 0 at 0x10 to 0x1A, 0x1E for the event vector).
 4. Restart the engine and clear its FIFOs with `CMD` (0x01), then enable it in `CTRL`.
 5. Push data bytes with `PUSH` (command 0x30 + engine).
@@ -111,6 +111,6 @@ The host does five things over SPI (frames in [07 Host interface](src/07_host_in
 ## Where to go next
 
 - [ISA_QUICKREF.md](ISA_QUICKREF.md): every instruction on one page.
-- [sw/examples](../sw/examples): 32 working programs (UART, SPI, I2C, JTAG, PS/2, WS2812, USB, Ethernet, parallel bus, CAN, NRZ, SWD, 1-Wire), each with its pins and settings in the header.
+- [sw/examples](../sw/examples): 33 working programs (UART, SPI, I2C, JTAG, PS/2, WS2812, USB, Ethernet, parallel bus, CAN, NRZ, SWD, 1-Wire), each with its pins and settings in the header.
 - [10 Protocol cookbook](src/10_protocol_cookbook.md): how each example works, line by line.
 - Hardware help for harder protocols: line coding and bit stuffing ([06](src/06_line_coder.md)), CRC ([05](src/05_crc_unit.md)), and the pin-event vector and cycle timer ([02](src/02_instruction_set.md)).

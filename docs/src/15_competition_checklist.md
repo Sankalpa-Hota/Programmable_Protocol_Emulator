@@ -60,5 +60,5 @@ RTL and tests | done -then-> Flow integration | done | you -then-> GDS and prech
 | Run synthesis early, check mapped cell area, leave room for clock tree and routing | Yosys area studies and the flow runs (14, 17) | done |
 | SRAM may be more area-efficient for instruction memory | Evaluated against flip-flops in the area study: four 64 x 16 SRAM macros were 27% smaller with 4x the memory (D4 in 12 Design decisions); the final chip has four 256 x 16 macros | done |
 | Gate-level simulation strongly recommended | The `gl_test` job runs `test/` on the routed netlist: both tests pass (GDS run 52606977837, `results/gl/results.xml`). All seven UVM benches also run on gates: 171 of 171 runs pass (`results/gls/`, 11 section 10) | done |
-| Write-up is weighted heavily: easy to read, explains new techniques | Project report `docs/PEMU_Project_Report.pdf`, then per-block PDFs and the issue log (13) | done |
+| Write-up is weighted heavily: easy to read, explains new techniques | Project report `report/PEMU_Project_Report.pdf`, then one document per block in `docs/src` and the issue log (13) | done |
 | Start by getting a UART transmitter out of a pin, then make it programmable | `test_uart_tx` (engine level) is the first passing program | done |

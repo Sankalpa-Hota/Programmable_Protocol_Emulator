@@ -18,7 +18,7 @@ Source syntax (one instruction per line, ';' or '#' start a comment):
         out pins, 1   side 0 [6]      ; [n] = extra delay ticks
         jmp x-- bit
 
-Mnemonics (see docs/02_instruction_set.pdf):
+Mnemonics (see docs/src/02_instruction_set.md):
     jmp [cond,] target       cond: !x x-- !y y-- x!=y pin !osre
                                    c !c (flag) !pin txempty rxfull !isr (ISR has no bits)
                              a jump with a condition stays in its 64-word page; one without reaches all 256 words

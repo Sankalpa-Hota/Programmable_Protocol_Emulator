@@ -166,7 +166,7 @@ A run that is still going after 6 hours is stopped by GitHub. The runs so far an
 
 ## Documentation build
 
-The documents are Markdown files in `docs/src/` (`NN_name.md`, one `# NN Title` heading each). `docs/tools/build_docs.py` turns the figure fences (`pins`, `hflow`, `flow`, `tree`, `wave`, `schemdraw`) into drawings and prints each document to a PDF with headless Chrome. The writing rules are in `docs/tools/STYLE_GUIDE.md`.
+The documents are Markdown files in `docs/src/` (`NN_name.md`, one `# NN Title` heading each). `docs/tools/build_docs.py` turns the figure fences (`pins`, `hflow`, `flow`, `tree`, `wave`, `schemdraw`) into drawings and prints each document to a PDF with headless Chrome. These PDFs are not kept in the repository. The writing rules are in `docs/tools/STYLE_GUIDE.md`.
 
 ```bash
 cd docs
