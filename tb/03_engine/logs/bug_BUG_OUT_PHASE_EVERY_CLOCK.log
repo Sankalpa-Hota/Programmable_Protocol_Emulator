@@ -1,151 +1,194 @@
-     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ~/Documents/GIT/protocol_emulator_asic/.venv/bin/python
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:93   in _embed_init_python              Using Python 3.11.9 interpreter at ./.venv/bin/python
      -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
-     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 12.0 (stable)
      0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
-     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ~/Documents/GIT/protocol_emulator_asic/.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
      0.00ns INFO     cocotb                             Running tests
-     0.00ns INFO     cocotb.regression                  running test_engine.test_uart_tx (1/19)
+     0.00ns INFO     cocotb.regression                  running test_engine.test_uart_tx (1/27)
                                                             A UART transmitter program: decode the pin waveform and compare with the bytes sent.
-  9135.00ns INFO     test                               coverage this run: 15 of 117 bins
-  9135.00ns INFO     cocotb.tb_engine                   checks=41251 errors=0
+  9135.00ns INFO     test                               coverage this run: 15 of 164 bins
+  9135.00ns INFO     cocotb.tb_engine                   checks=47614 errors=0
   9135.00ns INFO     cocotb.regression                  test_engine.test_uart_tx passed
-  9135.00ns INFO     cocotb.regression                  running test_engine.test_jmp_and_regs (2/19)
+  9135.00ns INFO     cocotb.regression                  running test_engine.test_jmp_and_regs (2/27)
                                                             Every jump condition, X/Y decrement semantics and the pin condition, checked by values pushed out.
- 10050.00ns INFO     test                               coverage this run: 21 of 117 bins
- 10050.00ns INFO     cocotb.tb_engine                   checks=3973 errors=0
+ 10050.00ns INFO     test                               coverage this run: 21 of 164 bins
+ 10050.00ns INFO     cocotb.tb_engine                   checks=4582 errors=0
  10050.00ns INFO     cocotb.regression                  test_engine.test_jmp_and_regs passed
- 10050.00ns INFO     cocotb.regression                  running test_engine.test_shift_justify (3/19)
+ 10050.00ns INFO     cocotb.regression                  running test_engine.test_shift_justify (3/27)
                                                             Autopull with threshold 8 shifting left (MSB first) and autopush shifting right (LSB first).
- 11355.00ns INFO     test                               coverage this run: 12 of 117 bins
- 11355.00ns INFO     cocotb.tb_engine                   checks=5771 errors=0
+ 11355.00ns INFO     test                               coverage this run: 12 of 164 bins
+ 11355.00ns INFO     cocotb.tb_engine                   checks=6653 errors=0
  11355.00ns INFO     cocotb.regression                  test_engine.test_shift_justify passed
- 11355.00ns INFO     cocotb.regression                  running test_engine.test_side_set_delay (4/19)
+ 11355.00ns INFO     cocotb.regression                  running test_engine.test_side_set_delay (4/27)
                                                             SPI-style clocking: side-set drives SCK, delays stretch each half period.
- 12050.00ns INFO     test                               coverage this run: 13 of 117 bins
- 12050.00ns INFO     cocotb.tb_engine                   checks=2928 errors=0
+ 12050.00ns INFO     test                               coverage this run: 13 of 164 bins
+ 12050.00ns INFO     cocotb.tb_engine                   checks=3383 errors=0
  12050.00ns INFO     cocotb.regression                  test_engine.test_side_set_delay passed
- 12050.00ns INFO     cocotb.regression                  running test_engine.test_wait_irq_timer (5/19)
+ 12050.00ns INFO     cocotb.regression                  running test_engine.test_wait_irq_timer (5/27)
                                                             Edge waits, IRQ handshake with the host, and MARK / TIMER measuring a pulse width.
- 12805.00ns INFO     test                               coverage this run: 21 of 117 bins
- 12805.00ns INFO     cocotb.tb_engine                   checks=3220 errors=0
- 12805.00ns INFO     cocotb.regression                  test_engine.test_wait_irq_timer passed
- 12805.00ns INFO     cocotb.regression                  running test_engine.test_crc16_usb (6/19)
+ 12835.00ns INFO     test                               coverage this run: 24 of 164 bins
+ 12835.00ns INFO     cocotb.tb_engine                   checks=3875 errors=0
+ 12835.00ns INFO     cocotb.regression                  test_engine.test_wait_irq_timer passed
+ 12835.00ns INFO     cocotb.regression                  running test_engine.test_crc16_usb (6/27)
                                                             CRC unit against the published CRC-16/USB check value of "123456789" (0xB4C8).
- 14940.00ns INFO     test                               coverage this run: 18 of 117 bins
- 14940.00ns INFO     cocotb.tb_engine                   checks=9596 errors=0
- 14940.00ns INFO     cocotb.regression                  test_engine.test_crc16_usb passed
- 14940.00ns INFO     cocotb.regression                  running test_engine.test_wrap_restart_clkdiv (7/19)
+ 14970.00ns INFO     test                               coverage this run: 18 of 164 bins
+ 14970.00ns INFO     cocotb.tb_engine                   checks=11059 errors=0
+ 14970.00ns INFO     cocotb.regression                  test_engine.test_crc16_usb passed
+ 14970.00ns INFO     cocotb.regression                  running test_engine.test_wrap_restart_clkdiv (7/27)
                                                             .wrap loops without a jump, restart returns to START, clock divider spacing.
- 15535.01ns INFO     test                               coverage this run: 7 of 117 bins
- 15535.01ns INFO     cocotb.tb_engine                   checks=2477 errors=0
- 15535.01ns INFO     cocotb.regression                  test_engine.test_wrap_restart_clkdiv passed
- 15535.01ns INFO     cocotb.regression                  running test_engine.test_fifo_backpressure (8/19)
+ 15565.01ns INFO     test                               coverage this run: 7 of 164 bins
+ 15565.01ns INFO     cocotb.tb_engine                   checks=2862 errors=0
+ 15565.01ns INFO     cocotb.regression                  test_engine.test_wrap_restart_clkdiv passed
+ 15565.01ns INFO     cocotb.regression                  running test_engine.test_fifo_backpressure (8/27)
                                                             RX FIFO full stalls an autopush IN; TX FIFO empty stalls an autopull OUT; both resume with no loss.
- 16940.01ns INFO     test                               coverage this run: 13 of 117 bins
- 16940.01ns INFO     cocotb.tb_engine                   checks=6318 errors=0
- 16940.01ns INFO     cocotb.regression                  test_engine.test_fifo_backpressure passed
- 16940.01ns INFO     cocotb.regression                  running test_engine.test_event_vector (9/19)
+ 16970.01ns INFO     test                               coverage this run: 13 of 164 bins
+ 16970.01ns INFO     cocotb.tb_engine                   checks=7270 errors=0
+ 16970.01ns INFO     cocotb.regression                  test_engine.test_fifo_backpressure passed
+ 16970.01ns INFO     cocotb.regression                  running test_engine.test_event_vector (9/27)
                                                             A pin event aborts a blocked WAIT and a long delay: the engine jumps to the vector at once,
- 17455.01ns INFO     test                               coverage this run: 17 of 117 bins
- 17455.01ns INFO     cocotb.tb_engine                   checks=2140 errors=0
- 17455.01ns INFO     cocotb.regression                  test_engine.test_event_vector passed
- 17455.01ns INFO     cocotb.regression                  running test_engine.test_osre_loop (10/19)
+ 17485.01ns INFO     test                               coverage this run: 18 of 164 bins
+ 17485.01ns INFO     cocotb.tb_engine                   checks=2469 errors=0
+ 17485.01ns INFO     cocotb.regression                  test_engine.test_event_vector passed
+ 17485.01ns INFO     cocotb.regression                  running test_engine.test_osre_loop (10/27)
                                                             Shift bits out until the OSR is empty using 'jmp !osre': exactly PULL_THRESH bits per word.
- 18480.01ns INFO     test                               coverage this run: 19 of 117 bins
- 18480.01ns INFO     cocotb.tb_engine                   checks=4468 errors=0
- 18480.01ns INFO     cocotb.regression                  test_engine.test_osre_loop passed
- 18480.01ns INFO     cocotb.regression                  running test_engine.test_coder_usb_tx (11/19)
+ 18510.01ns INFO     test                               coverage this run: 19 of 164 bins
+ 18510.01ns INFO     cocotb.tb_engine                   checks=5154 errors=0
+ 18510.01ns INFO     cocotb.regression                  test_engine.test_osre_loop passed
+ 18510.01ns INFO     cocotb.regression                  running test_engine.test_coder_usb_tx (11/27)
                                                             Serializer with NRZI and USB bit stuffing: the line levels, one per tick, match the reference
- 22905.01ns INFO     test                               coverage this run: 21 of 117 bins
- 22905.01ns INFO     cocotb.tb_engine                   checks=19924 errors=0
- 22905.01ns INFO     cocotb.regression                  test_engine.test_coder_usb_tx passed
- 22905.01ns INFO     cocotb.regression                  running test_engine.test_coder_manchester (12/19)
+ 22935.01ns INFO     test                               coverage this run: 21 of 164 bins
+ 22935.01ns INFO     cocotb.tb_engine                   checks=22990 errors=0
+ 22935.01ns INFO     cocotb.regression                  test_engine.test_coder_usb_tx passed
+ 22935.01ns INFO     cocotb.regression                  running test_engine.test_coder_manchester (12/27)
                                                             Manchester (IEEE 802.3: 1 = low then high) at 6 clocks per bit with a differential pair.
- 24480.01ns INFO     test                               coverage this run: 13 of 117 bins
- 24480.01ns INFO     cocotb.tb_engine                   checks=6901 errors=0
- 24480.01ns INFO     cocotb.regression                  test_engine.test_coder_manchester passed
- 24480.01ns INFO     cocotb.regression                  running test_engine.test_coder_usb_rx (13/19)
+ 24510.01ns INFO     test                               coverage this run: 13 of 164 bins
+ 24510.01ns INFO     cocotb.tb_engine                   checks=7972 errors=0
+ 24510.01ns INFO     cocotb.regression                  test_engine.test_coder_manchester passed
+ 24510.01ns INFO     cocotb.regression                  running test_engine.test_coder_usb_rx (13/27)
                                                             Deserializer: NRZI decode, destuffing and clock recovery on a stream sent 1% slow;
- 30005.01ns INFO     test                               coverage this run: 15 of 117 bins
- 30005.01ns INFO     cocotb.tb_engine                   checks=25103 errors=0
- 30005.01ns INFO     cocotb.regression                  test_engine.test_coder_usb_rx passed
- 30005.01ns INFO     cocotb.regression                  running test_engine.test_mem_buffer (14/19)
+ 30035.01ns INFO     test                               coverage this run: 16 of 164 bins
+ 30035.01ns INFO     cocotb.tb_engine                   checks=28939 errors=0
+ 30035.01ns INFO     cocotb.regression                  test_engine.test_coder_usb_rx passed
+ 30035.01ns INFO     cocotb.regression                  running test_engine.test_mem_buffer (14/27)
                                                             Packet buffer (MEM): write two ISR words, seek back, read them, report the pointer. The memory is
- 30700.01ns INFO     test                               coverage this run: 18 of 117 bins
- 30700.01ns INFO     cocotb.tb_engine                   checks=2928 errors=0
- 30700.01ns INFO     cocotb.regression                  test_engine.test_mem_buffer passed
- 30700.01ns INFO     cocotb.regression                  running test_engine.test_coder_manchester_rx (15/19)
+ 30730.01ns INFO     test                               coverage this run: 18 of 164 bins
+ 30730.01ns INFO     cocotb.tb_engine                   checks=3383 errors=0
+ 30730.01ns INFO     cocotb.regression                  test_engine.test_mem_buffer passed
+ 30730.01ns INFO     cocotb.regression                  running test_engine.test_coder_manchester_rx (15/27)
                                                             Deserializer in Manchester mode (TX_MODE = 3): each mid-bit edge delivers its bit (boundary edges
-153835.01ns INFO     test                               coverage this run: 14 of 117 bins
-153835.01ns INFO     cocotb.tb_engine                   checks=554167 errors=0
-153835.01ns INFO     cocotb.regression                  test_engine.test_coder_manchester_rx passed
-153835.01ns INFO     cocotb.regression                  running test_engine.test_fractional_divider (16/19)
+153865.01ns INFO     test                               coverage this run: 15 of 164 bins
+153865.01ns INFO     cocotb.tb_engine                   checks=640330 errors=0
+153865.01ns INFO     cocotb.regression                  test_engine.test_coder_manchester_rx passed
+153865.01ns INFO     cocotb.regression                  running test_engine.test_fractional_divider (16/27)
                                                             CLKDIV 5 + CLKFRAC 4/16: the average tick period is exactly 6.25 clocks (1 Mbaud x 8 ticks
-158510.02ns INFO     test                               coverage this run: 7 of 117 bins
-158510.02ns INFO     cocotb.tb_engine                   checks=20837 errors=0
-158510.02ns INFO     cocotb.regression                  test_engine.test_fractional_divider passed
-158510.02ns INFO     cocotb.regression                  running test_engine.test_mov_counters (17/19)
+158540.02ns INFO     test                               coverage this run: 7 of 164 bins
+158540.02ns INFO     cocotb.tb_engine                   checks=24078 errors=0
+158540.02ns INFO     cocotb.regression                  test_engine.test_fractional_divider passed
+158540.02ns INFO     cocotb.regression                  running test_engine.test_mov_counters (17/27)
                                                             MOV x, %isr / %osr read the shift counters (for partial bytes and variable-length frames).
-158995.02ns INFO     test                               coverage this run: 19 of 117 bins
-158995.02ns INFO     cocotb.tb_engine                   checks=2009 errors=0
-158995.02ns INFO     cocotb.regression                  test_engine.test_mov_counters passed
-158995.02ns INFO     cocotb.regression                  running test_engine.test_coder_se0 (18/19)
+159025.02ns INFO     test                               coverage this run: 19 of 164 bins
+159025.02ns INFO     cocotb.tb_engine                   checks=2317 errors=0
+159025.02ns INFO     cocotb.regression                  test_engine.test_mov_counters passed
+159025.02ns INFO     cocotb.regression                  running test_engine.test_coder_se0 (18/27)
                                                             Differential NRZI output, then a raw SET drives both lines low (USB SE0) and then J:
-159910.02ns INFO     test                               coverage this run: 18 of 117 bins
-159910.02ns INFO     cocotb.tb_engine                   checks=3921 errors=0
-159910.02ns INFO     cocotb.regression                  test_engine.test_coder_se0 passed
-159910.02ns INFO     cocotb.regression                  running test_engine.test_random (19/19)
+159940.02ns INFO     test                               coverage this run: 18 of 164 bins
+159940.02ns INFO     cocotb.tb_engine                   checks=4530 errors=0
+159940.02ns INFO     cocotb.regression                  test_engine.test_coder_se0 passed
+159940.02ns INFO     cocotb.regression                  running test_engine.test_far_call (19/27)
+                                                            Programs above word 63: far jump, call and return, a jump with a condition inside page 2,
+162115.02ns INFO     test                               coverage this run: 20 of 164 bins
+162115.02ns INFO     cocotb.tb_engine                   checks=11123 errors=0
+162115.02ns INFO     cocotb.regression                  test_engine.test_far_call passed
+162115.02ns INFO     cocotb.regression                  running test_engine.test_arithmetic (20/27)
+                                                            Each arithmetic operation and its flag, with operands from a constant and from registers.
+176560.02ns INFO     test                               coverage this run: 28 of 164 bins
+176560.02ns INFO     cocotb.tb_engine                   checks=75901 errors=0
+176560.02ns INFO     cocotb.regression                  test_engine.test_arithmetic passed
+176560.02ns INFO     cocotb.regression                  running test_engine.test_arithmetic_crc (21/27)
+                                                            Each arithmetic operation with the CRC as operand, right after 16 bits went into the CRC unit: the
+199485.02ns INFO     test                               coverage this run: 38 of 164 bins
+199485.02ns INFO     cocotb.tb_engine                   checks=120336 errors=0
+199485.02ns INFO     cocotb.regression                  test_engine.test_arithmetic_crc passed
+199485.02ns INFO     cocotb.regression                  running test_engine.test_jmp_fifo_level (22/27)
+                                                            jmp txempty and jmp rxfull, taken and not taken, against FIFO levels set by the host.
+200850.02ns INFO     test                               coverage this run: 18 of 164 bins
+200850.02ns INFO     cocotb.tb_engine                   checks=6940 errors=0
+200850.02ns INFO     cocotb.regression                  test_engine.test_jmp_fifo_level passed
+200850.02ns INFO     cocotb.regression                  running test_engine.test_own_memory (23/27)
+                                                            The engine uses its own memory while it runs: a table and variables beside the program. Every read is
+205275.02ns INFO     test                               coverage this run: 21 of 164 bins
+205275.02ns INFO     cocotb.tb_engine                   checks=22941 errors=0
+205275.02ns INFO     cocotb.regression                  test_engine.test_own_memory passed
+205275.02ns INFO     cocotb.regression                  running test_engine.test_timeout (24/27)
+                                                            Time-out event: a WAIT for a device that never answers ends when TIMER reaches Y; with the timer
+211650.02ns INFO     test                               coverage this run: 20 of 164 bins
+211650.02ns INFO     cocotb.tb_engine                   checks=32926 errors=0
+211650.02ns INFO     cocotb.regression                  test_engine.test_timeout passed
+211650.02ns INFO     cocotb.regression                  running test_engine.test_tick_from_pin (25/27)
+                                                            Ticks from a clock wire: an SPI target in full duplex, two instructions per bit, with 4 clocks per half
+214535.02ns INFO     test                               coverage this run: 16 of 164 bins
+214535.02ns INFO     cocotb.tb_engine                   checks=15111 errors=0
+214535.02ns INFO     cocotb.regression                  test_engine.test_tick_from_pin passed
+214535.02ns INFO     cocotb.regression                  running test_engine.test_stuff_violation (26/27)
+                                                            HDLC: a flag (six ones) is a stuffing violation after five. The event finds each flag in the bit stream
+220660.02ns INFO     test                               coverage this run: 21 of 164 bins
+220660.02ns INFO     cocotb.tb_engine                   checks=31622 errors=0
+220660.02ns INFO     cocotb.regression                  test_engine.test_stuff_violation passed
+220660.02ns INFO     cocotb.regression                  running test_engine.test_random (27/27)
                                                             Random programs, configurations, pins, host FIFO traffic and IRQ flags, compared every clock.
-169910.02ns ERROR    cocotb.tb_engine                   MISMATCH cycle 995 pins_dir: got 0xdd77 expected 0xc593
-169920.02ns ERROR    cocotb.tb_engine                   MISMATCH cycle 996 pins_dir: got 0xdd77 expected 0xc593
-170080.02ns ERROR    cocotb.tb_engine                   MISMATCH cycle 1012 pins_dir: got 0xdd57 expected 0xdd77
-170110.02ns ERROR    cocotb.tb_engine                   MISMATCH cycle 1015 pins_dir: got 0xdd67 expected 0xdd57
-170170.02ns ERROR    cocotb.tb_engine                   MISMATCH cycle 1021 pins_dir: got 0xdd77 expected 0xdd67
-170200.02ns ERROR    cocotb.tb_engine                   MISMATCH cycle 1024 pins_dir: got 0xdd57 expected 0xdd77
-170350.02ns ERROR    cocotb.tb_engine                   MISMATCH cycle 1039 pins_dir: got 0xdd47 expected 0xdd57
-170380.02ns ERROR    cocotb.tb_engine                   MISMATCH cycle 1042 pins_dir: got 0xdd77 expected 0xdd47
-170420.02ns ERROR    cocotb.tb_engine                   MISMATCH cycle 1046 pins_dir: got 0xdd47 expected 0xdd77
-170450.02ns ERROR    cocotb.tb_engine                   MISMATCH cycle 1049 pins_dir: got 0xdd57 expected 0xdd47
-234355.02ns INFO     test                               coverage this run: 108 of 117 bins
-234355.02ns INFO     cocotb.tb_engine                   checks=342687 errors=54
-234355.02ns WARNING  ..otb.Test test_random.test_random 54 mismatches
-                                                        assert 54 == 0
-                                                         +  where 54 = <pemu_tb.Checker object at 0x10835c9d0>.errors
+290620.03ns ERROR    cocotb.tb_engine                   MISMATCH cycle 6991 pins_dir: got 0x0 expected 0x6ce3
+290630.03ns ERROR    cocotb.tb_engine                   MISMATCH cycle 6992 pins_dir: got 0x0 expected 0x6ce3
+291450.03ns ERROR    cocotb.tb_engine                   MISMATCH cycle 7074 pins_dir: got 0x400 expected 0x0
+291960.03ns ERROR    cocotb.tb_engine                   MISMATCH cycle 7125 pins_dir: got 0x0 expected 0x400
+291970.03ns ERROR    cocotb.tb_engine                   MISMATCH cycle 7126 pins_dir: got 0x0 expected 0x400
+299425.03ns INFO     test                               coverage this run: 139 of 164 bins
+299425.03ns INFO     cocotb.tb_engine                   checks=416881 errors=5
+299425.03ns WARNING  ..otb.Test test_random.test_random 5 mismatches
+                                                        assert 5 == 0
+                                                         +  where 5 = <pemu_tb.Checker object at 0x7f2c63024550>.errors
                                                         Traceback (most recent call last):
-                                                          File "./tb/03_engine/test_engine.py", line 883, in test_random
+                                                          File "./tb/03_engine/test_engine.py", line 1204, in test_random
                                                             b.finish()
-                                                          File "./tb/03_engine/test_engine.py", line 204, in finish
+                                                          File "./tb/03_engine/test_engine.py", line 207, in finish
                                                             self.chk.finish()
                                                           File "./tb/common/pemu_tb.py", line 123, in finish
                                                             assert self.errors == 0, "%d mismatches" % self.errors
-                                                        AssertionError: 54 mismatches
-                                                        assert 54 == 0
-                                                         +  where 54 = <pemu_tb.Checker object at 0x10835c9d0>.errors
-234355.02ns WARNING  cocotb.regression                  test_engine.test_random failed
-234355.02ns INFO     cocotb.regression                  **********************************************************************************************
+                                                        AssertionError: 5 mismatches
+                                                        assert 5 == 0
+                                                         +  where 5 = <pemu_tb.Checker object at 0x7f2c63024550>.errors
+299425.03ns WARNING  cocotb.regression                  test_engine.test_random failed
+299425.03ns INFO     cocotb.regression                  **********************************************************************************************
                                                         ** TEST                                  STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                         **********************************************************************************************
-                                                        ** test_engine.test_uart_tx               PASS        9135.00           0.12      73924.02  **
-                                                        ** test_engine.test_jmp_and_regs          PASS         915.00           0.01      62795.15  **
-                                                        ** test_engine.test_shift_justify         PASS        1305.00           0.02      65204.20  **
-                                                        ** test_engine.test_side_set_delay        PASS         695.00           0.01      60219.42  **
-                                                        ** test_engine.test_wait_irq_timer        PASS         755.00           0.01      64420.11  **
-                                                        ** test_engine.test_crc16_usb             PASS        2135.00           0.03      67989.58  **
-                                                        ** test_engine.test_wrap_restart_clkdiv   PASS         595.00           0.01      56614.21  **
-                                                        ** test_engine.test_fifo_backpressure     PASS        1405.00           0.02      64240.05  **
-                                                        ** test_engine.test_event_vector          PASS         515.00           0.01      62849.27  **
-                                                        ** test_engine.test_osre_loop             PASS        1025.00           0.02      60589.97  **
-                                                        ** test_engine.test_coder_usb_tx          PASS        4425.00           0.06      69958.29  **
-                                                        ** test_engine.test_coder_manchester      PASS        1575.00           0.02      72396.42  **
-                                                        ** test_engine.test_coder_usb_rx          PASS        5525.00           0.08      68599.30  **
-                                                        ** test_engine.test_mem_buffer            PASS         695.00           0.01      62624.42  **
-                                                        ** test_engine.test_coder_manchester_rx   PASS      123135.00           1.63      75544.98  **
-                                                        ** test_engine.test_fractional_divider    PASS        4675.00           0.07      67056.88  **
-                                                        ** test_engine.test_mov_counters          PASS         485.00           0.01      62752.18  **
-                                                        ** test_engine.test_coder_se0             PASS         915.00           0.01      68109.89  **
-                                                        ** test_engine.test_random                FAIL       74445.00           1.07      69555.20  **
+                                                        ** test_engine.test_uart_tx               PASS        9135.00           0.34      26583.40  **
+                                                        ** test_engine.test_jmp_and_regs          PASS         915.00           0.04      23375.63  **
+                                                        ** test_engine.test_shift_justify         PASS        1305.00           0.06      23602.93  **
+                                                        ** test_engine.test_side_set_delay        PASS         695.00           0.03      22729.37  **
+                                                        ** test_engine.test_wait_irq_timer        PASS         785.00           0.03      23456.07  **
+                                                        ** test_engine.test_crc16_usb             PASS        2135.00           0.09      24611.08  **
+                                                        ** test_engine.test_wrap_restart_clkdiv   PASS         595.00           0.03      22275.88  **
+                                                        ** test_engine.test_fifo_backpressure     PASS        1405.00           0.06      24226.79  **
+                                                        ** test_engine.test_event_vector          PASS         515.00           0.02      23226.02  **
+                                                        ** test_engine.test_osre_loop             PASS        1025.00           0.04      23579.40  **
+                                                        ** test_engine.test_coder_usb_tx          PASS        4425.00           0.17      25684.17  **
+                                                        ** test_engine.test_coder_manchester      PASS        1575.00           0.06      25718.80  **
+                                                        ** test_engine.test_coder_usb_rx          PASS        5525.00           0.22      25329.56  **
+                                                        ** test_engine.test_mem_buffer            PASS         695.00           0.03      23910.64  **
+                                                        ** test_engine.test_coder_manchester_rx   PASS      123135.00           4.42      27871.59  **
+                                                        ** test_engine.test_fractional_divider    PASS        4675.00           0.19      24922.97  **
+                                                        ** test_engine.test_mov_counters          PASS         485.00           0.02      23461.05  **
+                                                        ** test_engine.test_coder_se0             PASS         915.00           0.04      24241.32  **
+                                                        ** test_engine.test_far_call              PASS        2175.00           0.09      25185.49  **
+                                                        ** test_engine.test_arithmetic            PASS       14445.00           0.59      24410.41  **
+                                                        ** test_engine.test_arithmetic_crc        PASS       22925.00           0.84      27272.22  **
+                                                        ** test_engine.test_jmp_fifo_level        PASS        1365.00           0.06      21853.00  **
+                                                        ** test_engine.test_own_memory            PASS        4425.00           0.19      23613.42  **
+                                                        ** test_engine.test_timeout               PASS        6375.00           0.23      27304.07  **
+                                                        ** test_engine.test_tick_from_pin         PASS        2885.00           0.12      24144.39  **
+                                                        ** test_engine.test_stuff_violation       PASS        6125.00           0.24      25763.38  **
+                                                        ** test_engine.test_random                FAIL       78765.00           2.97      26544.60  **
                                                         **********************************************************************************************
-                                                        ** TESTS=19 PASS=18 FAIL=1 SKIP=0                   234355.02           3.25      72187.73  **
+                                                        ** TESTS=27 PASS=26 FAIL=1 SKIP=0                   299425.03          11.24      26639.55  **
                                                         **********************************************************************************************
-make[2]: *** [results_bug.xml] Error 1
-make[1]: *** [sim] Error 2
+make[2]: *** [./.venv/lib/python3.11/site-packages/cocotb_tools/makefiles/simulators/Makefile.icarus:67: results_bug.xml] Error 1
+make[1]: *** [./.venv/lib/python3.11/site-packages/cocotb_tools/makefiles/Makefile.inc:17: sim] Error 2

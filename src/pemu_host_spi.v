@@ -29,7 +29,7 @@ module pemu_host_spi (
 
     // program memory
     output wire        imem_we,
-    output wire [7:0]  imem_addr,      // [7:6] engine, [5:0] word
+    output wire [9:0]  imem_addr,      // [9:8] engine, [7:6] page, [5:0] word
     output wire        imem_re,        // read request; data arrives on imem_rdata one clock later
     output wire [15:0] imem_wdata,
     input  wire [15:0] imem_rdata,
@@ -58,7 +58,8 @@ module pemu_host_spi (
   reg [1:0] st;          // 0: command byte, 1: first byte after it, 2: data bytes
   reg       ph;          // which half of a 16-bit word comes next
   reg [7:0] cmd;
-  reg [7:0] addr;
+  reg [7:0] addr;        // register address; for program memory {engine[1:0], word[5:0]}
+  reg [1:0] page;        // program memory: 64-word page, from bits 1:0 of the command
   reg [7:0] hold;
   reg [7:0] out_sh;
   reg       ld;          // load the next 16-bit read word in this cycle
@@ -79,7 +80,10 @@ module pemu_host_spi (
   assign miso       = active ? out_sh[7] : 1'b0;
   assign reg_addr   = addr;
   assign reg_wdata  = {hold, b};
-  assign imem_addr  = addr;
+  assign imem_addr  = {addr[7:6], page, addr[5:0]};
+  // the next address of a burst: program memory carries from the word into the page, then the engine
+  wire       is_mem = (c == C_WMEM) || (c == C_RMEM);
+  wire [9:0] imem_next = imem_addr + 10'd1;
   assign imem_wdata = {hold, b};
   assign tx_wdata   = {hold, b};
 
@@ -126,6 +130,7 @@ module pemu_host_spi (
       ph     <= 1'b0;
       cmd    <= 8'd0;
       addr   <= 8'd0;
+      page   <= 2'd0;
       hold   <= 8'd0;
       out_sh <= 8'd0;
       ld     <= 1'b0;
@@ -179,6 +184,7 @@ module pemu_host_spi (
           case (st)
             2'd0: begin
               cmd    <= b;
+              page   <= b[1:0];
               st     <= 2'd1;
               ph     <= 1'b0;
               out_sh <= 8'd0;
@@ -202,7 +208,8 @@ module pemu_host_spi (
                     ph   <= 1'b1;
                   end else begin
 `ifndef BUG_SPI_NO_AUTOINC
-                    addr <= addr + 8'd1;
+                    addr <= is_mem ? {imem_next[9:8], imem_next[5:0]} : addr + 8'd1;
+                    page <= imem_next[7:6];
 `endif
                     ph   <= 1'b0;
                   end
@@ -212,7 +219,8 @@ module pemu_host_spi (
                     out_sh <= hold;
                     ph     <= 1'b1;
                   end else begin
-                    addr <= addr + 8'd1;
+                    addr <= is_mem ? {imem_next[9:8], imem_next[5:0]} : addr + 8'd1;
+                    page <= imem_next[7:6];
                     ld   <= 1'b1;
                     ph   <= 1'b0;
                   end

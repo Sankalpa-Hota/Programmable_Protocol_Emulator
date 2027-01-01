@@ -35,7 +35,7 @@ def make_config(prog, cfg_text):
 
 def run(prog, cfg, push, cycles, in_pins=0):
     """Run the engine, return one record per clock: (pins out, pin directions, pc, tx level, rx words)."""
-    imem = [0] * 64
+    imem = [0] * 256
     for k, w in enumerate(prog.words):
         imem[prog.origin + k] = w
     eng = Engine(cfg, imem)
@@ -60,7 +60,7 @@ def write_vcd(path, trace, period_ns=20):
     with open(path, "w") as f:
         f.write("$timescale 1ns $end\n$scope module pemu_iss $end\n")
         f.write("$var wire 1 ! clk $end\n$var wire 16 # pins $end\n$var wire 16 $ pindirs $end\n")
-        f.write("$var wire 6 % pc $end\n$var wire 3 & tx_level $end\n")
+        f.write("$var wire 8 % pc $end\n$var wire 3 & tx_level $end\n")
         for p in range(16):
             f.write("$var wire 1 p%d pin%d $end\n" % (p, p))
         f.write("$upscope $end\n$enddefinitions $end\n")

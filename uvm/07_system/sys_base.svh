@@ -141,9 +141,9 @@ class host_agent;
     xfer(tx, r); vals = words_in(r, 2, n);
   endtask
   task automatic rd1(int addr, output int v); iq q; rd(addr, 1, q); v = q[0]; endtask
-  task automatic write_imem(int addr, iq vals); iq r; xfer(words_out(8'h50, addr, vals, 1), r); endtask
+  task automatic write_imem(int addr, iq vals); iq r; xfer(words_out(8'h50 | ((addr >> 6) & 3), ((addr >> 2) & 8'hC0) | (addr & 63), vals, 1), r); endtask
   task automatic read_imem(int addr, int n, output iq vals);
-    iq tx, r; tx.push_back(8'h60); tx.push_back(addr); repeat (2 * n) tx.push_back(0);
+    iq tx, r; tx.push_back(8'h60 | ((addr >> 6) & 3)); tx.push_back(((addr >> 2) & 8'hC0) | (addr & 63)); repeat (2 * n) tx.push_back(0);
     xfer(tx, r); vals = words_in(r, 2, n);
   endtask
   task automatic push(int eng, iq vals); iq r; xfer(words_out(8'h30 | eng, 0, vals, 0), r); endtask

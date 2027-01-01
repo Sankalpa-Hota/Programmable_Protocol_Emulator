@@ -4,7 +4,8 @@ Same frames and register map as the desktop driver tb/common/chip.py:
     ui[0] SCK, ui[1] CS_N, ui[2] MOSI, uo[0] MISO; SPI mode 0, MSB first, 16-bit words.
     0x10 addr data..  write registers      0x20 addr ..  read registers
     0x30|e data..     push to engine e     0x40|e ..     pop from engine e
-    0x50 addr data..  write program memory 0x60 addr ..  read program memory
+    0x50|p addr data..  write program memory 0x60|p addr ..  read program memory
+                      (addr = engine << 6 | word, p = 64-word page 0 to 3)
 
 The driver only talks to a transport with one method, xfer(bytes) -> bytes (one CS-low frame).
 BitBangSpi below drives the pins on the board; the test bench passes its own transport.
@@ -33,7 +34,7 @@ class Config:
     FIELDS = dict(clkdiv=0, clkfrac=0, wrap_top=63, wrap_bot=0, start=0, out_base=0, out_count=0, out_phase=0, set_base=0,
                   set_count=0, side_base=0, side_count=0, side_dir=0, in_base=0, jmp_pin=0, out_right=0, in_right=0,
                   autopull=0, autopush=0, pull_thresh=0, push_thresh=0, crc_on_out=0, crc_on_in=0, poly=0,
-                  ev_en=0, ev_pol=0, ev_pin=0, ev_pc=0, rx_nrzi=0, tx_mode=0, tx_diff=0, stuff_n=0, stuff_any=0,
+                  ev_en=0, ev_pol=0, ev_pin=0, ev_pc=0, ev_src=0, tmr_tick=0, rel_start=0, rx_nrzi=0, tx_mode=0, tx_diff=0, stuff_n=0, stuff_any=0,
                   rx_sync=0, rx_code=0)
 
     def __init__(self, **kw):
@@ -52,13 +53,13 @@ class Config:
     def regs(self, own):
         """The 11 words written from the engine base, then the event word at base + 0xE."""
         c = self
-        return [c.clkdiv, (c.wrap_top << 8) | c.wrap_bot, (c.clkfrac << 8) | c.start,
-                (c.out_phase << 9) | (c.out_count << 4) | c.out_base,
+        return [c.clkdiv, (c.wrap_top << 8) | c.wrap_bot, (c.tmr_tick << 14) | (c.clkfrac << 8) | c.start,
+                (c.rel_start << 10) | (c.out_phase << 9) | (c.out_count << 4) | c.out_base,
                 (c.rx_code << 15) | (c.rx_sync << 14) | (c.stuff_any << 13) | (c.stuff_n << 10)
                 | (c.tx_diff << 9) | (c.tx_mode << 7) | (c.set_count << 4) | c.set_base,
                 (c.rx_nrzi << 7) | (c.side_dir << 6) | (c.side_count << 4) | c.side_base,
                 (c.jmp_pin << 4) | c.in_base, c.shiftcfg(), own, c.poly & 0xFFFF, (c.poly >> 16) & 0xFFFF], \
-               (c.ev_en << 15) | (c.ev_pol << 14) | (c.ev_pin << 8) | c.ev_pc
+               (c.ev_en << 15) | (c.ev_pol << 14) | (c.ev_src << 12) | (c.ev_pin << 8) | c.ev_pc
 
 
 def clkdiv_for(f_tick, f_clk=F_CLK):
@@ -92,12 +93,18 @@ class Pemu:
     def status(self):
         return self.rd(REG_STATUS)
 
+    def levels(self):
+        """Words waiting: ([TX FIFO of engine 0..3], [RX FIFO of engine 0..3]), read in one frame."""
+        t, r = self.rd(6, 2)
+        return [(t >> 4 * e) & 15 for e in range(4)], [(r >> 4 * e) & 15 for e in range(4)]
+
     # ---- program memory ----
+    # addr = engine << 8 | word; the 64-word page travels in the command byte
     def write_imem(self, addr, words):
-        self.xfer([0x50, addr] + words_to_bytes(words))
+        self.xfer([0x50 | (addr >> 6) & 3, (addr >> 2) & 0xC0 | addr & 63] + words_to_bytes(words))
 
     def read_imem(self, addr, n):
-        r = self.xfer([0x60, addr] + [0] * (2 * n))
+        r = self.xfer([0x60 | (addr >> 6) & 3, (addr >> 2) & 0xC0 | addr & 63] + [0] * (2 * n))
         return [(r[2 + 2 * k] << 8) | r[3 + 2 * k] for k in range(n)]
 
     # ---- engines ----
@@ -109,7 +116,7 @@ class Pemu:
         cfg.side_count, cfg.start = prog["side_count"], prog["origin"]
         cfg.clkdiv, cfg.clkfrac = clkdiv, clkfrac
         self.stop(1 << eng)                 # program memory is written only while the engine is stopped
-        self.write_imem((eng << 6) | prog["origin"], prog["words"])
+        self.write_imem((eng << 8) | prog["origin"], prog["words"])
         regs, ev = cfg.regs(own)
         self.wr(eng_base(eng), *regs)
         self.wr(eng_base(eng) + 0xE, ev)

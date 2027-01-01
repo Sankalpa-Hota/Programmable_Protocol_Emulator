@@ -205,21 +205,23 @@ Only CAUGHT passes. The printed first mismatch makes it easy to open the log and
 
 ## 8. Results
 
-From `results/sim/summary.txt` (the latest full run of `scripts/regress_all.sh`, on the final RTL with `OUT_PHASE`). `06_system` includes the 11 protocol checks, the PS/2 host, the JTAG data register test and the four-protocol concurrency test:
+From `results/sim/summary.txt` (the full run of `scripts/regress_all.sh` on GitHub, on the final RTL). `06_system` includes the 11 protocol checks, the PS/2 host, the JTAG data register test and the four-protocol concurrency test:
 
 | Bench | Runs | Pass | Merged coverage | Planted bugs caught |
 |---|---|---|---|---|
 | `01_fifo` | 9 | 9 | 100.0% (13/13) | 2/2 |
 | `02_sync` | 6 | 6 | 100.0% (6/6) | 1/1 |
-| `03_engine` | 57 | 57 | 100.0% (117/117) | 19/19 |
+| `03_engine` | 81 | 81 | 100.0% (164/164) | 21/21 |
 | `04_host_spi` | 18 | 18 | 100.0% (16/16) | 4/4 |
-| `05_chip` | 18 | 18 | 100.0% (19/19) | none planted |
-| `06_system` | 31 | 31 | 100.0% (75/75) | none planted |
-| **Total** | **139** | **139** | **246/246 bins** | **26/26** |
+| `05_chip` | 18 | 18 | 100.0% (19/19) | 1/1 |
+| `06_system` | 31 | 31 | 100.0% (76/76) | none planted |
+| **Total** | **163** | **163** | **294/294 bins** | **29/29** |
 
-The 11 protocol checks (parallel bus, CAN, NRZ, SWD, 1-Wire) were run one by one on the final RTL; their results are in `results/sim/protocol_gaps.txt`.
+The same run drives the flexibility study: 60 of 60 protocol cases (12 probe, 8 device roles, 40 held out) pass on the RTL of the whole chip (`results/sim/flex.txt`, 20).
 
-The optimised engine was also proven equal to the previous version by a formal equivalence check (1446 of 1446 points, `scripts/equiv_engine.sh`), so the simulation results and the proof cover the change from two independent directions.
+The 11 protocol checks (parallel bus, CAN, NRZ, SWD, 1-Wire) are part of `06_system`.
+
+Timing optimisations that must not change behaviour are also proven equal to the version before them by a formal equivalence check (`scripts/equiv_engine.sh`), so simulation and proof cover such a change from two independent directions.
 
 The per-bench pass lists are `results/sim/NN_*_regress.txt` and the bug lists `results/sim/NN_*_bugs.txt`.
 
@@ -255,7 +257,7 @@ The system bench's event waveforms record extra internal signals where they help
 
 It runs in two ways. `make` in `test/` simulates the RTL (with the IHP SRAM functional models); the GitHub Actions `test` job does this on every push. `make GATES=yes` simulates the **gate-level netlist** produced by the hardening flow, with the IHP standard-cell models; the `gl_test` job of the `gds` workflow runs it on the routed netlist after each hardening run. Gate-level simulation catches what RTL simulation cannot: synthesis and RTL disagreeing (for example a missing reset or an `x` that RTL simulation hides), and a netlist that is not the intended design.
 
-Result on the final build (GDS run 43752726760, commit `098e0a7`): both tests pass on the routed netlist (`results/gl/results.xml`), and precheck passes (`results/precheck/results.md`).
+Result on the final build (GDS run 52606977837, commit `11116a4`): both tests pass on the routed netlist (`results/gl/results.xml`), and precheck passes (`results/precheck/results.md`).
 
 ### UVM benches on gates
 
@@ -267,22 +269,22 @@ The two template tests touch only a small part of the chip, so every UVM bench w
 | 02 Synchronizer | synchroniser synthesised | 3 | 3 | 100% (8 bins) |
 | 03 Host SPI | host SPI, synchroniser and FIFOs synthesised | 6 | 6 | 100% (23 bins) |
 | 04 Memory + clock gate | SRAM macro model and clock gate | 3 | 3 | 100% (9 bins) |
-| 05 Engine | engine synthesised, every register compared with the reference model every clock | 82 | 82 | 100% (128 bins) |
+| 05 Engine | engine synthesised, every register compared with the reference model every clock | 106 | 106 | 100% (175 bins) |
 | 06 Chip | post-PnR chip netlist, checks through the pins and the host port | 27 | 27 | 96.9% (31 of 32 bins) |
 | 07 System | post-PnR chip netlist, every protocol and packet type | 20 | 20 | 100% (51 bins) |
 
 - **Netlists.** The chip and system benches use the routed netlist of the run above. The block benches use netlists from `uvm/gls/build_blocks.sh`, which synthesises each block with Yosys to the same IHP library as the flow. Synthesising a block on its own keeps its register names, so the engine bench still runs the reference model in lock step.
-- **Cell models.** The PDK's cell models use UDPs, which Verilator cannot run. `uvm/gls/gen_cells.py` writes zero-delay models from the liberty `function` of each cell, with hand-written models for the flip-flop and the clock gate. They were checked against the PDK models in Icarus Verilog: 35 combinational cells over every input combination and the flip-flop and clock gate over 20,000 random samples, with no mismatch.
+- **Cell models.** The PDK's cell models use UDPs, which Verilator cannot run. `uvm/gls/gen_cells.py` writes zero-delay models from the liberty `function` of each cell, with hand-written models for the flip-flop and the clock gate. They were checked against the PDK models in Icarus Verilog: 43 combinational cells over every input combination and the flip-flop and clock gate over 20,000 random samples, with no mismatch.
 - **The check can fail.** With the NAND2 model inverted on purpose, `07_system test_uart_tx` fails with 4 errors.
 - **Limits.** The routed netlist does not keep internal register names, so the chip bench runs without its per-clock observer; the bin it misses (`observer_saw_mem_ops`) is counted by the observer. Three wires that only the engine bench reads are kept in the engine netlist. The runs are zero delay; timing is covered by the sign-off STA.
 
-No design issue was found: every test that passes on RTL passes on gates. These gate-level runs use the netlist with the `OUT_PHASE` change (issue I9, GDS run 43752726760).
+No design issue was found: every test that passes on RTL passes on gates. These gate-level runs use the netlist of the final layout (GDS run 52606977837, commit `11116a4`).
 
 ## 11. What is not yet verified
 
 | Gap | Status | Plan |
 |---|---|---|
-| Gate-level simulation of the final netlist | done: both template tests pass on the routed netlist, and all 147 UVM runs pass on gates (section 10) | |
+| Gate-level simulation of the final netlist | done: both template tests pass on the routed netlist, and all 171 UVM runs pass on gates (section 10) | |
 | Formal verification | done: block properties proven by induction, clock gating and reset checked by bounded miters, 39 covers reached (section 13); items 1 and 2 are bounded, not full proofs | |
 | Static timing at the target clock | from the flow reports; see 14 PPA and physical design | |
 | Several protocols at once against device models | done: `test_concurrent_protocols` runs UART, I2C, SPI and WS2812 on four engines at once with interleaved host traffic; all four lines are active together in 10 of 120 windows of 20 us | |
@@ -299,7 +301,7 @@ A test written by the same hand as the RTL can agree with the RTL's own mistake.
 |---|---|
 | RTL and test share one misunderstanding | the reference model is a separate program (Python, written to the specification, not translated from the RTL) and is compared every clock; directed tests also check hand-computed values |
 | The specification itself is wrong | checks against outside standards that no part of the project wrote: the published CRC-16/USB check value, the USB 2.0 NRZI and stuffing rules, the IEEE 1149.1 TAP state table, UART framing, I2C, SPI, PS/2 and WS2812 timing in device models that never import PEMU code. I1 and I2 were found exactly this way |
-| Tests that cannot fail | 23 planted bugs, each of which must make a test fail; a strict runner that tells "failed" from "did not run" (T1) |
+| Tests that cannot fail | 29 planted bugs, each of which must make a test fail; a strict runner that tells "failed" from "did not run" (T1) |
 | Tests that do not reach the hard cases | functional coverage with named bins, merged across runs, 100 percent required; boundary bins after T2 |
 | Errors hidden by optimism | every problem found is recorded in 13 Issue log with its cause and fix, **including mistakes in the testbenches themselves** (T1 to T11): the runner that counted unrun builds as passes, hand expectations off by one, monitors started too late, device models left driving a pin. Writing these down keeps them visible |
 | Unverifiable claims in documents | numbers in the documents come from logs and reports in the repository (`results/`, `tb/*/logs/`), and each waveform figure names the log and time range it was drawn from |
@@ -310,15 +312,17 @@ The rule throughout: nothing is trusted because of who wrote it, only because an
 
 | Bench | Tests x seeds | Pass | Functional coverage | Code coverage (line / branch / toggle) | Planted bugs |
 |---|---|---|---|---|---|
-| 01 FIFO | 2 x 3 | 6/6 | 100% (17 bins) | 100% / 90.0% / 99.7% | 2/2 |
+| 01 FIFO | 2 x 3 | 6/6 | 100% (17 bins) | 94.1% / 87.5% / 98.2% | 2/2 |
 | 02 Synchronizer | 1 x 3 | 3/3 | 100% (8 bins) | 100% / 100% / 99.0% | 1/1 |
-| 03 Host SPI | 2 x 3 | 6/6 | 100% (23 bins) | 96.2% / 98.1% / 99.0% | 4/4 |
+| 03 Host SPI | 2 x 3 | 6/6 | 100% (23 bins) | 97.1% / 96.2% / 98.5% | 4/4 |
 | 04 Memory + clock gate | 1 x 3 | 3/3 | 100% (9 bins) | 100% / 100% / 100% | none planted |
-| 05 Engine | 24 tests, up to 8 seeds | 82/82 | 100% (128 bins) | 100% / 92.5% / 93.1% | 19/19 |
-| 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 96.2% / 78.8% / 85.4% | none planted |
-| 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 89.6% / 90.2% / 66.7% | none planted |
+| 05 Engine | 32 tests, up to 8 seeds | 106/106 | 100% (175 bins) | 96.4% / 96.0% / 93.6% | 21/21 |
+| 06 Chip | 9 x 3 | 27/27 | 100% (32 bins) | 91.6% / 85.9% / 84.3% | 1/1 |
+| 07 System | 20 x 1 | 20/20 | 100% (51 bins) | 81.6% / 83.4% / 65.3% | none planted |
 
-Every cocotb test, coverage bin and planted bug has a UVM counterpart of the same name; the UVM benches add error cases (UART break, Ethernet bad frame check and runt frame, USB bad PID, FIFO overflow and underflow through the pins, restart during a byte, packet-buffer lending with host access). Engine and chip checks run the Python reference model every clock through a DPI-C bridge: 7.1 million checks in the engine bench and 6.0 million in the chip bench, with no mismatch.
+Code coverage is measured by Verilator 5.055. The reports in `results/uvm/*/code_coverage.txt` name every line and branch point that was not reached. In the engine bench there are 28, and none of them can be reached in the default build: the paths of options that are switched off by a parameter (line coder, CRC, packet buffer), the level output of a FIFO with 16 words, conditions that are constant because the clock gate already decides them, and a write without a read in the memory model, which the memory bench covers. The chip and system benches do not aim for full code coverage of the engine; the engine bench does that.
+
+Every cocotb test, coverage bin and planted bug, except for the 11 protocol checks of the cocotb system bench, has a UVM counterpart of the same name; the UVM benches add error cases (UART break, Ethernet bad frame check and runt frame, USB bad PID, FIFO overflow and underflow through the pins, restart during a byte, packet-buffer lending with host access). Engine and chip checks run the Python reference model every clock through a DPI-C bridge: 9.5 million checks in the engine bench and 83.1 million in the chip bench, with no mismatch.
 
 | Formal check | Method | Result |
 |---|---|---|

@@ -1,0 +1,61 @@
+pass  ARINC 429 transmit, 100 kbit/s: pass
+pass  I2S transmit, 16 bit, 48.8 kHz: pass
+pass  HDLC receive, 1 Mbit/s: pass
+pass  DMX512 transmit, 2 frames: pass
+pass  HDQ controller, write and read: pass
+pass  ISO 7816 character with error signal: pass
+pass  PSI5 receive, 125 kbit/s, 2 % off: pass
+pass  Quadrature decoder, 4 M counts/s: pass
+pass  J1850 VPW transmit: pass
+pass  SENT receive, 3 us ticks, senders off by 18 %: pass
+pass  USB low-speed device, host clock +0.0 %: pass
+pass  USB low-speed device, host clock -1.5 %: pass
+pass  I2C device, 16 registers, 400 kbit/s: pass
+pass  SPI device, mode 0, 5 Mbit/s both ways: pass
+pass  USB low-speed device, host clock +1.5 %: pass
+pass  SPI device, mode 1, 5 Mbit/s both ways: pass
+pass  SPI device, mode 2, 5 Mbit/s both ways: pass
+pass  SPI device, mode 3, 5 Mbit/s both ways: pass
+pass  SWIM controller: entry, write, read back: pass
+pass  Infrared SIRC transmit, three frames: pass
+pass  Infrared NEC transmit: pass
+pass  DShot600 transmit: pass
+pass  DALI transmit: pass
+pass  Infrared RC5 transmit: pass
+pass  IrDA SIR, 115.2 kbit/s, both ways: pass
+pass  DCC track signal: pass
+pass  TDM audio transmit, 4 x 16 bit, 48.8 kHz: pass
+pass  Stepper step and direction ramp: pass
+pass  HX711 weighing scale: pass
+pass  DHT22 humidity sensor: pass
+pass  I2S receive, 1.56 MHz, one lost clock: pass
+pass  MIDI receive with running status: pass
+pass  Servo pulses, four channels: pass
+pass  SBUS receive, 16 channels: pass
+pass  ARINC 429 receive, bad words left out: pass
+pass  Infrared RC6 receive, remotes 3 % off: pass
+pass  SSI encoder, 13 bits, Gray to binary: pass
+pass  BiSS-C encoder, 2.5 MHz: pass
+pass  PDM microphone with sinc2 decimation: pass
+pass  HD44780 display, 4-bit bus: pass
+pass  TM1637 LED display: pass
+pass  Microwire EEPROM 93C46: pass
+pass  MDIO controller, 2.5 MHz: pass
+pass  Wiegand reader, 26, 34 and 32 bits: pass
+pass  NES gamepad: pass
+pass  Quad SPI flash, 6 MHz x 4: pass
+pass  SD card in SPI mode, block read with CRC: pass
+pass  AVR in-system programmer: pass
+pass  FlexRay frame, 10 Mbit/s: pass
+pass  EM4100 125 kHz tag: pass
+pass  8080 bus peripheral, 400 ns strobes: pass
+pass  Z80 bus memory with WAIT, 2.5 MHz: pass
+pass  IEEE 488 listener: pass
+pass  S/PDIF transmit, 48 kHz at 49.152 MHz: pass
+pass  SMBus with packet error check: pass
+pass  LIN responder, 19.2 kbit/s, 1.5 % off: pass
+pass  MIL-STD-1553B remote terminal: pass
+pass  Modbus RTU server, 19.2 kbit/s: pass
+pass  HDMI-CEC follower: pass
+pass  Infrared NEC receive, remotes 6 % off: pass
+60 of 60 pass on the RTL

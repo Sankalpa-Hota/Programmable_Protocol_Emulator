@@ -1,18 +1,18 @@
-     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ~/Documents/GIT/protocol_emulator_asic/.venv/bin/python
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:93   in _embed_init_python              Using Python 3.11.9 interpreter at ./.venv/bin/python
      -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
-     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 12.0 (stable)
      0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 2
-     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ~/Documents/GIT/protocol_emulator_asic/.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_chip.test_four_engines_random (1/1)
                                                             Four engines run random programs at once while the host pushes, pops and toggles pins.
-1352935.00ns INFO     test                               coverage this run: 2 of 19 bins
-1352935.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=5952496 errors=0
-1352935.00ns INFO     cocotb.regression                  test_chip.test_four_engines_random passed
-1352935.00ns INFO     cocotb.regression                  ********************************************************************************************
+2686115.00ns INFO     test                               coverage this run: 2 of 19 bins
+2686115.00ns INFO     ..otb.tt_um_pemu_protocol_emulator checks=11818488 errors=0
+2686115.00ns INFO     cocotb.regression                  test_chip.test_four_engines_random passed
+2686115.00ns INFO     cocotb.regression                  ********************************************************************************************
                                                          ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                          ********************************************************************************************
-                                                         ** test_chip.test_four_engines_random   PASS     1352935.00          34.66      39040.08  **
+                                                         ** test_chip.test_four_engines_random   PASS     2686115.00         166.93      16091.48  **
                                                          ********************************************************************************************
-                                                         ** TESTS=1 PASS=1 FAIL=0 SKIP=0                  1352935.00          34.66      39036.71  **
+                                                         ** TESTS=1 PASS=1 FAIL=0 SKIP=0                  2686115.00         166.94      16090.78  **
                                                          ********************************************************************************************

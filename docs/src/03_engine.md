@@ -6,11 +6,12 @@ This document explains how one PEMU engine (`src/pemu_engine.v`) is built inside
 
 An **engine** is a very small processor whose only job is to move bits between pins and FIFOs with exact timing. A **FIFO** (first in, first out) is a small queue: the host writes 16-bit words into the TX FIFO and reads words from the RX FIFO. The chip has four engines. Each one has:
 
-- a program counter `pc` (6 bits, so 64 instructions) and two scratch registers `x` and `y` (16 bits),
+- a program counter `pc` (8 bits, so 256 instructions) and two scratch registers `x` and `y` (16 bits),
 - an output shift register (OSR) and an input shift register (ISR), each 16 bits plus a bit count,
 - a clock divider, a 16-bit cycle timer, a 32-bit CRC unit, a delay counter,
 - its own 4-entry TX FIFO and 4-entry RX FIFO (two `pemu_fifo` instances inside the engine),
-- its own 64 x 16 program memory (an IHP SRAM macro, outside the engine).
+- a flag for the arithmetic instructions and a link register for one level of `call`,
+- its own 256 x 16 program memory (an IHP SRAM macro, outside the engine).
 
 A real example. The UART transmit program used in the engine bench is seven instructions:
 
@@ -160,7 +161,7 @@ Restart used to clear `div_cnt` to 0, so the first tick came `CLKDIV + 1` clocks
 
 ### What
 
-The program memory is an IHP SRAM macro (`RM_IHPSG13_1P_64x16_c2`, wrapped by `src/pemu_imem.v`). It is **synchronous**: the address is captured at a clock edge and the data word appears after that edge. A simple processor that sends `pc` as the address would get the instruction for `pc` one clock too late, so it would need two clocks per instruction or an extra pipeline stage.
+The program memory is an IHP SRAM macro (`RM_IHPSG13_1P_256x16_c2_bm_bist`, wrapped by `src/pemu_imem.v`). It is **synchronous**: the address is captured at a clock edge and the data word appears after that edge. A simple processor that sends `pc` as the address would get the instruction for `pc` one clock too late, so it would need two clocks per instruction or an extra pipeline stage.
 
 ### How
 
@@ -196,7 +197,7 @@ d.add(elm.Line().at(m2.I1).left(1.2).label('ev_pc', 'left'))
 m3 = mux2(8.0, 0, 'restart')
 jog(m2.Y, m3.I0)
 d.add(elm.Line().at(m3.I1).left(1.2).label('start_pc', 'left'))
-s = box(12.0, m3.Y[1], 1.8, 1.6, 'SRAM\n64 x 16\n(registered)')
+s = box(12.0, m3.Y[1], 1.8, 1.6, 'SRAM\n256 x 16\n(registered)')
 d.add(elm.Line().at(m3.Y).to(s.L).label('fetch_pc', 'top', fontsize=9))
 d.add(elm.Arrow().at(s.R).right(1.6).label('instr', 'top', fontsize=9))
 ```
@@ -420,6 +421,8 @@ if (enable) begin
 end
 ```
 
+With `TMR_TICK` (START bit 14) the counter counts ticks instead of clocks. The clock count is the finer ruler; the tick count reaches further, 65,535 ticks, which infrared marks of 9 ms and more need.
+
 The counter stops at 0xFFFF (it does not wrap), so a long timeout reads as "at least 65,535 clocks" instead of a small wrong number. `UART auto-baud` (`tb/06_system` `test_uart_autobaud`) uses this to measure a start bit and compute CLKDIV.
 
 ### Issue I1: why MARK loads 1, not 0
@@ -485,8 +488,19 @@ Target-role protocols must react when the outside controller ends a transaction 
 ### How
 
 ```
-ev_fire = enable && ev_en && ev_arm && (pins_in[ev_pin] == ev_pol) && (ev_last != ev_pol);
+ev_fire = enable && ev_en && ev_arm && ev_hit;
 ```
+
+`EV_SRC` selects what `ev_hit` means:
+
+| `EV_SRC` | Event | Typical use |
+|---|---|---|
+| 0 | pin `EV_PIN` changes to `EV_POL`: `(pins_in[ev_pin] == ev_pol) && (ev_last != ev_pol)` | chip select, start of a packet |
+| 1 | time-out: the timer has reached Y, and Y is not 0 | no answer from the other device |
+| 2 | the receive coder saw a stuffed bit with the wrong value | HDLC flag and abort, CAN error frame; the bit timing runs on, so the bits after it are sampled at the right place |
+| 3 | 0 or 1, whichever comes first | wait for an edge, but not for ever |
+
+The time-out compare goes through a flip-flop (`tmo_q`), so the 16-bit comparison is not part of the longest path; it fires one clock after the timer reaches Y.
 
 `ev_last` is the event pin's level at the previous **clock** (not tick), so the event is an edge detector that works at full clock rate, independent of CLKDIV. `ev_fire` takes priority over normal execution (`exec` is false when it is high). At that edge the clocked block does something like a restart that keeps the data:
 
@@ -534,6 +548,8 @@ The planted bugs prove each property: `BUG_EVENT_LEVEL` (level instead of edge) 
 | `ev_arm` | 1 (event vector armed) |
 | line coders | emptied; the coder line level is taken from the current pin value |
 
+With `REL_START` (OUTCFG bit 10) restart sets the pin directions to 0 instead of `OWN`. An open-drain bus that is already in use then sees no false START.
+
 Restart **keeps** the pin output values (`pins_out_r`) and the CRC register, so a line does not glitch when an engine is restarted, and FIFOs are only emptied if the host also sets the FIFO-clear bit in the same CMD write. Restart has the highest priority in the clocked block (even over `enable` and the event vector). The waveform in section 4 shows restart followed by the first instruction one clock later. The planted bug `BUG_WRAP_IGNORED` (the free `.wrap` loop is ignored) is caught by `test_wrap_restart_clkdiv` and `test_random` (first mismatch: cycle 10, `pc` got 0x3 expected 0x1).
 
 ## 14. Clock-gate groups
@@ -552,18 +568,32 @@ The engine's registers are split into groups that each change only under a known
 
 Each enable is exactly the set of conditions under which the group's next state can differ from its present state, so the gated engine behaves like the ungated one. Under the define `CG_AS_ENABLE` each gate becomes an ordinary enable (`if (en)`), which is how the equivalence proof compares the two (11). The groups are coarse on purpose: a gate per register would cost more in clock-tree buffers than it saves (14). Per-protocol savings by group are in 18. The timer group is the one that stays open most of the time, and it is the first candidate for finer gating.
 
-## 15. Packet-buffer pointer and read timing
+## 15. Memory pointer and read timing
 
-The MEM instructions (02) use a 6-bit pointer `bptr` and two flags:
+The MEM instructions (02) use an 8-bit pointer `bptr`, for the partner's memory and for the engine's own, and these flags:
 
 | State | Meaning |
 |---|---|
 | `buf_act` | a MEM instruction has been tried since restart, so the engine asks the top level for its partner's memory |
 | `bmoved`, `bmoved2` | the pointer changed one or two clocks ago, so the buffered word is not yet the word at the pointer |
+| `mbusy` | the own memory was used for data in the previous clock: the word on its output is data, do not run it |
+| `mread` | ... and it was a read: put that word in the OSR |
 
 A `mem read` completes when the top level reports the partner memory lent for the last two clocks (`buf_rvalid`) and neither flag is set. Two clocks are needed because the memory output first goes through a capture register in the top level (08): the long wire to the partner engine then starts at a flip-flop and not at the owner's instruction bus, which removed 0.55 ns of repair buffering from the most critical path in place and route (14). A `mem write` completes on any clock in which the memory is lent and writes the ISR word at the pointer.
 
-## 16. How the engine is verified
+`mem read own` and `mem write own` need no handshake: in the clock in which they run, `fetch_pc` is the pointer instead of the next PC. The next clock is an ordinary restore read of the instruction at the PC, and `mbusy` stops the engine from running the data word. The planted bug `BUG_OWN_MEM_NO_WAIT` removes that stop and is caught by `test_own_memory`.
+
+## 16. Ticks from a clock wire
+
+Many protocols bring their own clock: SPI and I2C controllers, I2S, HDLC, keyboards. Following such a clock with `wait` instructions costs several ticks per bit. After `set tick, rise`, `fall` or `both`, the tick is an edge of pin `JMP_PIN` instead of the end of a divider period, so each clock edge runs exactly one instruction:
+
+```
+tick = enable && (xt != 0 ? (jp != jp_q && (jp ? xt[0] : xt[1])) : div_cnt == tgt)
+```
+
+While edges are the tick, the divider stops at its last count, so switching back with `set tick, div` gives a tick at once. A pin event or a time-out also switches back: an SPI device whose chip select rises in the middle of a byte is free again even though the clock has stopped. Together with `RX_SYNC` (06) an engine can take its time from three places: its own divider, the edges of the data line, or a clock wire.
+
+## 17. How the engine is verified
 
 **Bench:** `tb/03_engine` runs `pemu_engine` with its two FIFOs and a program memory with the same one-clock read timing (`tb_engine.v`), in **lock step** with the Python reference model `sw/pemu/iss.py`. The model was written from the specification, separately from the RTL. Every clock the bench drives the same inputs into both and then compares 35 state values (pc, x, y, OSR, ISR and counts, delay, timer, CRC, divider, pins, directions, line-coder state, ...), plus the IRQ flags and both FIFO counts and head words. Because the comparison is every clock, the model must match the timing exactly, not just the results.
 

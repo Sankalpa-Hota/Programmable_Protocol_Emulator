@@ -1,8 +1,8 @@
 {
  "write_reg": 0,
  "read_reg": 0,
- "write_imem": 2,
- "read_imem": 2,
+ "write_imem": 4,
+ "read_imem": 4,
  "push": 0,
  "pop": 0,
  "burst_write_4plus": 0,

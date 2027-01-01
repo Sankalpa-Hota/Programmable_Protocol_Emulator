@@ -1,16 +1,16 @@
 # PEMU evaluation summary
 
-Final build: GitHub run 43752726760, commit 098e0a7 (IHP sg13cmos5l, Tiny Tapeout 8x4, 50 MHz).
+Final build: GitHub run 52606977837, commit 11116a4 (IHP sg13cmos5l, Tiny Tapeout 8x4, 50 MHz).
 
 | Area | Result | Evidence |
 |---|---|---|
 | GDS | built, routing DRC 0, LVS match | `../pnr/` |
 | Precheck | all checks pass | `../precheck/results.md` |
-| Timing (setup / hold slack) | slow +1.80 / +0.59 ns, typical +8.68 / +0.25 ns, fast +12.39 / +0.06 ns | `../sta/summary.rpt` |
-| Gate-level simulation | template tests 2 of 2 pass on the routed netlist; all 7 UVM benches on gates, 147 of 147 runs pass | `../gl/results.xml`, `../gls/README.md` |
-| Area | 454,255 um^2 standard cells, 4 SRAM macros, 42.6% utilisation | `../pnr/metrics.csv` |
-| Power on protocol traffic | 1.9 to 3.4 mW (11.6 mW without gating) | `../power/power_model_v2.txt` |
-| UVM | 7 benches, all 147 runs pass, 100% functional coverage in every bench, 26 of 26 planted bugs caught, 100% line coverage of the RTL in the engine bench | `../uvm/` |
+| Timing (slow / typical / fast) | setup +2.11 / +8.79 / +12.27 ns, hold +1.06 / +0.57 / +0.26 ns | `../sta/summary.rpt` |
+| Gate-level simulation | template tests 2 of 2 pass on the routed netlist; all 7 UVM benches on gates, 171 of 171 runs pass | `../gl/results.xml`, `../gls/README.md` |
+| Area | 585,365 um^2 standard cells, 4 SRAM macros of 256 x 16, 57.8% utilisation | `../pnr/metrics.csv` |
+| Power on protocol traffic | 2.3 to 4.0 mW (17.8 mW with every gate open) | `../power/power_model_final.txt` |
+| UVM | 7 benches, all 171 runs pass, 100% functional coverage in every bench, 29 of 29 planted bugs caught, 96.4% line and 96.0% branch coverage of the RTL in the engine bench (points never reached are listed per bench) | `../uvm/` |
 | Formal | 5 blocks proven by induction, gating and reset checked by bounded miters, 39 of 39 covers reached | `../formal/SUMMARY.md` |
 | cocotb | full regression passes, plus 11 protocol checks (parallel bus, CAN, NRZ, SWD, 1-Wire), the PS/2 host, a JTAG data register test and a four-protocol concurrency test on the final RTL | `../sim/summary.txt`, `../sim/protocol_gaps.txt` |
 | Lint | no errors | `../lint/verilator_lint.txt` |
@@ -29,7 +29,7 @@ Design limits (by choice or by the pin and area budget):
 - A build with `NUM_ENGINES=2` still places all 4 SRAM macros (the unused two are tied off). Leaving them out needs a change to the macro list in `src/config.json`.
 
 Verification still open:
-- Power figures come from the activity model of the previous build, not the final one.
+- Power figures come from an activity model, not from silicon or from a sign-off power tool.
 - Formal items 1 (clock gating equivalence) and 2 (known state after reset) are bounded checks, not full proofs.
 - The 11 protocol checks (parallel bus, CAN, NRZ, SWD, 1-Wire) run in cocotb only. They have no UVM counterparts yet.
 - Several chip-level tests assume 4 engines and 4-word FIFOs, so reduced builds (`NUM_ENGINES=2`, `HAS_PBUF=0`) fail those fixed checks even though the model comparison matches.

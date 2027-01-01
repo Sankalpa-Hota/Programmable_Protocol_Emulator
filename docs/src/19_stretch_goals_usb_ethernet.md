@@ -70,6 +70,8 @@ How it works (branch `eth-pbuf`, built on `demo-usb`; results in section 5):
 
 - **Stalls.** An instruction stalls while the memory is not free. A read also stalls for the one clock after the pointer moves, because the SRAM answers one clock after its address.
 
+**Since then** the memories have grown from 64 to 256 words (08). The buffer now holds 512 bytes, the pointer has 8 bits, and an engine can also use its own memory for data while it runs. The numbers above are those of the decision.
+
 ### Alternatives kept for later optimisation
 
 | Idea | What it would give | When it is worth it |

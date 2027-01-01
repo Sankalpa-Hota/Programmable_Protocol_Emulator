@@ -29,4 +29,4 @@ PASS  test_onewire seed 1
 PASS  test_jtag_user_dr seed 1
 PASS  test_ps2_host seed 1
 PASS  test_concurrent_protocols seed 1
-merged functional coverage = 100.0% (75/75 bins)
+merged functional coverage = 100.0% (76/76 bins)

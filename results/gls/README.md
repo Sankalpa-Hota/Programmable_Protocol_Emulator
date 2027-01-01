@@ -2,7 +2,7 @@
 
 Every UVM bench was run again on gates instead of RTL. These results are kept apart from the RTL results in `../uvm/`.
 
-**Netlist version.** These runs use the netlist of commit `098e0a7` (GDS run 43752726760), which includes the `OUT_PHASE` option for the CAN ACK (issue I9).
+**Netlist version.** These runs use the routed netlist of commit `11116a4` (GDS run 52606977837), the final RTL and layout of this branch.
 
 ## Result
 
@@ -12,25 +12,25 @@ Every UVM bench was run again on gates instead of RTL. These results are kept ap
 | `02_sync` | synchroniser (WIDTH 16) synthesised | 3 | 3 | 100% (8/8) |
 | `03_host_spi` | host SPI, synchroniser (WIDTH 3) and FIFOs synthesised; test wrapper in RTL | 6 | 6 | 100% (23/23) |
 | `04_imem_cg` | program memory (IHP SRAM macro model) and clock gate | 3 | 3 | 100% (9/9) |
-| `05_engine` | engine synthesised (with its FIFOs and clock gates); every register compared with the reference model every clock | 82 | 82 | 100% (128/128) |
+| `05_engine` | engine synthesised (with its FIFOs and clock gates); every register compared with the reference model every clock | 106 | 106 | 100% (175/175) |
 | `06_chip` | post-PnR chip netlist | 27 | 27 | 96.9% (31/32) |
 | `07_system` | post-PnR chip netlist, every protocol and packet type | 20 | 20 | 100% (51/51) |
-| **Total** | | **147** | **147** | |
+| **Total** | | **171** | **171** | |
 
-The same 147 runs pass on RTL (`../uvm/`). No gate-level build compiles any file from `src/`.
+The same 171 runs pass on RTL (`../uvm/`). No gate-level build compiles any file from `src/`.
 
 ## Where the netlists come from
 
-- **Chip netlist** (`uvm/gls/gate_level_netlist.v`): the routed netlist from GDS run 43752726760 (commit `098e0a7`). That run passed precheck and the template gate-level test. Timing: setup +1.80 ns, hold +0.06 ns, no violations, no DRC or antenna errors.
+- **Chip netlist** (`uvm/gls/gate_level_netlist.v`): the routed netlist from GDS run 52606977837 (commit `11116a4`). That run passed precheck and the template gate-level test; its timing is in `../sta/summary.rpt`.
 - **Block netlists** (`uvm/gls/blocks/`): `uvm/gls/build_blocks.sh` synthesises each block with Yosys to the same IHP SG13CMOS5L library as the flow (`dfflibmap` and `abc` on the typical corner, clock gates as `sg13cmos5l_lgcp_1`, program memory as the SRAM macro). Synthesising the blocks separately keeps their register names, so the engine bench can still compare every register with the model.
 
 ## Cell models
 
-The PDK's Verilog cell models use UDPs, which Verilator cannot run. `uvm/gls/gen_cells.py` writes zero-delay models from the liberty file instead: one assign per output from the liberty `function`, and hand-written models for the flip-flop (`dfrbpq`) and the clock gate (`lgcp`). Every cell that appears in the netlists (42 types) has a model.
+The PDK's Verilog cell models use UDPs, which Verilator cannot run. `uvm/gls/gen_cells.py` writes zero-delay models from the liberty file instead: one assign per output from the liberty `function`, and hand-written models for the flip-flop (`dfrbpq`) and the clock gate (`lgcp`). Every cell that appears in the netlists (52 types) has a model.
 
 The models were checked against the PDK's own models in Icarus Verilog (`uvm/gls/check/`):
 
-- 35 combinational cells: every input combination, 0 mismatches.
+- 43 combinational cells: every input combination, 0 mismatches.
 - Flip-flop and clock gate: 20,000 random samples with reset pulses, 0 mismatches.
 
 ## How we know the gates are simulated
@@ -48,7 +48,7 @@ The NAND2 model was inverted on purpose and `07_system test_uart_tx` was run aga
 
 ```
 # once: the IHP stdcell liberty at the PDK commit of the flow (see tt_submission/pdk.json)
-curl -LO https://raw.githubusercontent.com/IHP-GmbH/IHP-Open-PDK/89d42ee6d2fd9b50b86a1aada6fee6673c3e6008/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
+curl -LO https://raw.githubusercontent.com/IHP-GmbH/IHP-Open-PDK/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13cmos5l/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
 uvm/gls/build_blocks.sh sg13cmos5l_stdcell_typ_1p20V_25C.lib      # block netlists and cell models
 cd uvm/07_system && make regress GL=1                              # any bench; logs in logs_gl/
 ```

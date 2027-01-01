@@ -36,6 +36,10 @@ Two words used below: the **reference model** (`sw/pemu/iss.py`) is a Python mod
 | PD5 | floorplan experiment (engine fences) | runs 12 and 13; `scripts/placement_analysis.py` | Fences switched off; run 8 floorplan kept; decisions now made from cut-line, RUDY and connectivity analysis before a run |
 | PD6 | packet buffer, top level | `eth-pbuf` build, slow-corner timing report | Capture register for buffer data |
 | PD7 | final design, global routing | three `ppa-v2` builds, global-routing log and RUDY | Placement density 40 and routing derate 0.2 |
+| PD8 | larger engines, global routing | `gds` job, overflow map | Every engine synthesized on its own, flattened afterwards |
+| PD9 | power grid check at the memories | `gds` job after the flow update | Copy of the macro LEF without its empty Metal4 boxes; the check stays on |
+| PD10 | wire estimates before routing | slew violations of the routed chip | Wire capacitance fitted to our own routed chip |
+| PD11 | hold in the fast corner | sign-off timing of the trial layouts | Hold repair also after global routing, with a target that covers the corners |
 | T1 | planted-bug runner | reading a bug log | Runner requires a real run and a real failure |
 | T2 | `tb/03_engine` stimulus | planted bug `BUG_OSRE_COND` MISSED | Boundary coverage bin and `test_osre_loop` |
 | T3 | `test_osre_loop` expectation | RTL and model agreed | Expectation corrected |
@@ -304,6 +308,62 @@ SRAM output | 5.37 ns -decode-> Pin-write unit -clock edge-> pins_out_r | regist
 **Cause.** The same count in all three pointed at the design. Global-routing demand had grown from 39.3% (run 16) to 52.5%, and RUDY on the placement showed horizontal hot spots up to 0.84 of capacity while vertical demand averaged 0.18 (14, section 14).
 
 **Fix.** Global-routing derate 0.3 to 0.2 and placement density 45 to 40. The derate alone (r1) and the derate with a smaller hold margin (r2) routed but missed setup in the slow corner. Both together (r3) passed, and the final build uses them.
+
+## PD8. The larger design overflowed Metal3 again: decoders shared by all engines
+
+**Seen.** The first layout with 256-word memories stopped in global routing: 86 overflows on Metal3, wire length 3.21 m against 2.78 m before. The hot spot was just above the memories.
+
+**Cause.** The four engines are copies of one module. Synthesis flattened them first and then merged equal logic, so the register address decoders of the four engines became one set. About 25 nets of 1 to 1.7 mm, each with 50 to 90 loads, ran across the whole chip.
+
+**Fix.** `SYNTH_HIERARCHY_MODE` is `deferred_flatten`: every engine is synthesized on its own and flattened afterwards. The RTL did not change. Three variants ran side by side:
+
+| Variant | Routing | Setup slack, slow corner | Smallest hold slack |
+|---|---|---|---|
+| Engines synthesized one by one | clean | +0.72 ns | +0.09 ns |
+| Router derate 0.15 instead of 0.2 | clean | +1.13 ns | +0.03 ns |
+| Both | clean | +0.84 ns | -0.01 ns, one violation |
+
+The first one was chosen: it removes the cause, and hold slack cannot be repaired after fabrication by a slower clock.
+
+## PD9. The power check called 36 stripe crossings a short
+
+**Seen.** All three variants routed and met timing, then stopped at the final power grid check: 36 places where a VPWR stripe is "shorted" to a memory macro. The flow had moved from LibreLane 3.1.0.dev4 to 3.1.0 since the last build.
+
+**Cause.** In each bit-cell column of the macro the pins `VDD!` and `VDDARRAY!` lie in line with a gap of 6.6 um between them. Our stripe crosses the gap, since both pins belong to VPWR. The macro's LEF has Metal4 obstructions in the gap, but its GDS has no metal there.
+
+**Check.** The stripes of the routed layout were laid over the Metal4 of the macro's GDS. Every piece of macro metal that a stripe touches, or comes within 0.2 um of, is a pin of the same supply; there are 9 such gaps per macro, 36 in all.
+
+**Fix.** Place and route reads a copy of the LEF without these 16 empty boxes (`scripts/sram_lef.py`). The check itself stays on.
+
+**Confirmed.** With the new LEF copy the check reports "All shapes on net VPWR are connected", and the same for VGND. The chip before this change, built again with the new flow version, stops at the same check, so the cause was the flow update and not the RTL.
+
+## PD10. Wires were estimated at half their capacitance
+
+**Seen.** Before routing the flow counted 3 slew violations, after routing 1,605. Among them were 15 input pins of the memories. The worst had a slope of 1.71 ns in the slow corner, and the memory is characterised only up to 0.595 ns. Setup and hold passed, but for these pins with numbers extrapolated beyond the tables. The chip before had the same problem on 15 pins, up to 0.92 ns.
+
+**Cause.** Until the wires are routed, the flow estimates them from the technology LEF: 0.092 fF per um. That value leaves out the coupling to neighbouring wires. A fit over all 36,756 nets of our routed chip (`scripts/fit_wire_rc.py`, R2 = 0.98) gives 0.170, 0.185 and 0.138 fF per um on Metal2, Metal3 and Metal4, in total 1.9 times the estimate. The resistance was right. Placement, buffering and timing repair had all worked with wires that looked half as heavy as they are.
+
+**Fix.** `LAYERS_RC` in `src/config.json` holds the fitted values.
+
+**Result.** Same RTL, same flow, only the wire values and the margins of the repair after global routing changed: slew violations in the slow corner fell from 1,605 to 17, pins over their load limit from 14 to 0, and setup slack in the slow corner rose from +0.78 to +1.66 ns. The memory pins improved from 1.71 to 0.94 ns but stayed over their own limit, because the repair step aims at the one global limit in the configuration and not at the limit of each pin. A lower global limit fixes them: with 0.75 ns 11 pins were over (worst 0.83 ns), with 0.6 ns 2 (0.67 ns), and with 0.5 ns, the final setting, none in any corner. That costs 6% more cell area than the 1 ns limit. With correct wires the flow also found that hold was not met: PD11.
+
+## PD11. Hold was repaired before the clock wires were known
+
+**Seen.** With the wires of PD10 the routed chip missed hold in the fast corner, on 1 to 14 paths depending on the settings, by 0.02 to 0.13 ns. A larger margin in the hold repair (0.3 instead of 0.2 ns) did not help: the same path, the host address register to address bit 7 of memory 3, missed by 0.044 instead of 0.020 ns.
+
+**Cause.** The slack of this path was followed through the flow (typical corner until routing):
+
+| Step | Slack of the path |
+|---|---|
+| after the hold repair | +0.63 ns |
+| after global routing and design repair | +0.18 ns |
+| after routing, fast corner | -0.04 ns |
+
+The branch of the clock tree to the memories has a long trunk wire. Its real length is known only after global routing, and then the clock reaches memory 3 later by 0.33 ns. The hold repair had already run, and the second one, after global routing, had been switched off since an early build in which it overflowed Metal3. The repair steps also look at the typical corner only, and the fast corner came out about 0.2 ns worse.
+
+**Fix.** The hold repair after global routing is on again (`RUN_POST_GRT_RESIZER_TIMING`), with a target of 0.35 ns to cover the difference between the corners. Hold is now positive in every corner (+0.26 ns at worst in the final layout), and Metal3 does not overflow (62% used).
+
+**Lesson.** A margin helps only in a step that sees the problem. Follow the slack of the failing path through the steps before raising a margin.
 
 ## Testbench and method lessons
 

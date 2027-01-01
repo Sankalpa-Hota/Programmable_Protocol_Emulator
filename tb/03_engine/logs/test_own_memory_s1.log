@@ -1,0 +1,18 @@
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:93   in _embed_init_python              Using Python 3.11.9 interpreter at ./.venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 12.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_engine.test_own_memory (1/1)
+                                                            The engine uses its own memory while it runs: a table and variables beside the program. Every read is
+  4425.00ns INFO     test                               coverage this run: 21 of 164 bins
+  4425.00ns INFO     cocotb.tb_engine                   checks=22941 errors=0
+  4425.00ns INFO     cocotb.regression                  test_engine.test_own_memory passed
+  4425.00ns INFO     cocotb.regression                  **************************************************************************************
+                                                        ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                        **************************************************************************************
+                                                        ** test_engine.test_own_memory    PASS        4425.00           0.19      22954.13  **
+                                                        **************************************************************************************
+                                                        ** TESTS=1 PASS=1 FAIL=0 SKIP=0               4425.00           0.21      20932.45  **
+                                                        **************************************************************************************

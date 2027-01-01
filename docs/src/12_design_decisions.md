@@ -47,7 +47,7 @@ tt_um_pemu_protocol_emulator | top: registers, pin crossbar, glue (56,823 um^2) 
   pemu_host_spi | SPI host interface (5,949 um^2) | comp
   pemu_engine x 4 | 55,602 um^2 each, without its FIFOs | comp
     pemu_fifo x 2 | TX and RX FIFO (6,040 um^2 each) | obj
-  pemu_imem x 4 | one 64 x 16 SRAM macro each (15,240 um^2 each) | hw
+  pemu_imem x 4 | one 256 x 16 SRAM macro each (28,127 um^2 each; 64 x 16 when this table was made) | hw
 ```
 
 The numbers in the tree come from `results/synth/area_hier_v3.txt` (the v3 design, see 14 PPA and physical design).
@@ -68,7 +68,7 @@ A per-module area breakdown is in 14 PPA and physical design (section on area pe
 OP | bits 15-12, opcode -then-> DS | bits 11-9, side-set and delay | you -then-> ARG | bits 8-0, operands
 ```
 
-16-bit instructions halve program memory compared with 32-bit and match the 16-bit SRAM macro width. The 3-bit DS field is split per engine between side-set (0-3 bits) and delay, so an SPI program spends bits on a clock pin while a UART program spends them on delay. Opcodes 10-15 are reserved and execute as NOP, so future extensions do not change old programs.
+16-bit instructions halve program memory compared with 32-bit and match the 16-bit SRAM macro width. The 3-bit DS field is split per engine between side-set (0-3 bits) and delay, so an SPI program spends bits on a clock pin while a UART program spends them on delay. Unused opcodes execute as NOP. That is how MEM (11), far jumps (12), arithmetic (13) and more conditions (14) came in later without changing a word of the older programs; 15 is still free.
 
 | Option | What it would cost or break | Verdict |
 |---|---|---|
@@ -76,22 +76,23 @@ OP | bits 15-12, opcode -then-> DS | bits 11-9, side-set and delay | you -then->
 | 16 bits with a fixed side-set width and a fixed delay width | Every program pays for side-set bits, even a UART program that needs only delay. | Rejected |
 | **16 bits, DS field split per engine (`SIDE_COUNT` 0-3)** | Each program chooses how many DS bits are side-set and how many are delay. | **Chosen** |
 
-## D4. Program memory: four private 64 x 16 IHP SRAM macros (changed after measurement)
+## D4. Program memory: four private 256 x 16 IHP SRAM macros (changed twice after measurement)
 
-**Decision:** each engine has its own 64-word, 16-bit SRAM macro (`RM_IHPSG13_1P_64x16_c2`).
+**Decision:** each engine has its own 256-word, 16-bit SRAM macro (`RM_IHPSG13_1P_256x16_c2_bm_bist`).
 
 | Option | Cell area (um^2, measured with Yosys + sg13cmos5l liberty) | Memory | Verdict |
 |---|---|---|---|
 | v1: one 64-word flip-flop memory shared by 4 engines, 4 read ports | 463,600 total design | 64 words shared | Replaced |
-| **v2: four 64 x 16 SRAM macros, one per engine** | 278,800 cells + 4 x 15,240 macros = **339,800 total** | **256 words**, 64 per engine | **Chosen** |
+| **v2: four 64 x 16 SRAM macros, one per engine** | 278,800 cells + 4 x 15,240 macros = **339,800 total** | **256 words**, 64 per engine | Replaced by v3 |
 | one 256 x 16 macro shared | 28,127 macro | 256 shared, but one port cannot feed four engines that each fetch every clock | Rejected |
+| **v3: four 256 x 16 macros, one per engine** | 4 x 28,127 = 112,500 of macros, 51,500 more than v2 | **1,024 words**, 256 per engine | **Chosen** |
 
-The v1 numbers showed program memory and its four 64:1 read multiplexers were the largest single cost, and the I2C controller (44 words) alone filled two thirds of the shared memory, so concurrent protocols did not fit. v2 is 27% smaller and has four times the memory.
+The v1 numbers showed program memory and its four 64:1 read multiplexers were the largest single cost, and the I2C controller (44 words) alone filled two thirds of the shared memory, so concurrent protocols did not fit. v2 is 27% smaller and has four times the memory. v3 came from writing device roles: the receiving half of a USB device takes 112 instructions plus its token table, and an I2C device needs room for its registers. In 64 words the host would have to take part in the timing. The larger macro has the same width and power stripe positions, so the floorplan did not change.
 
 **How the synchronous SRAM keeps one instruction per clock:** a synchronous SRAM gives its data one clock after it receives the address. So each clock the engine presents the address its PC will have after the coming edge (`fetch_pc`), and the SRAM's registered output always holds the instruction at the current PC. No fetch stage was added and the instruction set did not change.
 
 ```hflow
-Engine | computes next PC -fetch_pc-> SRAM 64 x 16 | registered output | hw -instr-> Engine | executes the word at PC
+Engine | computes next PC -fetch_pc-> SRAM 256 x 16 | registered output | hw -instr-> Engine | executes the word at PC
 ```
 
 The cost is one longer timing path (instruction, execute, next PC, SRAM address), checked by static timing in the flow.
@@ -118,21 +119,22 @@ This was part of the 463,600 to 339,800 um^2 reduction.
 **Decision:** every engine sees all 16 pins; an ownership mask per engine decides which outputs it drives.
 
 ```pins
-block: Pin crossbar | project.v · highest-numbered owner wins
+block: Pin crossbar | project.v · owners of a pin combine as a wired AND
 in: pins_out, pins_dir | engines 0-3 | each engine's pin values and directions
 in: own | engine slices | ownership mask per engine (16 bits)
 out: uio_out, uio_oe | uio[7:0] | engine pins 0-7; enable = direction AND owned
 out: uo_out[7:1] | uo[7:1] | engine pins 9-15 (uo[0] is the host MISO)
 ```
 
-All 16 pins can be read by every engine (two-flop synchronised: engine pins 0-7 come from `uio`, 8-15 from `ui`). Outputs go through an ownership mask per engine; the highest-numbered owner wins a shared pin, which is deterministic and lets a "supervisor" engine override another. On restart an engine's owned pins become outputs, so push-pull programs need no setup instructions; open-drain programs (I2C) release their lines with their first instruction.
+All 16 pins can be read by every engine (two-flop synchronised: engine pins 0-7 come from `uio`, 8-15 from `ui`). Outputs go through an ownership mask per engine; engines that own the same pin behave like chips on one open-drain wire: any 0 wins, and an engine that released the pin leaves it to the others. In the first version the highest-numbered owner won, but then a released line of one engine hid the 0 of another (`flex/FINDINGS.md`, F6). On restart an engine's owned pins become outputs, so push-pull programs need no setup instructions; for open-drain buses `REL_START` makes them start released.
 
 | Option | What it would cost or break | Verdict |
 |---|---|---|
 | A direction-init register | One more register per engine to program and get wrong. | Rejected |
 | Setup instructions in every program | Costs program words and depends on the pin map. | Rejected |
-| OR of all engine outputs (as PIO does) | No deterministic override; one engine cannot supervise another. | Rejected |
-| **Ownership masks, directions follow ownership on restart, highest owner wins** | No setup words for push-pull programs; deterministic sharing. | **Chosen** |
+| OR of all engine outputs (as PIO does) | A 1 from one engine hides the 0 of another, the opposite of an open-drain bus. | Rejected |
+| Ownership masks, highest owner wins | Two engines cannot share an open-drain line. | Replaced |
+| **Ownership masks, directions follow ownership on restart, owners combine as a wired AND** | No setup words for push-pull programs; deterministic sharing. | **Chosen** |
 
 ## D7. Open-drain support: side-set can drive pin directions (SIDE_DIR)
 
@@ -238,9 +240,11 @@ The RP2040 PIO is a block of four small state machines with a 9-instruction set 
 | Frame abort | none (CPU must restart the state machine) | pin-event vector per engine |
 | Data alignment | PIO: the CPU shifts bytes into place | hardware justification of FIFO words for any threshold |
 | Underrun detection | none | non-blocking PULL leaves OSR marked empty, visible to `jmp !osre` and `pull ifempty` |
-| Pin sharing | PIO: OR of state machine outputs plus GPIO function select | explicit ownership with deterministic priority; directions follow ownership |
+| Pin sharing | PIO: OR of state machine outputs plus GPIO function select | explicit ownership; several owners combine as on an open-drain wire |
 | Open drain | PIO side-set to pindirs (sideset_pindirs) | same idea (SIDE_DIR) |
-| Program memory | PIO: 32 instructions shared by 4 SMs | 64 instructions private to each engine (256 total) |
+| Program memory | PIO: 32 instructions shared by 4 SMs | 256 instructions private to each engine (1,024 total), also usable as data by the running program |
+| Arithmetic | PIO: none (decrement and compare X with Y); PRU: full CPU | add, subtract, compare, logic, shift and bit test on X and Y, one tick each |
+| Outside clock | PIO: wait on the clock pin, several cycles per bit | the clock wire can be the tick: one instruction per edge |
 | Host | on-chip CPU | external host over SPI, so the chip is a protocol co-processor for any MCU or PC |
 
 ## D13. Clock target: 50 MHz nominal, 60 MHz stretch
@@ -286,16 +290,16 @@ Final choice after static timing in the Tiny Tapeout flow (see 14 PPA and physic
 
 ## D16. Packet buffer: lend a stopped engine's SRAM
 
-**Decision:** an engine can use its partner's program memory as a 128-byte data buffer through four MEM instructions (02, 08).
+**Decision:** an engine can use its partner's program memory as a 512-byte data buffer through the MEM instructions (02, 08).
 
 | Option | Bytes for one engine | Minimum Ethernet frame (72 bytes on the wire) | Cost |
 |---|---|---|---|
 | FIFO join | 16 | no | a few multiplexers |
 | FIFO chaining | up to 64 | no | 16-bit paths from every FIFO to every engine |
-| **Lend a stopped engine's SRAM (chosen)** | 128 | yes | address and data path to the partner memory, a 6-bit pointer, 4 instructions, no new storage |
+| **Lend a stopped engine's SRAM (chosen)** | 512 (128 with the first macros) | yes | address and data path to the partner memory, a pointer, 4 instructions, no new storage |
 | Faster host link | unchanged | no margin even at exactly 10 Mbit/s | host interface timing |
 
-Measured before the decision: with only FIFOs and the host link, at most 7 words (14 bytes on the wire) of a 10BASE-T frame leave without a gap. The partner must be stopped while its memory is lent, which leaves two engines for other protocols.
+Measured before the decision: with only FIFOs and the host link, at most 7 words (14 bytes on the wire) of a 10BASE-T frame leave without a gap. The partner must be stopped while its memory is lent, which leaves two engines for other protocols. A program that needs only a few words can use its own memory instead (`mem read own`), and its partner stays free.
 
 ## D17. Manchester receive: bit at the edge, not at a sample point
 
@@ -303,7 +307,7 @@ Measured before the decision: with only FIFOs and the host link, at most 7 words
 
 ## D18. Clock gating by register group, not by register
 
-**Decision:** 64 latch-based clock gates, one per group of registers that change under the same condition (03), with a level-balanced clock tree.
+**Decision:** 68 latch-based clock gates, one per group of registers that change under the same condition (03), with a level-balanced clock tree.
 
 | Option | Measured | Verdict |
 |---|---|---|

@@ -26,3 +26,8 @@ uvm/*/coverage.dat
 docs/waves/build
 docs/waves/build.log
 uvm/*/logs_gl/
+formal/*/work
+uvm/gls/blocks/*.log
+# the project report is the only PDF in the repository; the scripts in report/ and docs/tools/ write the others
+*.pdf
+!report/PEMU_Project_Report.pdf

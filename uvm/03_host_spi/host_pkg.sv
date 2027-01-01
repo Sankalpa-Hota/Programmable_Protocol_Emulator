@@ -10,6 +10,7 @@ package host_pkg;
     rand host_kind_e kind;
     rand bit [7:0]   addr;
     rand bit [1:0]   eng;
+    rand bit [1:0]   page;            // program memory: 64-word page, sent in the command byte
     rand int unsigned n;              // words
     bit [15:0]       data[];
     rand int unsigned half;           // SCK half period in clocks (4 = the fastest allowed)
@@ -115,12 +116,12 @@ package host_pkg;
         tx.delete();
         case (it.kind)
           WR_REG, WR_IMEM, ABORT_WR: begin
-            tx.push_back(it.kind == WR_IMEM ? 8'h50 : 8'h10); tx.push_back(it.addr);
+            tx.push_back(it.kind == WR_IMEM ? 8'h50 | it.page : 8'h10); tx.push_back(it.addr);
             foreach (it.data[k]) begin tx.push_back(it.data[k][15:8]); tx.push_back(it.data[k][7:0]); end
             xfer(tx, it.half, it.kind == ABORT_WR ? it.abort_bits : 0, it.rx);
           end
           RD_REG, RD_IMEM: begin
-            tx.push_back(it.kind == RD_IMEM ? 8'h60 : 8'h20); tx.push_back(it.addr);
+            tx.push_back(it.kind == RD_IMEM ? 8'h60 | it.page : 8'h20); tx.push_back(it.addr);
             repeat (2 * it.n) tx.push_back(0);
             xfer(tx, it.half, 0, it.rx);
           end
@@ -207,6 +208,8 @@ package host_pkg;
       n_checks++;
       if (got !== exp) begin n_err++; `uvm_error("SB", $sformatf("%s: got %h expected %h", what, got, exp)) end
     endfunction
+    // word address {engine, page, word}; a burst runs on through pages and engines
+    function bit [9:0] maddr(host_item it, int k); return 10'({it.addr[7:6], it.page, it.addr[5:0]} + 10'(k)); endfunction
     function bit [15:0] word(host_item it, int k, int skip);
       return {it.rx[skip + 2 * k], it.rx[skip + 2 * k + 1]};
     endfunction
@@ -226,10 +229,10 @@ package host_pkg;
           if (it.n >= 4) cov.sample("burst_4_plus");
           if (int'(it.addr) + it.n > 256) cov.sample("addr_wrap");
         end
-        WR_IMEM: begin foreach (it.data[k]) imem[8'(it.addr + k)] = it.data[k]; cov.sample("write_imem"); end
+        WR_IMEM: begin foreach (it.data[k]) imem[maddr(it, k)] = it.data[k]; cov.sample("write_imem"); end
         RD_IMEM: begin
           for (int k = 0; k < it.n; k++)
-            if (imem.exists(8'(it.addr + k))) check($sformatf("read_imem @%02h", 8'(it.addr + k)), word(it, k, 2), imem[8'(it.addr + k)]);
+            if (imem.exists(maddr(it, k))) check($sformatf("read_imem @%03h", maddr(it, k)), word(it, k, 2), imem[maddr(it, k)]);
           cov.sample("read_imem");
         end
         PUSH: begin

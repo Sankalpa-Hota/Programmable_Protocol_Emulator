@@ -12,7 +12,7 @@ src="pemu_engine.v pemu_fifo.v pemu_sync.v pemu_host_spi.v pemu_imem.v pemu_cg.v
 cd "$ROOT"   # relative source paths: Yosys puts them into some generated net names
 $UV yowasp-yosys -q -l "${out%.v}.log" -p "
   read_liberty -lib $lib
-  read_verilog -lib -DFUNCTIONAL test/models/RM_IHPSG13_1P_64x16_c2.v
+  read_verilog -lib -DFUNCTIONAL test/models/RM_IHPSG13_1P_256x16_c2_bm_bist.v
   read_verilog -Isrc $(for f in $src; do printf "%s " "src/$f"; done)
   hierarchy -top $top ${chp:+-chparam ${chp#-set }}
   ${KEEP:+setattr -set keep 1 $KEEP}

@@ -17,3 +17,5 @@ BUG CAUGHT  BUG_EVENT_NO_ONESHOT by test_event_vector
 BUG CAUGHT  BUG_MEM_READ_EARLY by test_mem_buffer
 BUG CAUGHT  BUG_MANCH_RX_NO_WINDOW by test_coder_manchester_rx
 BUG CAUGHT  BUG_OUT_PHASE_EVERY_CLOCK by test_random
+BUG CAUGHT  BUG_OWN_MEM_NO_WAIT by test_own_memory
+BUG CAUGHT  BUG_BORROW_INVERT by test_random

@@ -20,7 +20,7 @@ module tb_top;
     vif.imem_addr = 0; vif.imem_wdata = 0; vif.clkdiv = 0; vif.clkfrac = 0; vif.wrap_top = 0; vif.wrap_bot = 0;
     vif.start_pc = 0; vif.out_base = 0; vif.out_count = 0; vif.out_phase = 0; vif.set_base = 0; vif.set_count = 0;
     vif.side_base = 0; vif.side_count = 0; vif.side_dir = 0; vif.in_base = 0; vif.jmp_pin = 0; vif.shiftcfg = 0;
-    vif.poly = 0; vif.own = 0; vif.ev_en = 0; vif.ev_pol = 0; vif.ev_pin = 0; vif.ev_pc = 0; vif.tx_mode = 0;
+    vif.poly = 0; vif.own = 0; vif.ev_en = 0; vif.ev_pol = 0; vif.ev_pin = 0; vif.ev_pc = 0; vif.ev_src = 0; vif.tmr_tick = 0; vif.rel_start = 0; vif.tx_mode = 0;
     vif.tx_diff = 0; vif.stuff_n = 0; vif.stuff_any = 0; vif.rx_sync = 0; vif.rx_code = 0; vif.rx_nrzi = 0;
   end
 
@@ -31,7 +31,7 @@ module tb_top;
     .start_pc(vif.start_pc), .out_base(vif.out_base), .out_count(vif.out_count), .out_phase(vif.out_phase), .set_base(vif.set_base),
     .set_count(vif.set_count), .side_base(vif.side_base), .side_count(vif.side_count), .side_dir(vif.side_dir),
     .in_base(vif.in_base), .jmp_pin(vif.jmp_pin), .shiftcfg(vif.shiftcfg), .poly(vif.poly), .own(vif.own),
-    .ev_en(vif.ev_en), .ev_pol(vif.ev_pol), .ev_pin(vif.ev_pin), .ev_pc(vif.ev_pc), .tx_mode(vif.tx_mode),
+    .ev_en(vif.ev_en), .ev_pol(vif.ev_pol), .ev_pin(vif.ev_pin), .ev_pc(vif.ev_pc), .ev_src(vif.ev_src), .tmr_tick(vif.tmr_tick), .rel_start(vif.rel_start), .tx_mode(vif.tx_mode),
     .tx_diff(vif.tx_diff), .stuff_n(vif.stuff_n), .stuff_any(vif.stuff_any), .rx_sync(vif.rx_sync),
     .rx_code(vif.rx_code), .rx_nrzi(vif.rx_nrzi), .pins_in(vif.pins_in), .imem_we(vif.imem_we),
     .imem_addr(vif.imem_addr), .imem_wdata(vif.imem_wdata), .host_irq_set(vif.host_irq_set),
@@ -43,7 +43,7 @@ module tb_top;
   // irq, TX count, RX count, TX head and RX head
   always @(posedge clk) begin
     #0.5;
-    vif.state = $sformatf("%0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d",
+    vif.state = $sformatf("%0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d",
       dut.u_eng.pc,
       dut.u_eng.x,
       dut.u_eng.y,
@@ -86,6 +86,13 @@ module tb_top;
       dut.u_eng.bmoved,
       dut.u_eng.bmoved2,
       dut.u_eng.buf_act,
+      dut.u_eng.link,
+      dut.u_eng.flag,
+      dut.u_eng.xt,
+      dut.u_eng.jp_q,
+      dut.u_eng.tmo_q,
+      dut.u_eng.viol_q,
+      dut.u_eng.mbusy,
       dut.irq,
 `ifdef GL   // the synthesised engine is flat: the FIFO registers keep their names as escaped identifiers
       dut.u_eng.\u_txf.count ,

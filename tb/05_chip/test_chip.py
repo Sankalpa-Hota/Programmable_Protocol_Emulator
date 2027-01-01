@@ -25,7 +25,7 @@ BINS = ["reg_reset_values", "reg_rw_all", "imem_readback", "imem_blocked_while_r
         "uart_out_pin", "uo_pin_driven", "random_programs"]
 
 # register masks (bits that are stored) for engine registers 0..0xA
-ENG_MASKS = [0xFFFF, 0x3F3F, 0x0F3F, 0x03FF, 0xFFFF, 0x00FF, 0x00FF, 0x3FFF, 0xFFFF, 0xFFFF, 0xFFFF]
+ENG_MASKS = [0xFFFF, 0xFFFF, 0x4FFF, 0x07FF, 0xFFFF, 0x00FF, 0x00FF, 0x3FFF, 0xFFFF, 0xFFFF, 0xFFFF]
 ENG_RESET = [0x0000, 0x3F00, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 
@@ -85,7 +85,7 @@ async def test_registers(dut):
         chk.check("engine %d crc/x read-only" % e, await chip.rd(eng_base(e) + 0xB, 3), [0, 0, 0])
         v = random.getrandbits(16)
         await chip.wr(eng_base(e) + 0xE, v)                                       # EVCFG
-        chk.check("engine %d EVCFG rw" % e, await chip.rd(eng_base(e) + 0xE), v & 0xCF3F)
+        chk.check("engine %d EVCFG rw" % e, await chip.rd(eng_base(e) + 0xE), v)
     cov.hit("reg_rw_all")
     await chip.wr(REG_ID, 0)
     chk.check("ID read-only", await chip.rd(REG_ID), 0x5045)
@@ -97,15 +97,15 @@ async def test_imem(dut):
     """All four engines' program memories written and read back; access to a running engine's
     memory is refused and flagged."""
     chip, wave, chk, cov = await start(dut)
-    words = [random.getrandbits(16) for _ in range(256)]
+    words = [random.getrandbits(16) for _ in range(1024)]
     await chip.spi.write_imem(0, words)
-    chk.check("imem readback, 4 engines", await chip.spi.read_imem(0, 256), words)
+    chk.check("imem readback, 4 engines", await chip.spi.read_imem(0, 1024), words)
     cov.hit("imem_readback")
     await chip.wr(REG_CTRL, 0b0100)                     # engine 2 running (random code, harmless)
-    await chip.spi.write_imem(2 << 6, [0xFFFF])
+    await chip.spi.write_imem(2 << 8, [0xFFFF])
     chk.check("HOST_ERR after write to a running engine", (await chip.rd(REG_STATUS) >> 12) & 1, 1)
     await chip.wr(REG_CTRL, 0)
-    chk.check("refused write did not change the memory", await chip.spi.read_imem(2 << 6, 1), [words[128]])
+    chk.check("refused write did not change the memory", await chip.spi.read_imem(2 << 8, 1), [words[512]])
     cov.hit("imem_blocked_while_running")
     finish(wave, chk, cov)
 
@@ -165,19 +165,30 @@ async def test_uart_out_of_a_pin(dut):
 
 @cocotb.test()
 async def test_ownership_and_oe(dut):
-    """Highest-numbered owner drives a shared pin; uio_oe follows the owner's direction; unowned pins are inputs."""
+    """Shared pins combine as on an open-drain wire (low wins, a released pin is left to the others); uio_oe
+    is on while any owner drives; unowned pins are inputs; on the dedicated outputs every owner counts."""
     chip, wave, chk, cov = await start(dut)
-    # engine e sets pins 0-3 to the value e+1 with directions 0b0101, then idles
-    for e in range(4):
-        prog = assemble("set pindirs, 5\nset pins, %d\nend: jmp end" % (e + 1 + 4 * e), origin=8 * e)
-        own = 0x000F if e < 3 else 0x0003            # engine 3 owns only pins 0,1
-        await chip.load(e, prog, Config(set_base=0, set_count=4), own=own)
+    #            directions, values of pins 0-3; engine 3 owns only pins 0,1
+    setup_ = [(0b0111, 0b1111), (0b0101, 0b1010), (0b0000, 0b0000), (0b0010, 0b0001)]
+    for e, (d, v) in enumerate(setup_):
+        prog = assemble("set pindirs, %d\nset pins, %d\nend: jmp end" % (d, v), origin=70 * e)
+        await chip.load(e, prog, Config(set_base=0, set_count=4), own=0x000F if e < 3 else 0x0003)
     await chip.start(0b1111)
     await chip.wait(20)
     out, oe = chip.uio()
-    exp_val = ((3 + 1 + 12) & 0x3) | ((2 + 1 + 8) & 0xC)    # pins 0,1 from engine 3; pins 2,3 from engine 2
-    chk.check("uio_out pins 0-3", out & 0xF, exp_val)
-    chk.check("uio_oe pins 0-3", oe & 0xF, 0x5)
+    # pin 0: engine 1 low; pin 1: engine 3 low; pin 2: engine 1 low (value 0); pin 3: released by all
+    chk.check("uio_oe pins 0-3", oe & 0xF, 0b0111)
+    chk.check("uio_out driven pins", out & 0x7, 0b000)
+    await chip.stop(0b0010)
+    await chip.wr(eng_base(1) + 8, 0)                     # engine 1 gives its pins up: 0 and 2 go high
+    out, oe = chip.uio()
+    chk.check("uio_out without engine 1", out & 0x7, 0b101)
+    for e, v in ((0, 0b011), (1, 0b110)):                 # uo[3:1] = pins 11-9
+        prog = assemble("set pins, %d\nend: jmp end" % v)
+        await chip.load(e, prog, Config(set_base=9, set_count=3), own=0x0E00)
+    await chip.start(0b0011)
+    await chip.wait(20)
+    chk.check("uo[3:1], two owners", (to_int(dut.uo_out) >> 1) & 7, 0b010)
     chk.check("uio_oe unowned pins 4-7", oe & 0xF0, 0)
     cov.hit("pin_priority")
     cov.hit("uio_oe_follows_dir")
@@ -200,6 +211,8 @@ async def test_control(dut):
     await chip.push(1, [1, 2, 3, 4])
     st = await chip.rd(REG_STATUS)
     chk.check("STATUS tx full eng1", (st >> 1) & 1, 1)
+    await chip.push(3, [7, 8])
+    chk.check("TX and RX FIFO levels", await chip.rd(0x06, 2), [0x2040, 0x0000])
     await chip.start(0b0010)                       # restart + FIFO clear + enable
     cov.hit("cmd_restart")
     cov.hit("cmd_fifo_clear")
@@ -228,7 +241,7 @@ class ChipObserver:
     def __init__(self, dut, chk):
         self.dut = dut
         self.chk = chk
-        self.imems = [[0] * 64 for _ in range(4)]          # copy of each engine's program memory
+        self.imems = [[0] * 256 for _ in range(4)]          # copy of each engine's program memory
         self.cfgs = [Config() for _ in range(4)]
         self.models = [Engine(self.cfgs[e], self.imems[e]) for e in range(4)]
         self.flags = 0
@@ -241,10 +254,10 @@ class ChipObserver:
             c = self.cfgs[e]
             c.clkdiv = to_int(d.eng[e].u_slice.r_clkdiv)
             w = to_int(d.eng[e].u_slice.r_wrap)
-            c.wrap_top, c.wrap_bot = w >> 6, w & 63
+            c.wrap_top, c.wrap_bot = w >> 8, w & 255
             st = to_int(d.eng[e].u_slice.r_start)
-            c.start, c.clkfrac = st & 63, st >> 6
-            o = to_int(d.eng[e].u_slice.r_outcfg); c.out_phase, c.out_count, c.out_base = (o >> 9) & 1, (o >> 4) & 31, o & 15
+            c.start, c.clkfrac, c.tmr_tick = st & 255, (st >> 8) & 15, st >> 12
+            o = to_int(d.eng[e].u_slice.r_outcfg); c.rel_start, c.out_phase, c.out_count, c.out_base = o >> 10, (o >> 9) & 1, (o >> 4) & 31, o & 15
             s = to_int(d.eng[e].u_slice.r_setcfg); c.set_count, c.set_base = (s >> 4) & 7, s & 15
             c.tx_mode, c.tx_diff, c.stuff_n = (s >> 7) & 3, (s >> 9) & 1, (s >> 10) & 7
             c.stuff_any, c.rx_sync, c.rx_code = (s >> 13) & 1, (s >> 14) & 1, (s >> 15) & 1
@@ -257,7 +270,8 @@ class ChipObserver:
             c.poly = to_int(d.eng[e].u_slice.r_poly)
             c.own = to_int(d.eng[e].u_slice.r_own)
             ev = to_int(d.eng[e].u_slice.r_ev)
-            c.ev_en, c.ev_pol, c.ev_pin, c.ev_pc = (ev >> 15) & 1, (ev >> 14) & 1, (ev >> 8) & 15, ev & 63
+            c.ev_en, c.ev_pol, c.ev_pin, c.ev_pc = (ev >> 15) & 1, (ev >> 14) & 1, (ev >> 8) & 15, ev & 255
+            c.ev_src = (ev >> 12) & 3
 
     async def run(self):
         d = self.dut
@@ -272,7 +286,7 @@ class ChipObserver:
             # program memory writes the chip accepts (engine stopped) update the model's copy
             if to_int(d.imem_we) and not to_int(d.imem_blocked):
                 a = to_int(d.imem_addr)
-                self.imems[a >> 6][a & 63] = to_int(d.imem_wdata)
+                self.imems[a >> 8][a & 255] = to_int(d.imem_wdata)
             en = to_int(d.en)
             restart = to_int(d.restart)
             fclear = to_int(d.fclear)
@@ -305,15 +319,16 @@ class ChipObserver:
                 self.chk.check(tag + "eng%d %s" % (e, rtl), to_int(getattr(r, rtl)), getattr(m, attr))
         self.chk.check(tag + "irq", to_int(d.irq), self.flags)
         own = [to_int(d.eng[e].u_slice.r_own) for e in range(4)]      # masks in effect now
-        val = dirs = own_any = 0
-        for p in range(16):
-            for e in range(4):
-                if (own[e] >> p) & 1:
-                    val = (val & ~(1 << p)) | (((self.models[e].pins_out >> p) & 1) << p)
-                    dirs = (dirs & ~(1 << p)) | (((self.models[e].pins_dir >> p) & 1) << p)
-                    own_any |= 1 << p
+        val = dirs = 0
+        for p in range(16):                  # owners of a pin combine as on an open-drain wire: low wins
+            who = [e for e in range(4) if (own[e] >> p) & 1]
+            out = [(self.models[e].pins_out >> p) & 1 for e in who]
+            on = [(self.models[e].pins_dir >> p) & 1 for e in who]
+            if who and all(v or (p < 8 and not d) for v, d in zip(out, on)):
+                val |= 1 << p
+            dirs |= int(any(on)) << p
         self.chk.check(tag + "uio_out", to_int(d.uio_out), val & 0xFF)
-        self.chk.check(tag + "uio_oe", to_int(d.uio_oe), dirs & own_any & 0xFF)
+        self.chk.check(tag + "uio_oe", to_int(d.uio_oe), dirs & 0xFF)
         self.chk.check(tag + "uo_out[7:1]", to_int(d.uo_out) >> 1, (val >> 9) & 0x7F)
 
     def start(self):
@@ -321,11 +336,13 @@ class ChipObserver:
 
 
 def random_word():
-    op = random.choices(range(11), weights=[10, 4, 8, 8, 6, 8, 4, 8, 6, 2, 1])[0]
+    op = random.choices(range(16), weights=[10, 4, 8, 8, 6, 8, 4, 8, 6, 2, 1, 4, 2, 6, 3, 1])[0]
     if op == 1:
         arg = (random.getrandbits(1) << 8) | (random.choice([0, 1, 3]) << 6) | random.getrandbits(4)
     elif op == 6:
         arg = (random.choice([0, 1]) << 6) | random.getrandbits(3)
+    elif op == 11:
+        arg = 0x100 | random.getrandbits(8)         # the engine's own memory (all four engines run)
     else:
         arg = random.getrandbits(9)
     return (op << 12) | (random.getrandbits(3) << 9) | arg
@@ -337,9 +354,12 @@ async def test_four_engines_random(dut):
     chip, wave, chk, cov = await start(dut)
     obs = ChipObserver(dut, chk)
     obs.start()
+    # programs can jump anywhere (OUT PC, MOV PC), so every word gets a value first
+    await chip.spi.write_imem(0, [random_word() for _ in range(1024)])
     for rnd in range(3):
-        words = [random_word() for _ in range(256)]
-        await chip.spi.write_imem(0, words)               # a different random program per engine
+        page = 64 * random.randint(0, 3)
+        for e in range(4):                                # a different random program per engine
+            await chip.spi.write_imem((e << 8) | page, [random_word() for _ in range(64)])
         for e in range(4):
             cfg = Config(out_base=random.getrandbits(4), out_count=random.randint(0, 16),
                          set_base=random.getrandbits(4), set_count=random.randint(0, 5),
@@ -350,12 +370,14 @@ async def test_four_engines_random(dut):
                          push_thresh=random.getrandbits(4), crc_on_out=random.getrandbits(1),
                          poly=random.choice([0xA001, 0xEDB88320, 0x14]),
                          ev_en=random.getrandbits(1), ev_pol=random.getrandbits(1),
-                         ev_pin=random.getrandbits(4), ev_pc=random.getrandbits(6))
+                         ev_pin=random.getrandbits(4), ev_pc=page + random.getrandbits(6), ev_src=random.getrandbits(2),
+                         tmr_tick=random.getrandbits(1))
             cfg.clkdiv = random.choice([0, 1, 3])
+            cfg.rel_start = random.getrandbits(1)
             cfg.side_count = random.choice([0, 1, 2])
-            cfg.wrap_bot = random.randint(0, 20)
+            cfg.wrap_bot = page + random.randint(0, 20)
             cfg.wrap_top = cfg.wrap_bot + random.randint(4, 40)
-            cfg.start = random.randint(0, 63)
+            cfg.start = page + random.randint(0, 63)
             await chip.config(e, cfg, own=random.getrandbits(16))
         await chip.start(0b1111)
         for k in range(30):

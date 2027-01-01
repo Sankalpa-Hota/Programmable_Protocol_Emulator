@@ -1,0 +1,451 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[a4paper,margin=17mm,top=22mm,bottom=19mm,columnsep=7mm]{geometry}
+\usepackage{graphicx,booktabs,tabularx,array,amsmath,fancyhdr,titlesec,microtype,listings,xcolor,enumitem}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{fig/}{../docs/img/}{../docs/img/waves/}}
+\pagestyle{fancy}\fancyhf{}\lhead{Protocol Emulator ASIC Competition}\rhead{PEMU}\cfoot{\thepage}
+\titleformat{\section}{\large\bfseries}{\thesection}{.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{.6em}{}
+\titlespacing*{\section}{0pt}{9pt}{3pt}\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{3.5pt}
+\setlength{\textfloatsep}{9pt}\setlength{\floatsep}{8pt}\setlength{\dbltextfloatsep}{9pt}\setlength{\intextsep}{8pt}
+\setlist{nosep,leftmargin=1.2em}
+\renewcommand{\topfraction}{.95}\renewcommand{\dbltopfraction}{.95}\renewcommand{\textfraction}{.04}\renewcommand{\floatpagefraction}{.8}\renewcommand{\dblfloatpagefraction}{.8}
+\setcounter{topnumber}{4}\setcounter{dbltopnumber}{3}\setcounter{totalnumber}{6}
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,frame=single,framesep=3pt,rulecolor=\color{black!35},aboveskip=5pt,belowskip=4pt}
+\newcommand{\f}[1]{\texttt{\small #1}}
+\newcommand{\um}{\,\textmu m\textsuperscript{2}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\emergencystretch=2em
+\begin{document}
+\twocolumn[{\begin{center}
+{\LARGE\bfseries PEMU: a Programmable Protocol Emulator ASIC\par}\vspace{4pt}
+{\large Architecture, Verification and Physical Design\par}\vspace{6pt}
+Jeevan, Priyansh, Narain and Sankalpa\\ University of California San Diego\\[3pt]
+{\small IHP 130\,nm CMOS5L, Tiny Tapeout 8x4 tiles, 50\,MHz \quad \url{https://github.com/Sankalpa-Hota/Programmable_Protocol_Emulator}}
+\end{center}\vspace{8pt}}]
+
+\section{Introduction}
+PEMU is a chip that has no protocol in its hardware. Four small engines run programs that a host loads over SPI, and a program decides what the pins do on every clock. The same silicon has been a UART, an I2C device, a USB low-speed device, a 10BASE-T transmitter and receiver, and a MIL-STD-1553B remote terminal.
+
+The question that drove the design was the one the competition asks first: can the chip run protocols it was not designed for? We tested it. A script drew 52 protocols into two groups. Twelve were allowed to change the RTL. The other 40 were closed until the RTL was frozen, and were then written as programs. All 40 run on the RTL of the whole chip, and the RTL did not change (Section~\ref{sec:flex}).
+
+Table~\ref{tab:head} gives the final build and Table~\ref{tab:map} says where each point of the competition page is answered.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{@{}ll@{}}\toprule
+Metric & Value\\\midrule
+Protocols on the chip RTL & 13 core + 12 + 40 new\\
+Clock & 50\,MHz in every corner\\
+Setup slack, slow corner & +2.11\,ns\\
+Hold slack, fast corner & +0.26\,ns\\
+Standard cells & 43,498 cells, 585,365\um\\
+Memory & 4 SRAM macros, 256 x 16\\
+Utilisation of 8x4 tiles & 57.8\,\%\\
+DRC, LVS, precheck & 0, match, 10 of 10\\
+UVM on RTL and on gates & 171 of 171 on both\\
+Planted RTL bugs caught & 29 of 29\\\bottomrule
+\end{tabular}
+\caption{Final build, GitHub run 52606977837.}\label{tab:head}
+\end{table}
+
+\begin{table}[h]\centering\small
+\begin{tabularx}{\columnwidth}{@{}Yl@{}}\toprule
+What the competition page asks for & Section\\\midrule
+Protocols the chip was not designed for & \ref{sec:flex}\\
+Which protocols, controller and target, concurrent & \ref{sec:proto}\\
+Anything unique in the architecture & \ref{sec:new}\\
+Architecture and instruction set & \ref{sec:arch} to \ref{sec:isa}\\
+Line coding, CRC, clock recovery on chip & \ref{sec:line}\\
+How it was verified, gate-level simulation & \ref{sec:ver}\\
+GDS, precheck, SRAM power connection & \ref{sec:pd}\\
+Assembler, examples, how to run it & \ref{sec:run}\\
+Tools used & \ref{sec:run}\\
+How AI tools were used & \ref{sec:ai}\\\bottomrule
+\end{tabularx}
+\caption{Where to find each point.}\label{tab:map}
+\end{table}
+
+\section{System Architecture}\label{sec:arch}
+\begin{figure*}[t]\centering\includegraphics[width=.93\textwidth]{chip.pdf}
+\caption{Chip architecture. Black: fetch and pin outputs. Purple: synchronised inputs. Red: host access.}\label{fig:chip}\end{figure*}
+Fig.~\ref{fig:chip} shows the top level (\f{src/project.v}). Each of the four slices holds one engine, its two 4-word FIFOs and its 12 configuration registers. Each engine has a private 256 x 16 SRAM macro.
+
+\textbf{Why one memory per engine.} An engine fetches on every clock at full speed. A single-port memory can serve one such reader, so a shared one would have made the timing of one protocol depend on another. Our first version did share 64 words of flip-flops between four engines through four read ports. It took 463,600\um\ of cells, and the I2C controller alone needs 44 words. Four 64-word macros brought the design to 339,800\um\ including the macros, 27\,\% less for four times the program space. The final chip uses the 256-word macro, which holds four times more for 1.85 times the macro area.
+
+\textbf{Why slices.} The configuration of an engine is 166 bits. Held at the top level these bits became long wires on Metal3, the only horizontal signal layer, and an early layout filled it to 95\,\%. Next to their engine, the registers need only a narrow write bus.
+
+\textbf{Pins.} 8 pins are bidirectional, 8 are inputs and 8 are outputs. Four carry the host SPI port. A 16-bit \f{OWN} mask per engine says which pins it drives. Engines that own the same pin combine like chips on an open-drain wire: a low wins and a released pin is left to the others. Two engines can therefore share an I2C line, or one can watch while the other talks.
+
+\textbf{Host port.} SPI mode 0, at most $f_{clk}/8$, with six commands: read and write registers, read and write program memory, push and pop FIFO words. Bursts increment the address. Two registers return the levels of all eight FIFOs, so a host polls once and then moves a block. The RP2350 on the demo board can be the host; a MicroPython driver is in \f{sw/micropython}.
+
+\section{Engine Microarchitecture}
+\begin{figure*}[t]\centering\includegraphics[width=.97\textwidth]{engine.pdf}
+\caption{Engine datapath (\f{src/pemu\_engine.v}). X, Y, TIMER, the CRC register and the memory word are also sources of the IN, MOV and arithmetic instructions.}\label{fig:eng}\end{figure*}
+\subsection{Fetch-ahead: no pipeline, no lost clock}
+The SRAM is synchronous, so its word appears one clock after the address. A normal fetch would cost a second clock or a pipeline register, and a taken jump would then lose a tick. We send the SRAM the PC that the engine \emph{will have} after the coming edge:
+\begin{lstlisting}
+fetch_pc = own_acc ? bptr : restart ? start_pc :
+  ev_fire ? ev_pc : (exec && done) ? nx_pc : pc;
+\end{lstlisting}
+At the edge where \f{pc} changes, the memory captures the same address, so \f{instr} always matches \f{pc}. Every instruction takes one tick plus its delay, jumps included. Fig.~\ref{fig:fetch} is the end of this mux chain as Yosys reads it from the RTL.
+
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{fetch.png}
+\caption{Yosys schematic of the last stages of \f{fetch\_pc}.}\label{fig:fetch}\end{figure}
+
+The price is one long path: SRAM output, decode, \f{nx\_pc}, fetch mux, SRAM address. It is the critical path of the chip (Section~\ref{sec:time}). We evaluated a fetch register, which would remove the 5.4\,ns memory delay from it. It would also delay every jump and pin event by a clock and add about 64 flip-flops. Timing closed without it, so we left it out.
+
+\subsection{Execute and stall}
+Fig.~\ref{fig:exec} is what happens on a clock edge. Each opcode computes all next values and one bit, \f{done}. If an instruction cannot finish (empty FIFO, pin not yet high, CRC unit busy), nothing is stored except side-set, and the same word is tried at the next tick. There is no partial state to undo, and timing after a stall is as exact as before it.
+
+\begin{figure}[h]\centering\includegraphics[width=.74\columnwidth]{execute.pdf}
+\caption{Instruction execution, one clock edge.}\label{fig:exec}\end{figure}
+
+\subsection{Three time bases}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{tick.png}
+\caption{Yosys schematic of the tick logic. \f{xt} selects the divider or the edges of a pin.}\label{fig:tick}\end{figure}
+An engine advances on a tick (Fig.~\ref{fig:tick}). The tick comes from:
+\begin{itemize}
+\item its divider, \f{CLKDIV}+1 clocks with a 1/16 fraction. USB low speed needs 33.33 clocks per bit and gets 33.31;
+\item its divider, re-aligned by the edges of the received data;
+\item the edges of a clock pin (\f{set tick}). One instruction then runs per outside clock edge.
+\end{itemize}
+
+\subsection{Shared datapath}
+IN and OUT never run in the same tick, so they share one 32-bit left and one 32-bit right shifter. One mask-and-rotate unit does every pin write from OUT, MOV and SET, and a second copy does side-set. The first version had seven such units. The mask is built as a thermometer code, bit $k$ is $n>k$, which avoids a shifter followed by a subtractor. The rotation takes the upper half of $\{v,v\}\ll s$ and needs no $16-s$.
+
+ADD, SUB and CMP use one 17-bit adder on X or Y. They were added after the probe protocols showed that adding 1 took three words and that a program could measure a pulse but not judge it.
+
+\subsection{Line coder, clock recovery and CRC}\label{sec:line}
+\begin{figure*}[t]\centering\includegraphics[width=.93\textwidth]{linecoder.pdf}
+\caption{Line coder of one engine. It sits between the shifters and the pins, so a program handles plain data bits.}\label{fig:line}\end{figure*}
+USB, Ethernet and CAN need work on every bit that costs instructions on a plain pin engine. Each PEMU engine has this work in hardware (Fig.~\ref{fig:line}), as settings rather than as a protocol:
+\begin{itemize}
+\item \textbf{Code}: serial, NRZI or Manchester, with an optional complementary pin.
+\item \textbf{Stuffing}: after 1 to 7 bits, ones only (USB) or equal bits (CAN).
+\item \textbf{CRC}: any reflected polynomial from 5 to 32 bits, one bit per clock, fed by the bits sent or received. The width is found from the top set bit of the polynomial, so no width register can be set wrong.
+\end{itemize}
+\textbf{Clock recovery.} For NRZ and NRZI every input edge reloads the divider with half a bit, so the next tick is mid-bit. Manchester at 10\,Mbit/s leaves 5 clocks per bit, and a sample point inside a 2-clock half bit is not safe. We use no sample point: the mid-bit edge itself delivers the bit. An edge counts only after 3/4 of a bit, and this rejects the edges at bit boundaries. The window is \f{CLKDIV - CLKDIV/4}, a shift and one subtractor. No flip-flop was added, because the unused destuffing counter tracks lost edges.
+
+At 4 clocks per bit a late boundary edge and an early mid-bit edge can fall on the same clock. At 5 there is one clock of guard. This is why Ethernet receive needs 50\,MHz.
+
+\subsection{Event vector and timer}
+A pin edge, a time-out or a stuffing violation makes the engine jump to a handler from any state, including a stall. This is how a chip select ends an SPI frame, how a WAIT for a dead device ends, and how an HDLC flag is found inside a stuffed stream. The event disarms itself and the program arms it again. A 16-bit timer counts clocks or ticks from \f{mark}.
+
+\subsection{Memory port and lending}\label{sec:lend}
+\begin{figure}[h]\centering\includegraphics[width=.92\columnwidth]{memport.pdf}
+\caption{Who uses the single port of a program memory.}\label{fig:mem}\end{figure}
+A 10BASE-T frame leaves at 10\,Mbit/s without a pause, but the host link brings about 6\,Mbit/s, and a FIFO holds 8 bytes. Storage was needed. Instead of adding any, an engine may borrow the program memory of its \emph{stopped} partner as a 512-byte packet buffer (Fig.~\ref{fig:mem}). That holds short frames; a 1,518-byte frame does not fit. The data returns through a capture register beside the memory. Without it, the wire to the second engine loaded the critical instruction net and cost 0.55\,ns.
+
+A running engine can also read and write its \emph{own} memory. The I2C device keeps its 16 registers there and answers without the host.
+
+\subsection{FIFO and clock gating}
+\begin{figure*}[t]\centering\includegraphics[width=.72\textwidth]{fifo.png}
+\caption{Schematic of \f{pemu\_fifo} from Yosys and netlistsvg. Each word has its own clock gate.}\label{fig:fifo}\end{figure*}
+\begin{figure}[h]\centering\includegraphics[width=.72\columnwidth]{cg.png}
+\caption{Simulation view of the clock gate. The latch is open while \f{clk} is low. The chip uses the library cell \f{sg13cmos5l\_lgcp\_1}.}\label{fig:cg}\end{figure}
+Registers are grouped by the condition under which they change, and each group has a latch-based gate (Fig.~\ref{fig:cg}), 68 in total. In the FIFO (Fig.~\ref{fig:fifo}) a word is clocked only when it is written. The words have no reset because an empty FIFO is never read. An SRAM reads only when its address can change.
+
+\section{Instruction Set}\label{sec:isa}
+Instructions are 16 bits: a 4-bit opcode, a 3-bit field shared by side-set and delay, and a 9-bit argument. Table~\ref{tab:isa} lists them. Side-set moves up to three pins in the same tick as the instruction, for example a clock beside its data bit.
+
+\begin{table}[h]\centering\small
+\begin{tabularx}{\columnwidth}{@{}lY@{}}\toprule
+Group & Instructions\\\midrule
+Flow & \f{jmp} (13 conditions, or always), \f{call}, \f{ret}, \f{nop}\\
+Waiting & \f{wait} on a pin level, an edge or a flag\\
+Data & \f{in}, \f{out} (1 to 16 bits), \f{push}, \f{pull}, \f{mov}\\
+Constants & \f{set}, \f{ldi}\\
+Arithmetic & \f{add sub and or xor cmp shr tst}\\
+Memory & \f{mem read write seek tell}, own or partner\\
+Other & \f{irq} (8 shared flags), \f{mark}, \f{set tick}, \f{set event}\\\bottomrule
+\end{tabularx}
+\caption{Instruction groups, 15 opcodes.}\label{tab:isa}
+\end{table}
+
+\textbf{Example.} This is a complete SPI device for modes 0 and 2, both directions, at 5\,Mbit/s:
+\begin{minipage}{\columnwidth}
+\begin{lstlisting}
+idle:   jmp idle
+select: out pins, 1    ; bit out before 1st edge
+        set event, 1   ; arm for the next select
+        set tick, both ; run on SCK edges
+.wrap_target
+        in pins, 1     ; first edge
+        out pins, 1    ; second edge
+.wrap
+\end{lstlisting}
+\end{minipage}
+The falling chip select is the event and enters at \f{select}. Autopull and autopush move the words. Before the engine could tick on a pin, the same job took 19 words and followed the clock with WAIT instructions.
+
+\section{What Is Different}\label{sec:new}
+The pin-oriented instruction, side-set and autopull follow the RP2040 PIO, which the competition names as inspiration. A PIO block has 32 instructions shared by four state machines, and leaves line coding and CRC to instructions or to the CPU. These parts are our answer to ``what would you do differently'':
+\begin{enumerate}
+\item \textbf{The physical layer is configuration.} One \f{out pins, 8} sends a USB byte with NRZI, stuffing, the second pin and the CRC. The full USB packet sender is 12 words.
+\item \textbf{Program memory is also the packet memory.} Lending adds buffering without adding storage.
+\item \textbf{An engine can run on somebody else's clock}, one instruction per edge.
+\item \textbf{Manchester receive without a sample point}, at 5 clocks per bit and with no extra flip-flop.
+\item \textbf{Devices answer on their own.} Arithmetic, calls, own memory and time-outs let two engines be a USB device: they check address, CRC5 and CRC16, answer ACK, NAK or data, and resend after a lost ACK. The answer starts 3 to 5.7 bit times after a packet; the bus allows 7.5.
+\end{enumerate}
+
+\section{Protocols}\label{sec:proto}
+\subsection{Core set}
+\begin{table*}[t]\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{52mm}lY@{}}\toprule
+Protocol & Roles and settings tested & Words & What the test checks\\\midrule
+UART & TX, RX, both at once; 115,200 and 1M baud; auto-baud & 7, 12, 7 & bytes, framing error, break\\
+SPI & controller modes 0 to 3; target & 13, 19 & both directions, underrun filler, aborted frame\\
+I2C & controller, 100 and 400\,kHz & 44 & EEPROM model, clock stretching, NACK, repeated START\\
+JTAG & controller & 2 & IDCODE, BYPASS, 16-bit user register\\
+SWD & controller & 29 & register write, read back, ACK, turnaround\\
+CAN frames & send, receive, arbitration & 26, 27, 29 & stuffing, CRC-15, ACK slot, losing at two different bits, winning\\
+USB low speed & packet send and receive & 12, 23 & NRZI, stuffing, CRC16, SE0, bad packets refused\\
+10BASE-T & send, receive, link pulses, loopback & 9, 15, 6 & frame with CRC32, 1\,\% rate error, runt and bad check sum\\
+PS/2 & receive, host & 5, 33 & parity, inhibit, commands with ACK\\
+1-Wire & controller & 43 & reset, presence, read and write slots, CRC-8\\
+WS2812 & transmit & 4 & pulse widths of each bit\\
+8-bit parallel bus & write, read, turnaround, capture, READY & 9 to 16 & strobe timing, bus direction\\
+Plain NRZ & send and receive & 10, 7 & 5 and 10 clocks per bit\\\bottomrule
+\end{tabularx}
+\caption{Core protocols. Words is the program size of the listed roles, in instructions. Tests are in \f{tb/06\_system}.}\label{tab:core}
+\end{table*}
+Table~\ref{tab:core} lists the protocols used while the chip was designed. Every one is checked against a model of the other device written from the bus rules, through the real pins of the chip. In one test UART at 115,200 baud, I2C at 100\,kHz with an EEPROM, SPI at 250\,kHz and WS2812 run on the four engines together, while the host interleaves their traffic on its single port.
+
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{uart_tx.png}
+\includegraphics[width=\columnwidth]{spi_mode0.png}
+\caption{Pins of the whole chip in Verilator: UART transmit and SPI mode 0.}\end{figure}
+
+\subsection{Protocols the chip was not designed for}\label{sec:flex}
+We wrote a pool of 52 further protocols and let a seeded script split it (\f{flex/DRAW.md}). The pool was our own choice; the split was not.
+
+\textbf{12 probes} were written against the previous RTL. All 12 ran, but they and the first device roles showed eleven limits. Table~\ref{tab:probe} gives the ones that shaped the chip.
+
+\begin{table}[h]\centering\small
+\begin{tabularx}{\columnwidth}{@{}YY@{}}\toprule
+Limit found & Change in the RTL\\\midrule
+64 words do not hold a device role & 256 words, far jump, call\\
+A device must ask the host for each register & MEM on the engine's own memory\\
+A pulse can be measured, not judged & arithmetic and compare\\
+WAIT can hang for ever & time-out event\\
+Infrared marks are longer than the timer & timer counts ticks\\
+Two engines cannot share an open-drain pin & wired-AND of owners\\
+Following an outside clock takes 6 ticks per bit & tick from pin edges\\
+Restart drives a live bus low & option to release pins\\\bottomrule
+\end{tabularx}
+\caption{What the probe protocols changed.}\label{tab:probe}
+\end{table}
+
+\textbf{40 held-out protocols} were written after the freeze (tag \f{rtl-v3-freeze}). Table~\ref{tab:held} lists them. All run, each on one engine (IrDA uses one per direction). Half need 27 instructions or fewer. Three need more than 64 and would not have fitted the earlier 64-word engine. For 24 of the cases the pins were also given to the decoders of the sigrok project, which read the same data.
+
+\begin{table*}[t]\centering\small
+\begin{tabularx}{\textwidth}{@{}lY@{}}\toprule
+\textbf{Probe set} (12) & ARINC 429 transmit (10), DMX512 (16), HDLC receive (21), HDQ (37), I2S transmit (8), ISO 7816 character (24), infrared NEC receive (19), J1850 VPW (19), PSI5 (7), quadrature decoder (27), SENT (5), SWIM (44)\\\midrule
+\multicolumn{2}{@{}l}{\textbf{Held-out set}, written after the RTL freeze (40)}\\
+Processor, instrument & 8080 peripheral (42), Z80 memory with WAIT (37), IEEE 488 listener (30), MIL-STD-1553B remote terminal (98), ARINC 429 receive (36)\\
+Industry, car, building & Modbus RTU server (113), LIN responder (65), FlexRay frame (37), DALI (15), SMBus with packet error check (48), MDIO (28)\\
+Memory, programming & SD card in SPI mode (31), quad SPI flash (17), Microwire EEPROM (24), AVR programmer (23)\\
+Sensors, encoders & DHT22 (19), HX711 (7), BiSS-C (16), SSI (13), PDM microphone (19), Wiegand (23), NES gamepad (27)\\
+Audio, video & S/PDIF (60), I2S receive (13), TDM (5), MIDI (21), HDMI-CEC follower (34)\\
+Infrared, radio tag & NEC (31), RC5 (25), SIRC (34), RC6 receive (31), IrDA (18+16), EM4100 (40)\\
+Motors, models, displays & DShot600 (29), four servos (25), stepper ramp (50), DCC (44), SBUS (27), HD44780 (16), TM1637 (19)\\\midrule
+\textbf{Device roles} (8) & I2C device with 16 registers at 400\,kbit/s; SPI device in modes 0 to 3 at 5\,Mbit/s; USB low-speed device with the host clock at 0, $-1.5$ and $+1.5$\,\%\\\bottomrule
+\end{tabularx}
+\caption{Flexibility study, with program size in instructions. The 12 probes, 40 held-out cases and 8 role cases make the 60 runs of Fig.~\ref{fig:flexlog}.}\label{tab:held}
+\end{table*}
+
+\textbf{What they do not cover.} The Z80 memory has 4 bytes because pins run out. FlexRay only sends, and the host computes its CRC, because our CRC unit cannot start from an arbitrary 24-bit value. S/PDIF at exactly 48\,kHz needs a 49.152\,MHz clock. The full list is in \f{flex/FINDINGS.md}. The outside devices are models, not real parts.
+
+\section{Verification}\label{sec:ver}
+\begin{figure}[h]\centering\includegraphics[width=\columnwidth]{verify.pdf}
+\caption{Verification and build flow.}\label{fig:ver}\end{figure}
+\subsection{Method}
+An engine that sends the right byte one clock late is a broken UART. So the main check is not the final data. A reference model of the engine (\f{sw/pemu/iss.py}) runs in lock step with the RTL, and every register is compared on every clock (Fig.~\ref{fig:ver}). In UVM the same model is called through a DPI-C bridge: 9.5 million comparisons in the engine bench and 83.1 million in the chip bench.
+
+A model written by the same team can share a mistake with the RTL. Three things guard against that: device models written from the bus standards, published values such as the CRC-16/USB check value 0xB4C8, and the sigrok decoders.
+
+\subsection{Tests and why each exists}
+Table~\ref{tab:tests} gives the tests by the risk they cover. Directed tests hold the cases we could name. The random tests build 64 random instruction words and a random configuration per segment, with weights that keep the engine out of dead states.
+
+\begin{table*}[t]\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{33mm}>{\raggedright\arraybackslash}p{62mm}Y@{}}\toprule
+Risk & Tests (UVM names) & Why it is there\\\midrule
+Data lost between clock rates & \f{fifo\_rand}, \f{fifo\_error}, \f{fifo\_backpressure}, \f{push\_full\_and\_drain} & push and pop in the same clock at empty and full; an engine must stall, not drop\\
+Host port & \f{host\_rand}, \f{host\_error}, \f{chip\_host\_error} & SCK up to $f/8$, abort inside a byte and a word, burst wrap\\
+Asynchronous inputs & \f{sync\_rand} & input moves anywhere in the clock period, delay must be exactly two clocks\\
+Program flow & \f{jmp\_and\_regs}, \f{far\_call}, \f{osre\_loop}, \f{jmp\_fifo\_level}, \f{wrap\_restart\_clkdiv} & each condition taken, not taken and at its boundary; code across 64-word pages\\
+Exact timing & \f{side\_set\_delay}, \f{fractional\_divider}, \f{tick\_from\_pin}, \f{wait\_irq\_timer} & edge positions computed by hand, not by the model\\
+Shifts and arithmetic & \f{shift\_justify}, \f{mov\_counters}, \f{arithmetic}, \f{arithmetic\_crc} & bit order in both directions; flags; operand still being computed by the CRC unit\\
+Line coding & \f{coder\_usb\_tx/rx}, \f{coder\_manchester/\_rx}, \f{coder\_se0}, \f{stuff\_violation}, \f{nrzi\_rx\_rates}, \f{manch\_rx\_rates} & encoders written from the standards; senders 1\,\% fast and slow\\
+CRC & \f{crc16\_usb} & published check value\\
+Memory sharing & \f{mem\_buffer}, \f{buffer\_unlent}, \f{own\_memory}, \f{chip\_pbuf}, \f{chip\_imem} & read latency; memory taken back during use; host access to a running engine refused\\
+No hang & \f{event\_vector}, \f{timeout} & leave a WAIT, a delay and a stall; one shot only\\
+Pins & \f{chip\_ownership\_and\_oe}, \f{chip\_control}, \f{chip\_restart}, \f{chip\_registers} & shared pins, unowned pins, reset values\\
+What nobody thought of & \f{random}, \f{sv\_random} (8 seeds), \f{four\_engines\_random} & random programs in lock step, one engine and four\\
+Real protocols & 20 system tests & UART, SPI, I2C, PS/2, WS2812, JTAG, USB, Ethernet with error packets\\\bottomrule
+\end{tabularx}
+\caption{Tests by risk. The names leave out the common prefix and suffix \f{test}.}\label{tab:tests}
+\end{table*}
+
+\begin{table}[h]\centering\small
+\begin{tabular}{@{}lrrrr@{}}\toprule
+UVM bench & Runs & Line & Branch & Toggle\\\midrule
+FIFO & 6 & 94.1 & 87.5 & 98.2\\
+Synchroniser & 3 & 100 & 100 & 99.0\\
+Host SPI & 6 & 97.1 & 96.2 & 98.5\\
+Memory, clock gate & 3 & 100 & 100 & 100\\
+Engine & 106 & 96.4 & 96.0 & 93.6\\
+Chip & 27 & 91.6 & 85.9 & 84.3\\
+System & 20 & 81.6 & 83.4 & 65.3\\\midrule
+Total & 171 & \multicolumn{3}{l}{all pass, RTL and gates}\\\bottomrule
+\end{tabular}
+\caption{UVM runs and code coverage in percent. Functional coverage is 100\,\% in every bench on RTL.}\label{tab:uvm}
+\end{table}
+Table~\ref{tab:uvm} has the UVM results. The cocotb flow has 163 runs with 100\,\% functional coverage (Fig.~\ref{fig:simlog}). It needs only Icarus Verilog and Python and runs on GitHub on every push. Eleven protocol checks (parallel bus, CAN, NRZ, SWD, 1-Wire) exist only in cocotb.
+
+\subsection{Do the tests notice a bug?}
+Coverage says a line ran, not that anyone looked at it. We put 29 bugs into the RTL behind defines, one at a time, and each must make a test fail. All are caught (Fig.~\ref{fig:buglog}). One planted bug escaped at first: an off-by-one in \f{jmp !osre}. It gave us a rule: every comparison gets a coverage bin at its boundary value.
+
+\subsection{Formal}
+Properties of the FIFO, host SPI, clock gate, packet buffer and engine are proven by k-induction with Yosys and Z3. The engine properties leave the instruction input free, so they hold for any program. Two checks are bounded only: gated against ungated clocks (about 4 clocks), and known outputs after reset (11 clocks). 39 cover statements show that the states of interest are reachable.
+
+\subsection{Gate level}
+The Tiny Tapeout test passes on the routed netlist. We then ran all seven UVM benches on gates: chip and system on the routed netlist, the blocks on netlists synthesised to the same library. 171 of 171 runs pass. The chip bench hits 31 of its 32 bins there, because register names inside the routed netlist are gone. Verilator cannot run the library's cell models, so we generated models from the liberty file and compared them with the originals: every input combination of 43 cells, and 20,000 random samples for the flip-flop and the clock gate. These runs have no delays; timing is covered by STA.
+
+\subsection{Bugs that were in the RTL}
+Table~\ref{tab:bugs} lists the design bugs and what found them. For the first two, RTL and model agreed with each other, and only the outside reference disagreed.
+\begin{table}[h]\centering\small
+\begin{tabularx}{\columnwidth}{@{}YY@{}}\toprule
+Bug & Found by\\\midrule
+Timer read one clock short & pulse width computed by hand\\
+CRC-16 wrong: upper register bits shifted in & published check value\\
+Host pop lost one word per burst & error counter, not the data\\
+First instruction late by one divider period & UART receive at 115,200 baud\\
+SPI target sent a stale filler byte & second frame after an underrun\\
+Manchester inserted a bit, sender 1\,\% slow & rate sweep\\
+Coder took the wrong pin's level & UVM random, seed 4\\
+CAN ACK began in mid-slot & stricter CAN model\\\bottomrule
+\end{tabularx}
+\caption{RTL bugs found and fixed.}\label{tab:bugs}
+\end{table}
+
+\section{Physical Design}\label{sec:pd}
+\begin{figure*}[t]\centering\includegraphics[width=.8\textwidth]{layout.png}
+\caption{Final layout, 1,724 x 711\,\textmu m. The four large blocks are the SRAM macros.}\label{fig:gds}\end{figure*}
+The chip is built by the Tiny Tapeout GitHub flow (LibreLane 3.1.0). Fig.~\ref{fig:gds} is the result. GDS, precheck and gate-level test pass in the same run.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{@{}lrr@{}}\toprule
+ & First layout & Final\\\midrule
+Setup slack, slow (ns) & +0.78 & +2.11\\
+Hold slack, worst (ns) & +0.09 & +0.26\\
+SRAM inputs over 0.595\,ns & 15 & 0\\
+Pins over load limit & 14 & 0\\
+Cell area (\textmu m\textsuperscript{2}) & 500,940 & 585,365\\
+Utilisation & 50.8\,\% & 57.8\,\%\\
+Wire length (mm) & 2,133 & 2,204\\\bottomrule
+\end{tabular}
+\caption{Same RTL, two layouts. Both passed every check of the flow.}\label{tab:pd}
+\end{table}
+
+\subsection{Passing the flow was not enough}
+The first layout of the final RTL passed everything (Table~\ref{tab:pd}). Its reports still showed 1,605 slew violations, and 15 memory inputs with slopes up to 1.71\,ns. The library characterises the memory up to 0.595\,ns, so setup and hold at those pins were extrapolated. We did not want to tape out on those numbers.
+
+\textbf{Wire model.} Before routing, the flow estimates wires from the technology LEF at 0.092\,fF per \textmu m. We fitted capacitance to all 36,756 nets of our own routed chip ($R^2=0.98$): 0.170, 0.185 and 0.138\,fF per \textmu m on Metal2, 3 and 4, 1.9 times as much in total. With the fitted values in \f{LAYERS\_RC}, slew violations fell from 1,605 to 17 and slow-corner setup rose from +0.78 to +1.66\,ns.
+
+\textbf{Hold.} The clock trunk to the memories gets its real length at global routing, 0.33\,ns later than estimated for one memory, after hold had been repaired. A second hold repair after global routing fixed it.
+
+\textbf{Slew limit.} We tried 1.0, 0.75, 0.6 and 0.5\,ns. At 0.5\,ns no memory input is over its limit in any corner. The slowest is at 0.5948\,ns, so the margin is thin. The 28 slew violations in Fig.~\ref{fig:stalog} are against our own 0.5\,ns, not a library limit.
+
+\subsection{Memory power connection}
+The flow uses the \f{ExtendPowerStripes} step of the Tiny Tapeout SRAM example. Place and route also reads a copy of the macro LEF. In it, 16 Metal4 obstruction boxes are removed that have no metal in the macro GDS and that made the grid check report a stripe between two pins of the same supply as a short. The pins are not changed. We compared the stripes with the Metal4 of the GDS: they touch only pins of their own supply. LVS matches, and the grid check reports all shapes of VPWR and VGND connected (\f{scripts/sram\_lef.py}).
+
+\section{Timing, Area and Power Work}\label{sec:time}
+\textbf{Critical path.} It starts and ends at the same memory (Fig.~\ref{fig:path}). The SRAM output takes 5.35\,ns of the 20\,ns; decode, \f{done}, next PC and the fetch mux take the rest. Earlier the worst paths ended at the pin registers. Three stall checks each added the instruction's bit count to a counter and then compared. We now compute the thresholds from registers, so one small compare follows the SRAM, and pin writes are decoded beside the stall logic. Yosys proved the change equivalent. It removed 10 logic levels.
+
+\textbf{Congestion.} Metal3 decides whether this chip routes. A layout with 95\,\% Metal3 use ran for six hours and never finished. Area-driven synthesis, the slices, the shared shifters and lower density fixed that. Larger engines brought it back: flattened synthesis had merged address decoders of all four engines, with wires over 1\,mm. Synthesising each engine alone and flattening afterwards removed all 86 overflows. The final chip uses 62\,\% of Metal3.
+
+\textbf{What we tried and dropped.} Placement fences around the engines (more Metal3 than they saved), a one-hot pin crossbar (8\,\% larger), a fetch register, and one CRC unit shared by four engines (USB beside Ethernet would collide).
+
+\begin{table}[h]\centering\small
+\begin{tabular}{@{}lr@{}}\toprule
+Feature removed & Engine area saved\\\midrule
+Line coder and clock recovery & 14.7\,\%\\
+Free choice of pins & 9.6\,\%\\
+Shift options & 9.2\,\%\\
+CRC unit & 6.9\,\%\\
+Side-set & 3.0\,\%\\
+Event vector & 2.8\,\%\\\bottomrule
+\end{tabular}
+\caption{What each feature costs, measured by removing it (earlier engine with 64-word memory, 66,561\um).}\label{tab:abl}
+\end{table}
+\textbf{Area.} Table~\ref{tab:abl} is why the features stayed: none is expensive, and each removes a class of protocols. In the final layout 156,046\um\ of the cell area is timing-repair buffers. That is the price of the slew limit.
+
+\textbf{Power.} OpenSTA with its default activity reports 9.65\,mW. Our activity model takes the gate enables and memory reads from each simulated protocol and gives 2.3 to 4.0\,mW, against 17.8\,mW with every gate open. These are estimates, not measurements.
+
+\section{Running It, and Tools}\label{sec:run}
+\begin{lstlisting}
+cd sw && python -m pemu asm examples/uart_tx.pasm
+cd .. && python3 flex/heldout.py   # 40 on the model
+python3 flex/on_rtl.py heldout     # 40 on the RTL
+scripts/regress_all.sh             # cocotb benches
+\end{lstlisting}
+The assembler, the engine model and a one-engine simulator with VCD output are plain Python. \f{docs/QUICKSTART.md} goes from an empty file to a checked waveform, and \f{sw/examples} has 33 programs.
+
+\begin{table}[h]\centering\small
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{33mm}Y@{}}\toprule
+Tool & Used for\\\midrule
+Icarus Verilog 13.0, cocotb 2.0.1 & benches, template test\\
+Verilator 5.055, UVM 2020.3.2 & UVM on RTL and gates, lint, coverage\\
+Yosys, yosys-smtbmc, Z3 & synthesis, equivalence, formal, schematics\\
+LibreLane 3.1.0 with OpenROAD, OpenSTA & layout, timing\\
+Magic, Netgen, KLayout & DRC, LVS, precheck\\
+sigrok decoders & second reading of the waveforms\\
+netlistsvg, Graphviz, draw.io & figures of this report\\
+Our scripts & congestion, wire fit, clock tree, power model\\\bottomrule
+\end{tabularx}
+\caption{Tools. Exact versions are in \f{requirements.md}.}\label{tab:tools}
+\end{table}
+
+\section{Use of AI Tools}\label{sec:ai}
+We used Claude from Anthropic, through Claude Code. The models were Claude Opus 5.5, Claude Opus 5.6 and Claude Fable 5.1. We used them for:
+\begin{itemize}
+\item documentation, including this report and its diagrams,
+\item checking the report logs of simulation, formal, timing and layout,
+\item finding, checking and fixing bugs in the RTL and the tests.
+\end{itemize}
+The numbers in this report come from the tools in Table~\ref{tab:tools}. Their raw reports are in \f{results}.
+
+\section{Limits}
+\begin{itemize}
+\item No FPGA or silicon test yet. Every result here is simulation, proof or analysis.
+\item USB is low speed only. Full speed (12\,Mbit/s) is not verified.
+\item Ethernet frames are limited by the 512-byte buffer, and lending stops the partner engine.
+\item A 16-bit parallel bus does not fit beside the host port.
+\item The host refills 4-word FIFOs. Near 1\,Mbit/s, programs must pack two bytes per word.
+\item Programs would be shorter with a third counter, a multi-bit shift and a 16-bit constant.
+\end{itemize}
+
+\section{Conclusion}
+The held-out study is the result we care about most: 40 protocols, chosen before the RTL was changed and written after it was frozen, run without touching it. The 12 probes made that possible, because they showed what a general pin engine lacks once it has to be a device: memory of its own, arithmetic, a time-out, and a foreign clock. The next step is the same chip on an FPGA with real parts.
+
+\makeatletter\setlength{\@fpsep}{3pt plus 1fil}\makeatother\setlength{\floatsep}{3pt plus 3pt}\setlength{\intextsep}{4pt plus 3pt}\captionsetup{skip=3pt}
+\section*{Appendix: Reports}
+Each figure is copied from the file named in its grey bar. ``[...]'' marks lines left out.
+
+\begin{figure}[h]\includegraphics[width=\columnwidth]{log_sim.pdf}\caption{cocotb regression.}\label{fig:simlog}\end{figure}
+\begin{figure}[h]\includegraphics[width=\columnwidth]{log_flex.pdf}\caption{Flexibility study on the RTL of the chip.}\label{fig:flexlog}\end{figure}
+\begin{figure}[h]\includegraphics[width=\columnwidth]{log_bugs.pdf}\caption{Planted bugs in the engine and the first mismatch of each.}\label{fig:buglog}\end{figure}
+\begin{figure}[h]\includegraphics[width=\columnwidth]{log_model.pdf}\caption{Activity-based power model per protocol.}\end{figure}
+\begin{figure}[h]\includegraphics[width=.72\columnwidth]{log_uvm.pdf}\caption{UVM engine bench, one seed of every test.}\end{figure}
+\begin{figure}[h]\includegraphics[width=.86\columnwidth]{log_cov.pdf}\caption{Code coverage of the engine bench.}\end{figure}
+\begin{figure}[h]\includegraphics[width=.74\columnwidth]{log_gls.pdf}\caption{UVM system bench on the routed netlist.}\end{figure}
+\begin{figure}[h]\includegraphics[width=\columnwidth]{log_gl.pdf}\caption{Tiny Tapeout gate-level test (source paths left out).}\end{figure}
+\begin{figure}[h]\includegraphics[width=.9\columnwidth]{log_formal.pdf}\caption{Induction proof of the engine properties.}\end{figure}
+\begin{figure}[h]\includegraphics[width=\columnwidth]{log_sta.pdf}\caption{Timing after routing, in ns.}\label{fig:stalog}\end{figure}
+\begin{figure}[h]\includegraphics[width=\columnwidth]{log_path.pdf}\caption{Worst setup path, slow corner.}\label{fig:path}\end{figure}
+\begin{figure}[h]\includegraphics[width=\columnwidth]{log_route.pdf}\caption{Detailed-routing violations per iteration and routing demand per layer.}\end{figure}
+\begin{figure}[h]\includegraphics[width=.4\columnwidth]{log_precheck.pdf}\caption{Tiny Tapeout precheck.}\end{figure}
+\begin{figure}[h]\includegraphics[width=.95\columnwidth]{log_lvs.pdf}\caption{LVS.}\end{figure}
+\begin{figure}[h]\includegraphics[width=.72\columnwidth]{log_power.pdf}\caption{OpenSTA power, typical corner, default activity.}\end{figure}
+\end{document}

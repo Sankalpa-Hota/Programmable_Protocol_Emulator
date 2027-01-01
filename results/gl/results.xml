@@ -1,7 +1,7 @@
 <testsuites name="results">
   <testsuite name="all" package="all">
-    <property name="random_seed" value="1794775586" />
-    <testcase name="test_id_and_program_memory" classname="test" file="./test/test.py" lineno="35" time="13.180855512619019" sim_time_ns="1327710.0" ratio_time="100730.18391931267" />
-    <testcase name="test_uart_tx_out_of_a_pin" classname="test" file="./test/test.py" lineno="47" time="1.2348120212554932" sim_time_ns="135840.0" ratio_time="110008.64719626303" />
+    <property name="random_seed" value="1798583379" />
+    <testcase name="test_id_and_program_memory" classname="test" file="/home/runner/work/Programmable_Protocol_Emulator/Programmable_Protocol_Emulator/test/test.py" lineno="35" time="18.031898498535156" sim_time_ns="1327710.0" ratio_time="73631.18199161658" />
+    <testcase name="test_uart_tx_out_of_a_pin" classname="test" file="/home/runner/work/Programmable_Protocol_Emulator/Programmable_Protocol_Emulator/test/test.py" lineno="47" time="1.6024811267852783" sim_time_ns="135840.0" ratio_time="84768.54905149946" />
   </testsuite>
 </testsuites>

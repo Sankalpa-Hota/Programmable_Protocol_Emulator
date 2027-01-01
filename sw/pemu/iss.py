@@ -1,4 +1,4 @@
-"""Cycle-exact reference model of one PEMU engine, written from docs/02_instruction_set.pdf.
+"""Cycle-exact reference model of one PEMU engine, written from docs/src/02_instruction_set.md.
 
 It is used two ways:
   * the engine testbench runs it in lock step with the RTL and compares every register,
@@ -14,6 +14,7 @@ import copy
 import os
 
 M16 = 0xFFFF
+IMEM = 256                      # words of memory per engine
 
 # Build parameters, the same as the RTL top level (see src/project.v); the defaults are the
 # taped-out chip. Each can be set from the environment as PEMU_<NAME>.
@@ -84,6 +85,9 @@ class Config:
         self.ev_pol = 0
         self.ev_pin = 0
         self.ev_pc = 0
+        self.ev_src = 0        # event: 0 pin, 1 time-out (TIMER >= Y), 2 stuffing violation, 3 pin or time-out
+        self.rel_start = 0     # 1: restart releases the owned pins instead of driving them
+        self.tmr_tick = 0      # 1: TIMER counts ticks instead of clocks
         self.clkfrac = 0       # fractional divider: average tick period = clkdiv + 1 + clkfrac / 16
         self.rx_nrzi = 0       # NRZI-decode received bits (also implied by tx_mode = 2)
         self.tx_mode = 0       # line coder: 0 off, 1 serial, 2 NRZI, 3 Manchester
@@ -156,8 +160,8 @@ class Engine:
 
     def __init__(self, cfg, imem, buf=None):
         self.cfg = cfg
-        self.imem = imem            # list of 64 words, shared with other engines
-        self.buf = buf if buf is not None else [0] * 64   # the partner engine's memory (packet buffer)
+        self.imem = imem            # list of 256 words, shared with other engines
+        self.buf = buf if buf is not None else [0] * IMEM   # the partner engine's memory (packet buffer)
         self.tx = Fifo(PARAMS["FIFO_DEPTH"])
         self.rx = Fifo(PARAMS["FIFO_DEPTH"])
         self.lend_q = 0             # top level: the partner's memory served this engine at the last clock
@@ -209,6 +213,14 @@ class Engine:
         self.bptr = 0               # packet buffer pointer
         self.bmoved = 1             # the pointer changed at the last clock edge
         self.bmoved2 = 1            # ... or at the edge before
+        self.link = 0               # return address of CALL
+        self.flag = 0               # carry / borrow / bit test of the arithmetic instructions
+        self.xt = 0                 # tick source: 0 divider, 1 rising, 2 falling, 3 both edges of JMP_PIN
+        self.jp_q = 0               # JMP_PIN at the previous clock
+        self.tmo_q = 0              # TIMER had reached Y at the previous clock
+        self.viol_q = 0             # a stuffed bit had the wrong value at the previous clock
+        self.mbusy = 0              # the engine's own memory was used for data at the previous clock
+        self.mread = None           # ... for a read: the word on its way to OSR
         self.bact = 0               # a MEM instruction ran since restart: the partner's memory is asked for
 
     def _buf_edge(self, buf_ok, write=None):
@@ -251,14 +263,27 @@ class Engine:
         self.reset()
         self.pins_out_r, self.crc, self.po_q, self.pd_q = keep
         c = self._cfg()
-        self.pins_dir_r = c.own & 0xFFFF
+        self.pins_dir_r = 0 if c.rel_start else c.own & 0xFFFF
         self.pc = c.start
         self.div = c.clkdiv                 # first tick on the next clock
         self.last_pins = pins
         self.ev_last = (pins >> c.ev_pin) & 1
         self.ev_arm = 1
+        self.jp_q = (pins >> c.jmp_pin) & 1
         self.line = self.coder_lvl = (self.pins_out_r >> c.out_base) & 1
         self.rprev = self.rx_lvl = (pins >> c.in_base) & 1
+
+    def _div_step(self, tick, tgt):
+        """Divider: restarts at every tick; with ticks from a pin it stops at its last count."""
+        if tick:
+            self.div = 0
+        elif not (self.xt and self.div == tgt):
+            self.div += 1
+
+    def _frac_step(self, tick, c):
+        if tick:
+            fsum = self.fracc + c.clkfrac
+            self.fracc, self.stretch = fsum & 15, fsum >> 4
 
     # ------------------------------------------------------------------
     def clock(self, enable=1, restart=0, fifo_clear=0, pins=0, irq=0,
@@ -283,6 +308,12 @@ class Engine:
         rx_push = 0
         rx_data = 0
 
+        mbusy, mread = self.mbusy, self.mread
+        self.mbusy, self.mread = 0, None
+        jp, jp_q = (pins >> c.jmp_pin) & 1, self.jp_q
+        self.jp_q = jp
+        tmo_now = int(self.y != 0 and self.timer >= self.y)
+
         if restart:
             self.tx.clock(tx_push, tx_data, 0, fifo_clear)
             self.rx.clock(0, 0, rx_pop, fifo_clear)
@@ -292,7 +323,18 @@ class Engine:
 
         ev_level = (pins >> c.ev_pin) & 1
         rx_s = (pins >> c.in_base) & 1
-        ev_fire = enable and c.ev_en and self.ev_arm and ev_level == c.ev_pol and self.ev_last != c.ev_pol
+        ev_hit = ((c.ev_src in (0, 3) and ev_level == c.ev_pol and self.ev_last != c.ev_pol)
+                  or (c.ev_src in (1, 3) and self.tmo_q) or (c.ev_src == 2 and self.viol_q))
+        ev_fire = enable and c.ev_en and self.ev_arm and ev_hit
+        # a stuffing violation keeps the time base (the next bits are sampled where they would have been)
+        ev_keep = c.ev_src == 2
+        tgt = c.clkdiv + self.stretch          # last count of this tick period
+        if self.xt:
+            tick = enable and jp != jp_q and bool(self.xt & (1 if jp else 2))
+        else:
+            tick = enable and self.div == tgt
+        if mread is not None:
+            self.osr, self.osr_cnt = mread, 0          # MEM READ OWN: the word arrives (no instruction runs now)
         manch = c.tx_mode == 3
         # Manchester: only mid-bit edges count (3/4 of a bit since the last one, a whole bit without one,
         # or the start of a packet); each delivers its bit at once and restarts the divider
@@ -302,10 +344,20 @@ class Engine:
         rx_reload = 0 if manch else (c.clkdiv >> 1)
         if ev_fire:
             # pin-event vector: jump, keep data, drop partial input bits; one-shot
-            self.ev = ["event"]
+            self.ev = ["event", "event_src%d" % c.ev_src]
             self.pc = c.ev_pc
             self.isr, self.isr_cnt, self.dly = 0, 0, 0
-            self.div = rx_reload if rx_resync else c.clkdiv + self.stretch
+            if rx_resync:
+                self.div = rx_reload
+            elif not ev_keep:
+                self.div = tgt                                # run the vector on the next clock
+            else:
+                self._div_step(tick, tgt)
+            if ev_keep:
+                self._frac_step(tick, c)
+            else:
+                self.xt = 0
+            self.tmo_q, self.viol_q = tmo_now, 0
             self.ev_arm = 0
             self.coder_own = 0
             self.cbuf = self.ccnt = self.mact = self.trun = self.tlast = 0
@@ -318,7 +370,7 @@ class Engine:
             self.irq_waiting, self.stalled = 0, 0
             self.last_pins = pins
             self.ev_last = ev_level
-            if self.timer != M16:
+            if self.timer != M16 and (tick or not c.tmr_tick):
                 self.timer += 1
             if self.crc_n:
                 b = (self.crc ^ self.crc_buf) & 1
@@ -333,9 +385,7 @@ class Engine:
             return 0, 0
         self.ev_last = ev_level
 
-        tgt = c.clkdiv + self.stretch          # last count of this tick period
-        tick = enable and self.div == tgt
-        execute = tick and self.dly == 0
+        execute = tick and self.dly == 0 and not mbusy
 
         # line coder, combinational part (values before this clock edge)
         tx_on = c.tx_mode != 0
@@ -362,6 +412,7 @@ class Engine:
         mark = False
         pins_out = self.pins_out_r
         done = False
+        own_mem = 0          # 1 read, 2 write of the engine's own memory
 
         self.ev = []
         if execute:
@@ -378,7 +429,7 @@ class Engine:
             else:
                 pins_out = put_bits(pins_out, side_val, c.side_base, sc)
             pdir = side_pdir
-            nxt = c.wrap_bot if self.pc == c.wrap_top else (self.pc + 1) & 63
+            nxt = c.wrap_bot if self.pc == c.wrap_top else (self.pc + 1) & 255
             n = (arg & 15) + 1
             new = {"pc": nxt}
             pins_rot = ((pins | (pins << 16)) >> c.in_base) & M16
@@ -396,7 +447,7 @@ class Engine:
                     ev.append('side_dir')
             if dly_field:
                 ev.append('delay')
-            if self.pc == c.wrap_top and c.wrap_top != 63:
+            if self.pc == c.wrap_top and c.wrap_top != 255:
                 ev.append('wrap')
             if op == 0:                                   # JMP
                 done = True
@@ -423,7 +474,7 @@ class Engine:
                         self.ev.append('jmp7_boundary')
                 ev.append('jmp%d_%s' % (cond, 'taken' if t else 'not'))
                 if t:
-                    new["pc"] = arg & 63
+                    new["pc"] = (self.pc & 0xC0) | (arg & 63)      # in the page of the jump
 
             elif op == 1:                                 # WAIT
                 pol = (arg >> 8) & 1
@@ -528,7 +579,7 @@ class Engine:
                     elif d == 4:
                         new["pins_dir_r"] = put_bits(pdir, v, c.out_base, n)
                     elif d == 5:
-                        new["pc"] = v & 63
+                        new["pc"] = v & 255
                     elif d == 6:
                         new["isr"], new["isr_cnt"] = v, n
 
@@ -576,7 +627,9 @@ class Engine:
                 elif o == 2:
                     v = rev16(v)
                 elif o == 3:
-                    v = self.isr_cnt if s == 6 else (self.osr_cnt if s == 7 else v)   # %isr / %osr counters
+                    v = {6: self.isr_cnt, 7: self.osr_cnt, 3: irq & 255}.get(s, v)   # %isr / %osr counters, IRQ flags
+                    if s == 3:
+                        ev.append('mov_irq')
                 ev.append('mov_dst%d' % d)
                 ev.append('mov_op%d' % o)
                 if (s == 5 or d == 3) and self.crc_n:
@@ -599,7 +652,7 @@ class Engine:
                     elif d == 4:
                         new["pins_dir_r"] = put_bits(pdir, v, c.out_base, c.out_count)
                     elif d == 5:
-                        new["pc"] = v & 63
+                        new["pc"] = v & 255
                     elif d == 6:
                         new["isr"], new["isr_cnt"] = v, 0
                     else:
@@ -646,6 +699,9 @@ class Engine:
                     new["y"] = v
                 elif d == 4:
                     new["pins_dir_r"] = put_bits(pdir, v, c.set_base, c.set_count)
+                elif d == 5:
+                    new["xt"] = v & 3
+                    ev.append('tick_src%d' % (v & 3))
 
             elif op == 8:                                 # LDI
                 done = True
@@ -654,6 +710,11 @@ class Engine:
             elif op == 9:                                 # MARK
                 done = True
                 mark = True
+
+            elif op == 11 and PARAMS["HAS_PBUF"] and (arg >> 8) & 1 and not (arg >> 7) & 1:
+                done = True                               # MEM READ / WRITE on the engine's own memory
+                own_mem = 1 + ((arg >> 6) & 1)
+                self.ev.append('mem_own_%s' % ('write' if own_mem == 2 else 'read'))
 
             elif op == 11 and PARAMS["HAS_PBUF"]:          # MEM: packet buffer
                 mode = (arg >> 6) & 3
@@ -670,10 +731,43 @@ class Engine:
                 elif mode == 2:                           # SEEK
                     done = True
                     self.ev.append('mem_seek')
+                elif arg & 1:                             # SEEK X
+                    done = True
+                    self.ev.append('mem_seek_x')
                 else:                                     # TELL
                     done = True
                     new["x"] = self.bptr
                     self.ev.append('mem_tell')
+
+            elif op == 12:                                # far JMP and CALL
+                done = True
+                new["pc"] = arg & 255
+                if (arg >> 8) & 1:
+                    new["link"] = nxt
+                ev.append('call' if (arg >> 8) & 1 else 'jmp_far')
+
+            elif op == 13:                                # arithmetic: d = d OP operand
+                f, dy, imm = (arg >> 6) & 7, (arg >> 5) & 1, (arg >> 4) & 1
+                a = self.y if dy else self.x
+                v = arg & 15 if imm else src(arg & 7)
+                done = not (not imm and (arg & 7) == 5 and self.crc_n)
+                ev.append('alu%d_%s' % (f, 'done' if done else 'stall'))
+                res = [a + v, a - v, a & v, a | v, a ^ v, None, v >> 1, None][f]
+                fl = {0: a + v > M16, 1: a < v, 5: a < v, 6: v & 1, 7: (a & v) != 0}.get(f, self.flag)
+                if res is not None:
+                    new["y" if dy else "x"] = res & M16
+                new["flag"] = int(bool(fl))
+
+            elif op == 14:                                # RET and the second group of jump conditions
+                done = True
+                cond = (arg >> 6) & 7
+                if cond == 0:
+                    new["pc"] = self.link
+                t = [False, self.flag == 1, self.flag == 0, not (pins >> c.jmp_pin) & 1, self.tx.empty(),
+                     self.rx.full(), self.isr_cnt == 0, False][cond]
+                if t:
+                    new["pc"] = (self.pc & 0xC0) | (arg & 63)
+                ev.append('jx%d_%s' % (cond, 'taken' if t or cond == 0 else 'not'))
 
             else:                                         # reserved: NOP
                 done = True
@@ -682,29 +776,38 @@ class Engine:
         old_crc_busy = self.crc_n != 0
         do_ins = execute and done
         mem_mode = ((arg >> 6) & 3) if (execute and op == 11 and PARAMS["HAS_PBUF"]) else None
-        self._buf_edge(buf_ok, self.isr if (do_ins and mem_mode == 1) else None)
+        self._buf_edge(buf_ok, self.isr if (do_ins and mem_mode == 1 and not own_mem) else None)
+        if own_mem == 2:
+            self.imem[self.bptr] = self.isr
+            new["isr"], new["isr_cnt"] = 0, 0
+        elif own_mem == 1:
+            self.mread = self.imem[self.bptr]
+        self.mbusy = int(own_mem != 0)
+        seek_x = do_ins and mem_mode == 3 and arg & 1
         if do_ins and mem_mode == 2:
-            self.bptr = arg & 63
+            self.bptr = (arg & 63) | (0xC0 if (arg >> 8) & 1 else 0)
+        elif seek_x:
+            self.bptr = self.x & 255
         elif do_ins and mem_mode in (0, 1):
-            self.bptr = (self.bptr + 1) & 63
+            self.bptr = (self.bptr + 1) & 255
         if PARAMS["HAS_PBUF"]:                    # without the buffer its state stays as reset left it
             self.bmoved2 = self.bmoved
-            self.bmoved = 1 if (do_ins and mem_mode != 3 and mem_mode is not None) else 0
-        if mem_mode is not None:
+            self.bmoved = 1 if (do_ins and mem_mode is not None and (mem_mode != 3 or seek_x)) else 0
+        if mem_mode is not None and not (arg >> 8) & 1:
             self.bact = 1
         if enable:
             if mark:
                 self.timer = 1
-            elif self.timer != M16:
+            elif self.timer != M16 and (tick or not c.tmr_tick):
                 self.timer += 1
             if rx_resync:
                 # clock recovery; in Manchester, an edge on a sample clock means that sample took the bit
                 self.div = rx_reload                     # clock recovery
             else:
-                self.div = 0 if self.div == tgt else self.div + 1
-            if tick:
-                fsum = self.fracc + c.clkfrac
-                self.fracc, self.stretch = fsum & 15, fsum >> 4
+                self._div_step(tick, tgt)
+            self._frac_step(tick, c)
+        self.tmo_q = 0 if mark else tmo_now
+        self.viol_q = int(bool(rx_sample and r_stuff and rx_d == self.rlast))
 
         # line coder: serializer
         raw = do_ins and tx_raw
@@ -778,7 +881,7 @@ class Engine:
             self.last_pins = pins
             if self.dly:
                 self.dly -= 1
-            else:
+            elif not mbusy:
                 self.pins_out_r = pins_out
                 if op == 6 and ((arg >> 6) & 3) == 2:
                     self.irq_waiting = self._new_wait

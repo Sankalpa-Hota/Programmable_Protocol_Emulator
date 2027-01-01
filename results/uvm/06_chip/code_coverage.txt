@@ -1,11 +1,129 @@
 code coverage of the RTL (merged over all runs of this bench)
 file                                 line             branch             toggle
-pemu_cg.v                    100.0% (1/1)       100.0% (2/2)       100.0% (8/8)
-pemu_engine.v             95.5% (128/134)    72.9% (175/240)  79.8% (2820/3532)
-pemu_fifo.v                  100.0% (6/6)        87.5% (7/8)    94.3% (347/368)
-pemu_host_spi.v             88.9% (16/18)     100.0% (40/40)    86.6% (473/546)
-pemu_imem.v                  100.0% (2/2)       100.0% (4/4)   100.0% (114/114)
-pemu_slice.v               100.0% (31/31)        75.0% (3/4)    91.1% (904/992)
-pemu_sync.v                  100.0% (1/1)       100.0% (2/2)     99.0% (99/100)
-project.v                  100.0% (20/20)      95.8% (23/24)  86.5% (1735/2006)
-all RTL                   96.2% (205/213)    79.0% (256/324)  84.8% (6500/7666)
+pemu_cg.v                    100.0% (3/3)       100.0% (2/2)       100.0% (8/8)
+pemu_engine.v             88.7% (252/284)    81.9% (331/404)  81.2% (3084/3796)
+pemu_fifo.v                 92.9% (13/14)      85.7% (12/14)    86.3% (333/386)
+pemu_host_spi.v             96.0% (48/50)      96.7% (58/60)    91.0% (524/576)
+pemu_imem.v                  100.0% (6/6)       100.0% (5/5)   100.0% (118/118)
+pemu_slice.v                97.1% (34/35)      97.0% (32/33)   92.3% (960/1040)
+pemu_sync.v                  100.0% (3/3)       100.0% (2/2)     99.0% (99/100)
+project.v                   97.8% (45/46)      97.6% (40/41)  82.2% (1717/2090)
+all RTL                   91.6% (404/441)    85.9% (482/561)  84.3% (6843/8114)
+
+line and branch points that were never reached (116)
+pemu_engine.v:106  branch cond_else  | wire [1:0]  tx_mode_e = (HAS_LINE_CODER || (tx_mode == 2'd0)) ? tx_mode : 2'd1;
+pemu_engine.v:107  branch cond_else  | wire [2:0]  stuff_n_e = HAS_LINE_CODER ? stuff_n : 3'd0;
+pemu_engine.v:108  branch cond_else  | wire        rx_nrzi_e = HAS_LINE_CODER ? rx_nrzi : 1'b0;
+pemu_engine.v:109  branch cond_else  | wire        tx_diff_e = HAS_LINE_CODER ? tx_diff : 1'b0;
+pemu_engine.v:110  branch cond_else  | wire [31:0] poly_e    = HAS_CRC ? poly : 32'd0;
+pemu_engine.v:328  branch cond_then  | wire        tx_bit    = stuff_due ? ~tlast : cbuf[0];
+pemu_engine.v:335  branch cond_then  | wire [15:0] b_base    = tx_pop ? (cbuf >> 1) : cbuf;
+pemu_engine.v:546  branch if  | if (side_dir) side_pdir = side_res;
+pemu_engine.v:546  line if  | if (side_dir) side_pdir = side_res;
+pemu_engine.v:586  branch case  | 2'd2: begin
+pemu_engine.v:586  line case  | 2'd2: begin
+pemu_engine.v:589  branch else  | if (done && arg[8]) irq_clr[arg[2:0]] = 1'b1;
+pemu_engine.v:589  branch if  | if (done && arg[8]) irq_clr[arg[2:0]] = 1'b1;
+pemu_engine.v:589  line else  | if (done && arg[8]) irq_clr[arg[2:0]] = 1'b1;
+pemu_engine.v:589  line if  | if (done && arg[8]) irq_clr[arg[2:0]] = 1'b1;
+pemu_engine.v:610  branch elsif  | if (need_crc && crc_busy) begin
+pemu_engine.v:610  line elsif  | if (need_crc && crc_busy) begin
+pemu_engine.v:612  branch elsif  | end else if (rx_code && (arg[8:6] == 3'd0) && (rcnt <= {1'b0, arg[3:0]})) begin
+pemu_engine.v:612  line elsif  | end else if (rx_code && (arg[8:6] == 3'd0) && (rcnt <= {1'b0, arg[3:0]})) begin
+pemu_engine.v:620  branch if  | if (rx_code && (arg[8:6] == 3'd0)) begin
+pemu_engine.v:620  line if  | if (rx_code && (arg[8:6] == 3'd0)) begin
+pemu_engine.v:624  branch if  | if (crc_on_in) begin
+pemu_engine.v:624  line if  | if (crc_on_in) begin
+pemu_engine.v:658  branch if  | end else if (tx_on && (arg[8:6] == 3'd0) && ser_full) begin
+pemu_engine.v:658  line if  | end else if (tx_on && (arg[8:6] == 3'd0) && ser_full) begin
+pemu_engine.v:676  branch if  | if (tx_on) begin                      // bits go to the line coder, in wire order
+pemu_engine.v:676  line if  | if (tx_on) begin                      // bits go to the line coder, in wire order
+pemu_engine.v:737  branch if  | end else if (tx_on && (mov_dst == 3'd0) && ((ccnt != 5'd0) || stuff_due)) begin
+pemu_engine.v:737  line if  | end else if (tx_on && (mov_dst == 3'd0) && ((ccnt != 5'd0) || stuff_due)) begin
+pemu_engine.v:740  branch if  | if (tx_on && (mov_dst == 3'd0)) tx_raw = 1'b1;
+pemu_engine.v:740  line if  | if (tx_on && (mov_dst == 3'd0)) tx_raw = 1'b1;
+pemu_engine.v:763  branch if  | end else if (!irq_in[arg[2:0]]) begin
+pemu_engine.v:763  line if  | end else if (!irq_in[arg[2:0]]) begin
+pemu_engine.v:768  branch case  | default: done = 1'b1;
+pemu_engine.v:768  line case  | default: done = 1'b1;
+pemu_engine.v:776  branch else  | 3'd0: if (done) tx_raw = tx_on;
+pemu_engine.v:776  line else  | 3'd0: if (done) tx_raw = tx_on;
+pemu_engine.v:798  branch elsif  | OP_MEM: if (!HAS_PBUF) done = 1'b1; else if (arg[8] && !arg[7]) begin
+pemu_engine.v:798  line elsif  | OP_MEM: if (!HAS_PBUF) done = 1'b1; else if (arg[8] && !arg[7]) begin
+pemu_engine.v:920  branch cond_then  | (rx_resync ? rx_reload :             // clock recovery
+pemu_engine.v:926  branch cond_then  | wire [15:0] cbuf_n    = tx_append ? (b_base | (tx_app_bits << c_base)) : b_base;
+pemu_engine.v:927  branch cond_then  | wire [4:0]  ccnt_n    = tx_append ? (c_base + tx_app_n) : c_base;
+pemu_engine.v:928  branch cond_then  | wire        mact_n    = (do_ins && tx_raw) ? 1'b0 : (tx_emit ? 1'b1 : ((tick && tx_on) ? 1'b0 : mact));
+pemu_engine.v:928  branch cond_then  | wire        mact_n    = (do_ins && tx_raw) ? 1'b0 : (tx_emit ? 1'b1 : ((tick && tx_on) ? 1'b0 : mact));
+pemu_engine.v:928  branch cond_then  | wire        mact_n    = (do_ins && tx_raw) ? 1'b0 : (tx_emit ? 1'b1 : ((tick && tx_on) ? 1'b0 : mact));
+pemu_engine.v:929  branch cond_then  | wire        cur_n     = tx_emit ? tx_bit : cur;
+pemu_engine.v:932  branch cond_then  | wire        line_e    = line_pend ? pins_out_r[ob_q] : line;
+pemu_engine.v:933  branch cond_then  | wire        lvl_e     = line_pend ? pins_out_r[ob_q] : coder_lvl;   // coder level as the model sees it (bench only)
+pemu_engine.v:934  branch cond_then  | wire        line_n    = (do_ins && tx_raw) ? line_e :
+pemu_engine.v:938  branch cond_else  | (tx_emit ? ((tx_mode_e == 2'd2) ? (tx_bit ? line_e : ~line_e) : tx_bit) : line_e);
+pemu_engine.v:938  branch cond_else  | (tx_emit ? ((tx_mode_e == 2'd2) ? (tx_bit ? line_e : ~line_e) : tx_bit) : line_e);
+pemu_engine.v:938  branch cond_then  | (tx_emit ? ((tx_mode_e == 2'd2) ? (tx_bit ? line_e : ~line_e) : tx_bit) : line_e);
+pemu_engine.v:938  branch cond_then  | (tx_emit ? ((tx_mode_e == 2'd2) ? (tx_bit ? line_e : ~line_e) : tx_bit) : line_e);
+pemu_engine.v:938  branch cond_then  | (tx_emit ? ((tx_mode_e == 2'd2) ? (tx_bit ? line_e : ~line_e) : tx_bit) : line_e);
+pemu_engine.v:946  branch cond_else  | wire        lvl_n     = ((tx_mode_e == 2'd3) && mact_n) ? (half_n ? cur_n : ~cur_n) : line_n;
+pemu_engine.v:946  branch cond_then  | wire        lvl_n     = ((tx_mode_e == 2'd3) && mact_n) ? (half_n ? cur_n : ~cur_n) : line_n;
+pemu_engine.v:946  branch cond_then  | wire        lvl_n     = ((tx_mode_e == 2'd3) && mact_n) ? (half_n ? cur_n : ~cur_n) : line_n;
+pemu_engine.v:948  branch cond_then  | wire [2:0]  trun_inc  = (trun == 3'd7) ? 3'd7 : trun + 3'd1;
+pemu_engine.v:952  branch cond_then  | wire [15:0] r_base    = rx_takes ? (rbuf >> rx_take_n) : rbuf;
+pemu_engine.v:953  branch cond_then  | wire [4:0]  rc_base   = rx_takes ? (rcnt - rx_take_n) : rcnt;
+pemu_engine.v:959  branch cond_then  | wire [2:0]  rrun_inc  = (rrun == 3'd7) ? 3'd7 : rrun + 3'd1;
+pemu_engine.v:965  branch cond_then  | wire [15:0] pins_out_c = (tx_on && coder_own) ? ((pins_out_r & ~(cm0 | cm1)) | (coder_lvl ? cm0 : cm1)) : pins_out_r;
+pemu_engine.v:1046  branch if  | if (do_ins && tx_raw) ob_q <= out_base;
+pemu_engine.v:1046  line if  | if (do_ins && tx_raw) ob_q <= out_base;
+pemu_engine.v:1052  branch else  | always @(posedge gclk_ins) if (`PEMU_CG_ON(en_ins)) begin
+pemu_engine.v:1052  line else  | always @(posedge gclk_ins) if (`PEMU_CG_ON(en_ins)) begin
+pemu_engine.v:1089  branch else  | if (!ev_keep) xt <= 2'd0;
+pemu_engine.v:1089  line else  | if (!ev_keep) xt <= 2'd0;
+pemu_engine.v:1140  branch else  | always @(posedge gclk_tmr) if (`PEMU_CG_ON(en_tmr)) begin
+pemu_engine.v:1140  line else  | always @(posedge gclk_tmr) if (`PEMU_CG_ON(en_tmr)) begin
+pemu_engine.v:1158  branch else  | if (enable) begin
+pemu_engine.v:1158  line else  | if (enable) begin
+pemu_engine.v:1166  branch else  | always @(posedge gclk_crc) if (`PEMU_CG_ON(en_crc)) begin
+pemu_engine.v:1166  line else  | always @(posedge gclk_crc) if (`PEMU_CG_ON(en_crc)) begin
+pemu_engine.v:1194  branch else  | always @(posedge gclk_txc) if (`PEMU_CG_ON(en_txc)) begin
+pemu_engine.v:1194  line else  | always @(posedge gclk_txc) if (`PEMU_CG_ON(en_txc)) begin
+pemu_engine.v:1225  branch elsif  | if (do_ins && tx_raw) coder_own <= 1'b0;
+pemu_engine.v:1225  line elsif  | if (do_ins && tx_raw) coder_own <= 1'b0;
+pemu_engine.v:1226  branch if  | else if (tx_emit)     coder_own <= 1'b1;
+pemu_engine.v:1226  line if  | else if (tx_emit)     coder_own <= 1'b1;
+pemu_engine.v:1233  branch elsif  | if (do_ins && tx_raw) begin
+pemu_engine.v:1233  line elsif  | if (do_ins && tx_raw) begin
+pemu_engine.v:1236  branch if  | end else if (tx_emit) begin
+pemu_engine.v:1236  line if  | end else if (tx_emit) begin
+pemu_engine.v:1237  branch cond_else  | trun  <= ((tx_bit == tlast) && (trun != 3'd0)) ? trun_inc : 3'd1;
+pemu_engine.v:1237  branch cond_then  | trun  <= ((tx_bit == tlast) && (trun != 3'd0)) ? trun_inc : 3'd1;
+pemu_engine.v:1244  branch else  | always @(posedge gclk_rxc) if (`PEMU_CG_ON(en_rxc)) begin
+pemu_engine.v:1244  line else  | always @(posedge gclk_rxc) if (`PEMU_CG_ON(en_rxc)) begin
+pemu_engine.v:1258  branch cond_then  | rbuf  <= (manch_rx && rx_sample) ? {15'd0, rx_s} : 16'd0;   // Manchester: the edge is the first bit
+pemu_engine.v:1259  branch cond_then  | rcnt  <= (manch_rx && rx_sample) ? 5'd1 : 5'd0;
+pemu_engine.v:1264  branch cond_then  | rbuf <= r_app ? (r_base | ({15'd0, rx_d} << rc_base)) : r_base;
+pemu_engine.v:1267  branch cond_then  | rcnt <= r_app ? (rc_base + 5'd1) : ((rx_lost && ((rc_base != 5'd0) || (isr_cnt != 5'd0))) ? 5'd16 : rc_base);
+pemu_engine.v:1267  branch cond_then  | rcnt <= r_app ? (rc_base + 5'd1) : ((rx_lost && ((rc_base != 5'd0) || (isr_cnt != 5'd0))) ? 5'd16 : rc_base);
+pemu_engine.v:1268  branch elsif  | if (rx_sample) begin
+pemu_engine.v:1268  line elsif  | if (rx_sample) begin
+pemu_engine.v:1271  branch cond_else  | rrun  <= manch_rx ? 3'd0 : (((rx_d == rlast) && (rrun != 3'd0)) ? rrun_inc : 3'd1);
+pemu_engine.v:1271  branch cond_else  | rrun  <= manch_rx ? 3'd0 : (((rx_d == rlast) && (rrun != 3'd0)) ? rrun_inc : 3'd1);
+pemu_engine.v:1271  branch cond_then  | rrun  <= manch_rx ? 3'd0 : (((rx_d == rlast) && (rrun != 3'd0)) ? rrun_inc : 3'd1);
+pemu_engine.v:1271  branch cond_then  | rrun  <= manch_rx ? 3'd0 : (((rx_d == rlast) && (rrun != 3'd0)) ? rrun_inc : 3'd1);
+pemu_engine.v:1272  branch if  | end else if (manch_rx && rx_code && tick) begin
+pemu_engine.v:1272  line if  | end else if (manch_rx && rx_code && tick) begin
+pemu_engine.v:1280  branch else  | always @(posedge gclk_pin) if (`PEMU_CG_ON(en_pin)) begin
+pemu_engine.v:1280  line else  | always @(posedge gclk_pin) if (`PEMU_CG_ON(en_pin)) begin
+pemu_engine.v:1290  branch else  | always @(posedge gclk_buf) if (`PEMU_CG_ON(en_buf)) begin
+pemu_engine.v:1290  line else  | always @(posedge gclk_buf) if (`PEMU_CG_ON(en_buf)) begin
+pemu_fifo.v:39  branch cond_then  | assign level = count5[4] ? 4'd15 : count5[3:0];
+pemu_fifo.v:59  branch else  | always @(posedge gclk_w) if (`PEMU_CG_ON(en_w)) word <= din;
+pemu_fifo.v:59  line else  | always @(posedge gclk_w) if (`PEMU_CG_ON(en_w)) word <= din;
+pemu_host_spi.v:200  branch case  | default: ;
+pemu_host_spi.v:200  line case  | default: ;
+pemu_host_spi.v:246  branch case  | default: ;
+pemu_host_spi.v:246  line case  | default: ;
+pemu_slice.v:101  branch else  | always @(posedge gclk_cfg) if (`PEMU_CG_ON(en_cfg)) begin
+pemu_slice.v:101  line else  | always @(posedge gclk_cfg) if (`PEMU_CG_ON(en_cfg)) begin
+project.v:173  branch else  | always @(posedge gclk_cap) if (cap_on) cap <= imem_q[gc];
+project.v:173  line else  | always @(posedge gclk_cap) if (cap_on) cap <= imem_q[gc];

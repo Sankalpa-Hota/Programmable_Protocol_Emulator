@@ -1,8 +1,8 @@
-     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:94   in _embed_init_python              Using Python 3.11.9 interpreter at ~/Documents/GIT/protocol_emulator_asic/.venv/bin/python
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:93   in _embed_init_python              Using Python 3.11.9 interpreter at ./.venv/bin/python
      -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
-     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 12.0 (stable)
      0.00ns INFO     cocotb                             Seeding Python random module with supplied seed 1
-     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ~/Documents/GIT/protocol_emulator_asic/.venv/lib/python3.11/site-packages/cocotb
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.11/site-packages/cocotb
      0.00ns INFO     cocotb                             Running tests
      0.00ns INFO     cocotb.regression                  running test_host_spi.test_regs (1/6)
                                                             Single and burst register writes and reads, including address wrap past 0xff.
@@ -10,59 +10,59 @@
  39670.00ns INFO     cocotb.tb_host                     checks=5 errors=0
  39670.00ns INFO     cocotb.regression                  test_host_spi.test_regs passed
  39670.00ns INFO     cocotb.regression                  running test_host_spi.test_imem (2/6)
-                                                            Program memory burst write and read-back over all 4 engine regions, wrapping at 256.
-717525.00ns INFO     test                               coverage this run: 2 of 16 bins
-717525.00ns INFO     cocotb.tb_host                     checks=266 errors=0
-717525.00ns INFO     cocotb.regression                  test_host_spi.test_imem passed
-717525.00ns INFO     cocotb.regression                  running test_host_spi.test_fifos (3/6)
-                                                            Push to every engine's TX FIFO (with overflow), pop every RX FIFO (with underflow).
-776045.00ns INFO     test                               coverage this run: 5 of 16 bins
-776045.00ns INFO     cocotb.tb_host                     checks=41 errors=0
-776045.00ns INFO     cocotb.regression                  test_host_spi.test_fifos passed
-776045.00ns INFO     cocotb.regression                  running test_host_spi.test_pop_no_overread (4/6)
-                                                            Words popped one per frame must arrive in order with none lost (catches read-ahead pops).
-780360.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [13107] expected [8738]
-782450.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [0] expected [13107]
-784540.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [0] expected [17476]
-789550.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [0] expected [21845]
-789585.00ns ERROR    cocotb.tb_host                     MISMATCH error count: got 0x4 expected 0x1
-789585.00ns INFO     test                               coverage this run: 2 of 16 bins
-789585.00ns INFO     cocotb.tb_host                     checks=7 errors=5
-789585.00ns WARNING  ..no_overread.test_pop_no_overread 5 mismatches
-                                                        assert 5 == 0
-                                                         +  where 5 = <pemu_tb.Checker object at 0x109a2b290>.errors
-                                                        Traceback (most recent call last):
-                                                          File "./tb/04_host_spi/test_host_spi.py", line 201, in test_pop_no_overread
-                                                            b.finish()
-                                                          File "./tb/04_host_spi/test_host_spi.py", line 140, in finish
-                                                            self.chk.finish()
-                                                          File "./tb/common/pemu_tb.py", line 123, in finish
-                                                            assert self.errors == 0, "%d mismatches" % self.errors
-                                                        AssertionError: 5 mismatches
-                                                        assert 5 == 0
-                                                         +  where 5 = <pemu_tb.Checker object at 0x109a2b290>.errors
-789585.00ns WARNING  cocotb.regression                  test_host_spi.test_pop_no_overread failed
-789585.00ns INFO     cocotb.regression                  running test_host_spi.test_abort (5/6)
-                                                            CS rises in the middle of a byte or a word: nothing is written, the next frame works.
-809960.00ns INFO     test                               coverage this run: 4 of 16 bins
-809960.00ns INFO     cocotb.tb_host                     checks=3 errors=0
-809960.00ns INFO     cocotb.regression                  test_host_spi.test_abort passed
-809960.00ns INFO     cocotb.regression                  running test_host_spi.test_random (6/6)
-                                                            Random command mix at random SCK speeds.
-1301830.00ns INFO     test                               coverage this run: 11 of 16 bins
-1301830.00ns INFO     cocotb.tb_host                     checks=53 errors=0
-1301830.00ns INFO     cocotb.regression                  test_host_spi.test_random passed
-1301830.00ns INFO     cocotb.regression                  ********************************************************************************************
+                                                            Program memory burst write and read-back over all 4 engine regions, one burst over all pages, wrapping at 1024.
+2722685.00ns INFO     test                               coverage this run: 2 of 16 bins
+2722685.00ns INFO     cocotb.tb_host                     checks=1054 errors=0
+2722685.00ns INFO     cocotb.regression                  test_host_spi.test_imem passed
+2722685.00ns INFO     cocotb.regression                  running test_host_spi.test_fifos (3/6)
+                                                             Push to every engine's TX FIFO (with overflow), pop every RX FIFO (with underflow).
+2781205.00ns INFO     test                               coverage this run: 5 of 16 bins
+2781205.00ns INFO     cocotb.tb_host                     checks=41 errors=0
+2781205.00ns INFO     cocotb.regression                  test_host_spi.test_fifos passed
+2781205.00ns INFO     cocotb.regression                  running test_host_spi.test_pop_no_overread (4/6)
+                                                             Words popped one per frame must arrive in order with none lost (catches read-ahead pops).
+2785520.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [13107] expected [8738]
+2787610.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [0] expected [13107]
+2789700.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [0] expected [17476]
+2794710.00ns ERROR    cocotb.tb_host                     MISMATCH pop eng 2: got [0] expected [21845]
+2794745.00ns ERROR    cocotb.tb_host                     MISMATCH error count: got 0x4 expected 0x1
+2794745.00ns INFO     test                               coverage this run: 2 of 16 bins
+2794745.00ns INFO     cocotb.tb_host                     checks=7 errors=5
+2794745.00ns WARNING  ..no_overread.test_pop_no_overread 5 mismatches
+                                                         assert 5 == 0
+                                                          +  where 5 = <pemu_tb.Checker object at 0x7fd4de696710>.errors
+                                                         Traceback (most recent call last):
+                                                           File "./tb/04_host_spi/test_host_spi.py", line 202, in test_pop_no_overread
+                                                             b.finish()
+                                                           File "./tb/04_host_spi/test_host_spi.py", line 140, in finish
+                                                             self.chk.finish()
+                                                           File "./tb/common/pemu_tb.py", line 123, in finish
+                                                             assert self.errors == 0, "%d mismatches" % self.errors
+                                                         AssertionError: 5 mismatches
+                                                         assert 5 == 0
+                                                          +  where 5 = <pemu_tb.Checker object at 0x7fd4de696710>.errors
+2794745.00ns WARNING  cocotb.regression                  test_host_spi.test_pop_no_overread failed
+2794745.00ns INFO     cocotb.regression                  running test_host_spi.test_abort (5/6)
+                                                             CS rises in the middle of a byte or a word: nothing is written, the next frame works.
+2815120.00ns INFO     test                               coverage this run: 4 of 16 bins
+2815120.00ns INFO     cocotb.tb_host                     checks=3 errors=0
+2815120.00ns INFO     cocotb.regression                  test_host_spi.test_abort passed
+2815120.00ns INFO     cocotb.regression                  running test_host_spi.test_random (6/6)
+                                                             Random command mix at random SCK speeds.
+3306990.00ns INFO     test                               coverage this run: 11 of 16 bins
+3306990.00ns INFO     cocotb.tb_host                     checks=53 errors=0
+3306990.00ns INFO     cocotb.regression                  test_host_spi.test_random passed
+3306990.00ns INFO     cocotb.regression                  ********************************************************************************************
                                                          ** TEST                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
                                                          ********************************************************************************************
-                                                         ** test_host_spi.test_regs              PASS       39670.00           0.16     254511.70  **
-                                                         ** test_host_spi.test_imem              PASS      677855.00           2.50     271660.98  **
-                                                         ** test_host_spi.test_fifos             PASS       58520.00           0.23     257894.06  **
-                                                         ** test_host_spi.test_pop_no_overread   FAIL       13540.00           0.06     222628.12  **
-                                                         ** test_host_spi.test_abort             PASS       20375.00           0.09     237900.75  **
-                                                         ** test_host_spi.test_random            PASS      491870.00           1.76     279675.99  **
+                                                         ** test_host_spi.test_regs              PASS       39670.00           0.38     103229.66  **
+                                                         ** test_host_spi.test_imem              PASS     2683015.00          23.58     113796.77  **
+                                                         ** test_host_spi.test_fifos             PASS       58520.00           0.55     106969.76  **
+                                                         ** test_host_spi.test_pop_no_overread   FAIL       13540.00           0.15      88348.12  **
+                                                         ** test_host_spi.test_abort             PASS       20375.00           0.21      96838.98  **
+                                                         ** test_host_spi.test_random            PASS      491870.00           4.19     117530.77  **
                                                          ********************************************************************************************
-                                                         ** TESTS=6 PASS=5 FAIL=1 SKIP=0                  1301830.00           4.79     271928.50  **
+                                                         ** TESTS=6 PASS=5 FAIL=1 SKIP=0                  3306990.00          29.07     113769.10  **
                                                          ********************************************************************************************
-make[2]: *** [results_bug.xml] Error 1
-make[1]: *** [sim] Error 2
+make[2]: *** [./.venv/lib/python3.11/site-packages/cocotb_tools/makefiles/simulators/Makefile.icarus:67: results_bug.xml] Error 1
+make[1]: *** [./.venv/lib/python3.11/site-packages/cocotb_tools/makefiles/Makefile.inc:17: sim] Error 2

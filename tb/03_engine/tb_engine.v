@@ -1,7 +1,7 @@
 `default_nettype none
 `timescale 1ns / 1ps
 
-// Block-level wrapper for one pemu_engine: a 64-word program memory written by the
+// Block-level wrapper for one pemu_engine: a 256-word program memory written by the
 // testbench, configuration registers driven by the testbench, and the shared IRQ flag
 // register (same rule as the chip top: set wins over clear).
 module tb_engine #(
@@ -17,12 +17,13 @@ module tb_engine #(
     input  wire        fifo_clear,
     input  wire [15:0] clkdiv,
     input  wire [3:0]  clkfrac,
-    input  wire [5:0]  wrap_top,
-    input  wire [5:0]  wrap_bot,
-    input  wire [5:0]  start_pc,
+    input  wire [7:0]  wrap_top,
+    input  wire [7:0]  wrap_bot,
+    input  wire [7:0]  start_pc,
     input  wire [3:0]  out_base,
     input  wire [4:0]  out_count,
     input  wire        out_phase,
+    input  wire        rel_start,
     input  wire [3:0]  set_base,
     input  wire [2:0]  set_count,
     input  wire [3:0]  side_base,
@@ -36,7 +37,9 @@ module tb_engine #(
     input  wire        ev_en,
     input  wire        ev_pol,
     input  wire [3:0]  ev_pin,
-    input  wire [5:0]  ev_pc,
+    input  wire [7:0]  ev_pc,
+    input  wire [1:0]  ev_src,
+    input  wire        tmr_tick,
     input  wire [1:0]  tx_mode,
     input  wire        tx_diff,
     input  wire [2:0]  stuff_n,
@@ -46,7 +49,7 @@ module tb_engine #(
     input  wire        rx_nrzi,
     input  wire [15:0] pins_in,
     input  wire        imem_we,
-    input  wire [5:0]  imem_addr,
+    input  wire [7:0]  imem_addr,
     input  wire [15:0] imem_wdata,
     input  wire [7:0]  host_irq_set,
     input  wire [7:0]  host_irq_clr,
@@ -63,7 +66,8 @@ module tb_engine #(
 );
 
   wire [15:0] instr;
-  wire [5:0]  fetch_pc, pc;
+  wire [7:0]  fetch_pc, pc;
+  wire        own_we, own_acc;
   wire [7:0]  e_set, e_clr;
   wire [15:0] dbg_x;
   wire [31:0] dbg_crc;
@@ -71,7 +75,7 @@ module tb_engine #(
 
   // the engine's program memory (IHP SRAM model); the bench writes it only while the engine is stopped
   // packet buffer: a second memory standing for the partner engine's program memory
-  wire [5:0]  buf_addr;
+  wire [7:0]  buf_addr;
   wire        buf_we, buf_act;
   wire [15:0] buf_wdata, buf_q;
   wire        buf_ok = buf_act && buf_lend;
@@ -81,11 +85,11 @@ module tb_engine #(
     buf_rvalid <= rst_n && buf_lent_q;
   end
   // (behavioural, zero at start like the model; same timing as pemu_imem: read the clock after, write-through)
-  reg [15:0] bmem [0:63];
+  reg [15:0] bmem [0:255];
   reg [15:0] bq;
   integer    bi;
   initial begin
-    for (bi = 0; bi < 64; bi = bi + 1) bmem[bi] = 16'd0;
+    for (bi = 0; bi < 256; bi = bi + 1) bmem[bi] = 16'd0;
     bq = 16'd0;
   end
   always @(posedge clk) begin
@@ -108,10 +112,10 @@ module tb_engine #(
   reg  imem_dirty;
   wire imem_ren = imem_we || fetch_en || imem_dirty;
   always @(posedge clk) begin
-    if (!rst_n || imem_we) imem_dirty <= 1'b1;
+    if (!rst_n || imem_we || own_acc) imem_dirty <= 1'b1;
     else if (imem_ren)     imem_dirty <= 1'b0;
   end
-  pemu_imem u_imem (.clk(clk), .addr(imem_we ? imem_addr : fetch_pc), .ren(imem_ren), .wen(imem_we), .wdata(imem_wdata), .rdata(instr));
+  pemu_imem u_imem (.clk(clk), .addr(imem_we ? imem_addr : fetch_pc), .ren(imem_ren), .wen(imem_we || own_we), .wdata(imem_we ? imem_wdata : buf_wdata), .rdata(instr));
 
   always @(posedge clk) begin
     if (!rst_n) irq <= 8'd0;
@@ -122,12 +126,12 @@ module tb_engine #(
       .clk(clk), .rst_n(rst_n),
       .enable(enable), .restart(restart), .fifo_clear(fifo_clear),
       .clkdiv(clkdiv), .clkfrac(clkfrac), .wrap_top(wrap_top), .wrap_bot(wrap_bot), .start_pc(start_pc),
-      .out_base(out_base), .out_count(out_count), .out_phase(out_phase), .set_base(set_base), .set_count(set_count),
+      .out_base(out_base), .out_count(out_count), .out_phase(out_phase), .rel_start(rel_start), .set_base(set_base), .set_count(set_count),
       .side_base(side_base), .side_count(side_count), .side_dir(side_dir), .in_base(in_base), .jmp_pin(jmp_pin),
       .shiftcfg(shiftcfg), .poly(poly), .own(own),
-      .ev_en(ev_en), .ev_pol(ev_pol), .ev_pin(ev_pin), .ev_pc(ev_pc),
+      .ev_en(ev_en), .ev_pol(ev_pol), .ev_pin(ev_pin), .ev_pc(ev_pc), .ev_src(ev_src), .tmr_tick(tmr_tick),
       .tx_mode(tx_mode), .tx_diff(tx_diff), .stuff_n(stuff_n), .stuff_any(stuff_any), .rx_sync(rx_sync), .rx_code(rx_code), .rx_nrzi(rx_nrzi),
-      .fetch_pc(fetch_pc), .fetch_en(fetch_en), .instr(instr), .dbg_pc(pc),
+      .fetch_pc(fetch_pc), .fetch_en(fetch_en), .own_we(own_we), .own_acc(own_acc), .instr(instr), .dbg_pc(pc),
       .buf_addr(buf_addr), .buf_we(buf_we), .buf_wdata(buf_wdata), .buf_act(buf_act), .buf_rd(),
       .buf_ok(buf_ok), .buf_rvalid(buf_rvalid), .buf_q(buf_q),
       .pins_in(pins_in), .pins_out(pins_out), .pins_dir(pins_dir),

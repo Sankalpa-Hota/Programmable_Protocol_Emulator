@@ -1,1 +1,1 @@
-no planted bugs for the chip level (block and engine bugs are run by their benches)
+BUG CAUGHT  logs/bug_BUG_PIN_LAST_OWNER.log (errors=14854)

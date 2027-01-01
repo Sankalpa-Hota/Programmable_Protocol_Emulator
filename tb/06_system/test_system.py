@@ -20,7 +20,7 @@ PERIOD_NS = 20
 BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "usb_ls_rx_even", "usb_ls_rx_odd_stuffing",
         "usb_ls_rx_handshake", "usb_ls_rx_bad_crc", "usb_ls_rx_rate_fast", "usb_ls_rx_rate_slow",
         "eth10_frame", "eth10_tp_idl", "eth10_link_pulse", "eth10_link_interval", "eth10_buf_min_frame",
-        "eth10_buf_max_frame", "eth10_rx_min_frame", "eth10_rx_odd_frame", "eth10_rx_max_frame", "eth10_rx_rate_fast",
+        "eth10_buf_120_bytes", "eth10_buf_max_frame", "eth10_rx_min_frame", "eth10_rx_odd_frame", "eth10_rx_max_frame", "eth10_rx_rate_fast",
         "eth10_rx_rate_slow", "eth10_loopback", "uart_tx_115200", "uart_tx_1M", "uart_rx_115200", "uart_rx_1M", "uart_rx_framing_error",
         "uart_concurrent", "spi_mode0", "spi_mode1", "spi_mode2", "spi_mode3",
         "i2c_100k", "i2c_400k", "i2c_stretch", "i2c_nack_addr", "i2c_repeated_start",
@@ -774,7 +774,7 @@ def eth_frame(dst, src, ethertype, payload):
 async def test_eth10_tx_buf(dut):
     """10BASE-T full frames at 40 MHz from the packet buffer: engine 0 sends, engine 1 is stopped and lends
     its program memory. The host writes each frame into that memory, then starts it with one word.
-    A minimum frame (64 bytes) and the largest that fits (120 bytes: preamble and frame fill all 64 words).
+    A minimum frame (64 bytes) and a 120-byte one, and the largest that fits (504 bytes: preamble and frame fill all 256 words).
     The receiver model decodes them; the frame check sequence is checked with zlib's CRC32."""
     import zlib
     chip, bus, chk, cov = await start(dut, period_ns=ETH_PERIOD_NS)
@@ -790,10 +790,11 @@ async def test_eth10_tx_buf(dut):
     mon = Eth10Monitor(bus, ETH_TDP, ETH_TDN)
     dst, src = [0xFF] * 6, [0x02, 0x00, 0x00, 0x00, 0x00, 0x01]
     frames = [("eth10_buf_min_frame", eth_frame(dst, src, 0x0800, [(k * 7 + 3) & 0xFF for k in range(46)])),
-              ("eth10_buf_max_frame", eth_frame(dst, src, 0x88B5, [(k * 29 + 0x5A) & 0xFF for k in range(102)]))]
+              ("eth10_buf_120_bytes", eth_frame(dst, src, 0x88B5, [(k * 29 + 0x5A) & 0xFF for k in range(102)])),
+              ("eth10_buf_max_frame", eth_frame(dst, src, 0x88B5, [(k * 37 + 0x11) & 0xFF for k in range(486)]))]
     for bin_, frame in frames:
         words = [0x5555, 0x5555, 0x5555, 0xD555] + [frame[i] | (frame[i + 1] << 8) for i in range(0, len(frame), 2)]
-        await chip.spi.write_imem(1 << 6, words)          # into engine 1's memory, from word 0
+        await chip.spi.write_imem(1 << 8, words)          # into engine 1's memory, from word 0
         n0 = len(mon.frames)
         await chip.push(0, [len(words) - 1])
         await Timer(len(words) * 16 * 100 + 5000, unit="ns")
@@ -828,7 +829,7 @@ async def eth10_rx_frame(chip, eng):
     n = await chip.pop_wait(eng, 1)
     if not n:
         return None, None
-    words = await chip.spi.read_imem((eng ^ 1) << 6, n[0] or 64)   # the 6-bit pointer wraps: 0 means 64
+    words = await chip.spi.read_imem((eng ^ 1) << 8, n[0])
     raw = [b for w in words for b in (w & 0xFF, w >> 8)]
     if raw[:8] != PREAMBLE:
         return words, None
@@ -896,7 +897,7 @@ async def test_eth10_loopback(dut):
     frame = eth_frame([0x02, 0, 0, 0, 0, 0x02], [0x02, 0, 0, 0, 0, 0x01], 0x0800, [(k * 5 + 9) & 0xFF for k in range(60)])
     data = PREAMBLE + frame
     words = [data[i] | (data[i + 1] << 8) for i in range(0, len(data), 2)]
-    await chip.spi.write_imem(1 << 6, words)
+    await chip.spi.write_imem(1 << 8, words)
     await chip.push(0, [len(words) - 1])
     _, got = await eth10_rx_frame(chip, 2)
     chk.check("frame received by engine 2", got, frame)

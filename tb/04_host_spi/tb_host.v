@@ -2,7 +2,7 @@
 `timescale 1ns / 1ps
 
 // Block wrapper for pemu_host_spi: input synchronizer (as on the chip), a 256 x 16
-// register array, a 64 x 16 program memory and four TX / RX FIFO pairs. The testbench
+// register array, a 1024 x 16 program memory and four TX / RX FIFO pairs. The testbench
 // reads TX FIFOs and fills RX FIFOs through the tb_* ports.
 module tb_host (
     input  wire        clk,
@@ -25,14 +25,14 @@ module tb_host (
   wire        reg_we, imem_we, err_set;
   wire [7:0]  reg_addr;
   wire [15:0] reg_wdata, imem_wdata;
-  wire [7:0]  imem_addr;
+  wire [9:0]  imem_addr;
   wire        imem_re;
   wire [3:0]  tx_push, tx_full, rx_pop, rx_empty;
   wire [15:0] tx_wdata;
   wire [63:0] rx_rdata;
 
   reg [15:0] regs [0:255];
-  reg [15:0] imem [0:255];
+  reg [15:0] imem [0:1023];
   reg [15:0] imem_q;                     // synchronous read, like the SRAM
 
   integer k;

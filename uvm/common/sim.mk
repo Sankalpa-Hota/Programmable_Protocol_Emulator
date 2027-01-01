@@ -8,6 +8,7 @@ TEST     ?= $(firstword $(TESTS))
 SEED     ?= 1
 TIMEOUT  ?= 200000000
 DEFS     ?=
+BUILD_JOBS ?= 8
 # Build parameters (see src/project.v), e.g. PARAMS="NUM_ENGINES=2 FIFO_DEPTH=8": given to tb_top as -G
 # and to the reference model as PEMU_<name>. A non-default set builds and logs in its own directories.
 PARAMS   ?=
@@ -32,7 +33,9 @@ export PEMU_ROOT := $(ROOT)
 
 # Code coverage of the RTL (line, branch, toggle): on by default, CODE_COV=0 to switch off.
 CODE_COV ?= 1
-COV_FLAGS = $(if $(filter 1,$(CODE_COV)),--coverage-line --coverage-toggle --coverage-max-width 64)
+# newer Verilator versions count branches only with a switch of their own
+COV_BRANCH := $(shell verilator --help 2>/dev/null | grep -o -m1 -e '--coverage-branch' | head -1)
+COV_FLAGS = $(if $(filter 1,$(CODE_COV)),--coverage-line $(COV_BRANCH) --coverage-toggle --coverage-max-width 64)
 
 # Gate-level run: GL=1. The chip and system benches use the post-PnR netlist (GL_NETLIST); a block bench
 # sets GL_RTL to its synthesised blocks from uvm/gls/build_blocks.sh (and keeps its RTL test wrapper).
@@ -40,14 +43,14 @@ COV_FLAGS = $(if $(filter 1,$(CODE_COV)),--coverage-line --coverage-toggle --cov
 ifeq ($(GL),1)
 GL_NETLIST ?= $(ROOT)/uvm/gls/gate_level_netlist.v
 GL_CELLS   ?= $(ROOT)/uvm/gls/cells_gl.v
-RTL      := $(if $(GL_RTL),$(GL_RTL),$(GL_NETLIST)) $(GL_CELLS) $(ROOT)/test/models/RM_IHPSG13_1P_64x16_c2.v $(ROOT)/test/models/RM_IHPSG13_1P_core_behavioral.v
+RTL      := $(if $(GL_RTL),$(GL_RTL),$(GL_NETLIST)) $(GL_CELLS) $(ROOT)/test/models/RM_IHPSG13_1P_256x16_c2_bm_bist.v $(ROOT)/test/models/RM_IHPSG13_1P_core_behavioral_bm_bist.v
 DEFS     += +define+GL +define+FUNCTIONAL
 CODE_COV := 0
 LOGDIR   := logs_gl
 OBJ      := obj_dir_gl
 endif
 
-VFLAGS = --binary -j 8 --timing --assert --timescale 1ns/1ps -Wno-fatal -Wno-lint -Wno-style $(DPI_FLAGS) $(COV_FLAGS) \
+VFLAGS = --binary -j $(BUILD_JOBS) --timing --assert --timescale 1ns/1ps -Wno-fatal -Wno-lint -Wno-style $(DPI_FLAGS) $(COV_FLAGS) \
          +define+UVM_NO_DPI +define+SIM +define+PEMU_IMEM_FLOPS $(DEFS) $(addprefix -G,$(PARAMS)) \
          +incdir+$(UVM_HOME) +incdir+. +incdir+$(ROOT)/uvm/common +incdir+$(ROOT)/src \
          --Mdir $(OBJ) --top-module tb_top -o vtb
@@ -82,6 +85,10 @@ bug:
 	  > $(LOGDIR)/bug_$(BUG).log 2>&1 ; \
 	perl -pi -e 's|\Q$(ROOT)\E|.|g' $(LOGDIR)/bug_$(BUG).log ; \
 	$(ROOT)/uvm/common/check_log.sh $(LOGDIR)/bug_$(BUG).log expect_fail | tee -a $(LOGDIR)/bugs.txt
+
+# print a variable, for scripts/uvm_all.sh
+print-%:
+	@echo $($*)
 
 clean:
 	rm -rf obj_dir* build.log

@@ -1,4 +1,4 @@
-%Warning: System has stack size 65520 kb which may be too small; failed to request more using 'ulimit -s 167361247'
+%Warning: System has stack size 65520 kb which may be too small; failed to request more using 'ulimit -s 167533765'
 UVM_INFO ./uvm/lib/base/uvm_root.svh(457) @ 0: reporter [UVM/RELNOTES] 
   ***********       IMPORTANT RELEASE NOTES         ************
 
@@ -20,18 +20,18 @@ UVM_INFO ./uvm/lib/base/uvm_test_runner.svh(210) @ 0: reporter [NO_DPI_TSTNAME] 
 UVM_INFO @ 0: reporter [RNTST] Running test imem_rand_test...
 UVM_INFO ./uvm/lib/base/uvm_traversal.svh(345) @ 0: reporter [UVM/COMP/NAMECHECK] This implementation of the component name checks requires DPI to be enabled
 UVM_WARNING ./uvm/lib/base/uvm_traversal.svh(314) @ 0: reporter [NO_VISIT_CHECK] Because UVM_REGEX_NO_DPI is defined, no uvm component name constraints will be checked
-UVM_INFO imem_pkg.sv(121) @ 60300000: uvm_test_top.env.chk [SB] checks=5872 mismatches=0
-UVM_INFO imem_pkg.sv(122) @ 60300000: uvm_test_top.env.chk [COV] functional coverage = 100.0%
-    read                         1489
-    write_no_read                266
-    write_through                648
-    hold_no_read                 606
-    read_after_write_same_addr   9
-    gate_open                    1501
-    gate_closed                  1508
-    enable_glitch_while_high_ignored 3007
-    all_addresses_written        2117
-UVM_INFO ./uvm/lib/base/uvm_report_server.svh(1009) @ 60300000: reporter [UVM/REPORT/SERVER] 
+UVM_INFO imem_pkg.sv(128) @ 70540000: uvm_test_top.env.chk [SB] checks=6786 mismatches=0
+UVM_INFO imem_pkg.sv(129) @ 70540000: uvm_test_top.env.chk [COV] functional coverage = 100.0%
+    read                         1764
+    write_no_read                517
+    write_through                621
+    hold_no_read                 619
+    read_after_write_same_addr   1
+    gate_open                    1759
+    gate_closed                  1762
+    enable_glitch_while_high_ignored 3519
+    all_addresses_written        3266
+UVM_INFO ./uvm/lib/base/uvm_report_server.svh(1009) @ 70540000: reporter [UVM/REPORT/SERVER] 
 --- UVM Report Summary ---
 
 ** Report counts by severity
@@ -51,5 +51,5 @@ UVM_FATAL :    0
 
 - ./uvm/lib/base/uvm_test_runner.svh:297: Verilog $finish
 - S i m u l a t i o n   R e p o r t: Verilator 5.052 2026-09-05
-- Verilator: $finish at 60us; walltime 6.200 s; speed 9.726 us/s
-- Verilator: cpu 0.527 s on 1 threads; allocated 38 MB
+- Verilator: $finish at 71us; walltime 2.756 s; speed 25.596 us/s
+- Verilator: cpu 0.194 s on 1 threads; allocated 38 MB

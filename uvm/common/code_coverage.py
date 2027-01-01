@@ -20,6 +20,7 @@ ann = os.path.join(logdir, "code_cov_annotated")
 subprocess.run(["verilator_coverage", "--annotate", ann, "--annotate-min", "1", merged], capture_output=True)
 # each record: C '\x01f\x02<file>\x01l\x02<line>...\x01page\x02v_<kind>/...' <count>
 stats = collections.defaultdict(lambda: collections.Counter())
+missed = []                       # line and branch points that no run reached
 for line in open(merged, errors="ignore"):
     if not line.startswith("C '"):
         continue
@@ -36,6 +37,11 @@ for line in open(merged, errors="ignore"):
     stats[key][kind + "_total"] += 1
     if int(count) > 0:
         stats[key][kind + "_hit"] += 1
+    elif kind in ("line", "branch"):
+        ln = int(re.search(r"\x01l\x02(\d+)", body).group(1))
+        what = re.search(r"\x01o\x02([^\x01']*)", body)
+        text = open(os.path.join(root, "src", key)).read().splitlines()[ln - 1].strip()
+        missed.append((key, ln, kind, what.group(1) if what else "", text))
 out = ["code coverage of the RTL (merged over all runs of this bench)",
        "%-22s %18s %18s %18s" % ("file", "line", "branch", "toggle")]
 tot = collections.Counter()
@@ -52,6 +58,9 @@ for kind in ("line", "branch", "toggle"):
     t, h = tot[kind + "_total"], tot[kind + "_hit"]
     cells.append("%5.1f%% (%d/%d)" % (100.0 * h / t, h, t) if t else "-")
 out.append("%-22s %18s %18s %18s" % ("all RTL", *cells))
+if missed:
+    out += ["", "line and branch points that were never reached (%d)" % len(missed)]
+    out += ["%s:%d  %s %s  | %s" % m for m in sorted(missed)]
 text = "\n".join(out) + "\n"
 text = text.replace(root, ".")
 open(os.path.join(logdir, "code_coverage.txt"), "w").write(text)

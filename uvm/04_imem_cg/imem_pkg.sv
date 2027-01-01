@@ -4,7 +4,7 @@ package imem_pkg;
   `include "pemu_coverage.sv"
 
   class imem_item extends uvm_sequence_item;
-    rand bit [5:0]  addr;
+    rand bit [7:0]  addr;
     rand bit        ren, wen, en, en_glitch;
     rand bit [15:0] wdata;
     constraint c_mix { wen dist {1 := 30, 0 := 70}; ren dist {1 := 70, 0 := 30}; en_glitch dist {1 := 15, 0 := 85}; }
@@ -17,6 +17,13 @@ package imem_pkg;
     `uvm_object_utils(imem_seq)
     function new(string name = "imem_seq"); super.new(name); endfunction
     task body();
+      for (int k = 0; k < 512; k++) begin          // every address once written, then once read
+        imem_item it = imem_item::type_id::create("it");
+        start_item(it);
+        if (!it.randomize()) `uvm_fatal("SEQ", "randomize failed")
+        it.addr = k[7:0]; it.wen = k < 256; it.ren = k >= 256;
+        finish_item(it);
+      end
       repeat (n) begin
         imem_item it = imem_item::type_id::create("it");
         start_item(it);
@@ -61,8 +68,8 @@ package imem_pkg;
     `uvm_component_utils(imem_checker)
     virtual imem_if vif;
     pemu_coverage cov;
-    bit [15:0] mem[64];
-    bit        mem_ok[64];
+    bit [15:0] mem[256];
+    bit        mem_ok[256];
     bit [15:0] q;
     bit        q_known;
     int n_checks, n_err, gpulses;
@@ -80,11 +87,11 @@ package imem_pkg;
       forever begin @(posedge vif.gclk); gpulses++; end
     endtask
     task run_phase(uvm_phase phase);
-      bit [5:0] last_waddr; bit wrote_last; int written;
+      bit [7:0] last_waddr; bit wrote_last; int written;
       fork count_gclk(); join_none
       @(posedge vif.clk iff vif.rst_n);
       forever begin
-        bit [5:0] a; bit r, w, en_low; bit [15:0] d; int pulses0;
+        bit [7:0] a; bit r, w, en_low; bit [15:0] d; int pulses0;
         @(negedge vif.clk); #1;
         a = vif.addr; r = vif.ren; w = vif.wen; d = vif.wdata; en_low = vif.en;
         pulses0 = gpulses;
@@ -114,7 +121,7 @@ package imem_pkg;
         end
         if (glitches > 0) cov.sample("enable_glitch_while_high_ignored");
         written = 0; foreach (mem_ok[k]) written += mem_ok[k];
-        if (written == 64) cov.sample("all_addresses_written");
+        if (written == 256) cov.sample("all_addresses_written");
       end
     endtask
     function void report_phase(uvm_phase phase);

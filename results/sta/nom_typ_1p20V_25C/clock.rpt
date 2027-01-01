@@ -19,24 +19,24 @@ Clock clk
 rise -> rise
     min     max
 0.000000 0.000000 source latency
-0.935962         network latency _45915_/CLK
-        1.335294 network latency _44545_/CLK
+0.902417         network latency eng[3].u_slice.u_eng._10570_/CLK
+        1.241768 network latency eng[1].u_slice.u_eng._10362_/CLK
 ---------------
-0.935962 1.335294 latency
-        0.399332 skew
+0.902417 1.241768 latency
+        0.339351 skew
 
 fall -> fall
     min     max
 0.000000 0.000000 source latency
-0.927036         network latency _45666_/CLK
-        1.250784 network latency _44545_/CLK
+0.845739         network latency u_host._817_/CLK
+        1.180004 network latency imem3.u_sram/A_CLK
 ---------------
-0.927036 1.250784 latency
-        0.323748 skew
+0.845739 1.180004 latency
+        0.334264 skew
 
 
 
 ===========================================================================
 report_clock_min_period
 ============================================================================
-clk period_min = 11.32 fmax = 88.34
+clk period_min = 11.21 fmax = 89.23

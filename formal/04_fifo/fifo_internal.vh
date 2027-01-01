@@ -27,6 +27,7 @@
   always @(posedge clk) if (!f_init && $past(rst_n) && rst_n) begin
     assert (count <= 3'd4);                                    // no overflow
     assert (!(full && empty));
+    assert (level == {1'b0, count});                           // the level the host reads
     assert (wr_ptr == ((rd_ptr + count[1:0]) & 2'd3));         // pointers agree with the count
     if (f_in) assert ({1'b0, f_ahead} < count);               // the tracked word is inside
     if (f_in) assert (f_slot == f_val);                       // and still holds its value

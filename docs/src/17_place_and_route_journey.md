@@ -164,9 +164,9 @@ Every x position is 3.36 + k x 44.96 um (k = 5, 9, 27, 21), so each macro's powe
 | Routing | no global overflow (Metal3 57%), 0 detailed-routing violations, LVS match |
 | Size, power | 36.5% utilisation, 106,520 instances, 1.78 m of routed wire, about 9.4 mW at 50 MHz (typical corner, flow estimate) |
 
-Run 16 stayed the design of record until the final design below.
+Run 16 stayed the design of record until the next design below.
 
-## 6a. Stage 5: the final design (clock gating, packet buffer, Ethernet receive)
+## 6a. Stage 5: the combined design (clock gating, packet buffer, Ethernet receive)
 
 Combining the PPA work of 18 with the packet buffer and Manchester receive of 19 raised global-routing demand from 39.3% (run 16) to 52.5%, and the first three builds failed with 119 overflows on Metal3 (14, section 14 has the table and the RUDY analysis). Three routing variants were run in parallel:
 
@@ -179,6 +179,17 @@ Combining the PPA work of 18 with the packet buffer and Manchester receive of 19
 The final build with the r3 settings (GitHub run 43380493692) passes everything: GDS, precheck, gate-level test, LVS, 0 routing DRC. Setup slack is +0.33 / +7.83 / +12.04 ns and hold slack +0.64 / +0.31 / +0.12 ns (slow, typical, fast). It has 32,390 standard cells (441,859 um^2), 2,525 flip-flops and 2,206 mm of wire. Lowering density spread the Metal3 hot spots without losing timing, where lowering only the derate or the hold margin did not. The reports are in `results/`, and the layout is published by the `viewer` job on the project's GitHub Pages site.
 
 The parameterised RTL with the I8 fix (branch `param`) then failed the slow corner twice, by 1.49 and 0.69 ns, on the SRAM-to-pin-register path. Raising the placement setup margin from 0.5 to 0.9 ns changed nothing, so the fix went into the RTL: the stall thresholds were moved onto registers, 10 logic levels shorter. GitHub run 43494829944 passes everything with setup slack +1.15 / +8.28 / +12.44 ns, 441,445 um^2 and 2,193 mm of wire, and it is the design of record.
+
+## 6b. Stage 6: the larger engines (branch `rtl-v3`)
+
+Four times the program memory and the new instructions made the engines bigger. Getting from the first try to the final layout took four steps, each with its own cause (details in 13, PD8 to PD11):
+
+1. **Metal3 overflowed.** The synthesis had merged the address decoders of all four engines. Each engine is now synthesized on its own. In the final layout every engine also sits in one block, where the old layout had them mixed.
+2. **The power check stopped the flow.** It read empty boxes in the memory macro's outline file as metal.
+3. **Wires were twice as heavy as the flow thought.** With values fitted to our own routed chip, the repair steps see the real load.
+4. **Hold was repaired too early.** A second repair after global routing sees the real clock wires.
+
+A tighter slew limit then brought all memory inputs inside the range the memory is characterised for. The final build is GitHub run 52606977837: setup slack +2.11 ns and hold slack +0.26 ns at worst, no routing or LVS errors, precheck and gate-level test pass. The comparison with the earlier chips is in 14, section 15.
 
 ## 7. Everything we tried, in one table
 
@@ -209,6 +220,12 @@ The parameterised RTL with the I8 fix (branch `param`) then failed the slow corn
 | 23 | Clock-tree level balancing off (final design) | fewer clock buffers in front of the SRAMs | same 2,021 hold endpoints and Metal3 overflow as with balancing: the overflow came from the design | no |
 | 24 | Global-route derate 0.2 (final design) | more Metal3 tracks | removed the overflow, setup violation in the slow corner | only with 25 |
 | 25 | Placement density 40 (final design) | spread the Metal3 hot spots | passes with the derate at 0.2 | yes |
+| 26 | Engines synthesized one by one, flattened afterwards (256-word memories) | the merged address decoders of the four engines had 1 to 1.7 mm wires | 86 overflows gone, 50 MHz met (13, PD8) | yes |
+| 27 | Global-route derate 0.15 instead of 26, and with it | even more Metal3 tracks | routes, but less hold slack | no |
+| 28 | Wire capacitance fitted to our own routed chip | the estimate before routing was 1.9 times too low | slew violations 1,605 to 17, slow-corner setup +0.9 ns (13, PD10) | yes |
+| 29 | Hold target 0.3 instead of 0.2 ns before routing | one path missed hold after 28 | same path still missing, 1,470 more hold buffers | no |
+| 30 | Hold repair after global routing, target 0.35 ns | the clock trunk to the memories gets its real length only there | hold met in every corner (13, PD11); 9 no longer holds for this design | yes |
+| 31 | Slew limit 0.75, 0.6 and 0.5 instead of 1 ns | input slopes of the memories, whose tables end at 0.595 ns in the slow corner | 11, 2 and 0 memory inputs over their limit, against 9 with 1 ns; 0.5 ns costs 6% more cell area and still leaves +2.1 ns of setup slack | yes, 0.5 ns |
 
 ## 8. What we learned
 

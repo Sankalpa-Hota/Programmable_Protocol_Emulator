@@ -18,7 +18,7 @@ src/*.v | RTL -lint, simulate-> tb/ and results/sim | local | you -Yosys-> resul
 | uv | 0.12.21 | creating the virtual env and running one-off tools |
 | Verilator | 5.052 | lint (`-Wall`) |
 | Yosys (YoWASP build) | from `yowasp-yosys` | early generic synthesis (area sanity check) |
-| LibreLane / OpenROAD (Tiny Tapeout flow) | pinned by the template's `gds` workflow: LibreLane 3.1.0.dev4, through `TinyTapeout/tt-gds-action@ttihp27a` | synthesis to IHP cells, place and route, STA, DRC/LVS, precheck (in progress, see 14 PPA and physical design, section 7) |
+| LibreLane / OpenROAD (Tiny Tapeout flow) | pinned by the template's `gds` workflow: LibreLane 3.1.0, through `TinyTapeout/tt-gds-action@ttihp27a` | synthesis to IHP cells, place and route, STA, DRC/LVS, precheck (see 14 PPA and physical design) |
 | IHP Open PDK | `ihp-sg13cmos5l` (the `pdk:` input of the `gds` workflow); the typical standard-cell liberty is copied to `pdk/sg13cmos5l_stdcell_typ.lib` for the local area study | cell library for synthesis and the flow |
 | Google Chrome (headless) | installed browser | turns each document's HTML into a PDF |
 | markdown, pygments, schemdraw, matplotlib, pymupdf | latest, fetched by `uv run --with` | documentation builder, figures, PDF checks |
@@ -124,7 +124,7 @@ Every `git push` starts the workflows in `.github/workflows/`. They come from th
 
 | Workflow | Jobs | What it does |
 |---|---|---|
-| `gds` | `gds`, then `precheck`, `gl_test`, `viewer` | `gds`: runs the LibreLane 3.1.0.dev4 flow (synthesis, floorplan, placement, CTS, routing, checks) with `pdk: ihp-sg13cmos5l` and the settings in `src/config.json`, and writes the GDS. `precheck`: the Tiny Tapeout rule checks. `gl_test`: the cocotb test in `test/` on the routed gate-level netlist. `viewer`: publishes the Tiny Tapeout layout viewer page to GitHub Pages. |
+| `gds` | `gds`, then `precheck`, `gl_test`, `viewer` | `gds`: runs the LibreLane 3.1.0 flow (synthesis, floorplan, placement, CTS, routing, checks) with `pdk: ihp-sg13cmos5l` and the settings in `src/config.json`, and writes the GDS. `precheck`: the Tiny Tapeout rule checks. `gl_test`: the cocotb test in `test/` on the routed gate-level netlist. `viewer`: publishes the Tiny Tapeout layout viewer page to GitHub Pages. |
 | `test` | `test` | Installs Icarus Verilog and Python 3.11, runs the cocotb test in `test/` on the RTL, checks `results.xml`, and uploads `tb.fst` and the results as the `test-results` artifact. |
 | `docs` | `docs` | Builds the Tiny Tapeout datasheet page from `docs/info.md` and `info.yaml`. |
 | `fpga` | | Builds an ICE40UP5K FPGA bitstream (Tiny Tapeout template; not used by PEMU so far). |
@@ -166,7 +166,7 @@ A run that is still going after 6 hours is stopped by GitHub. The runs so far an
 
 ## Documentation build
 
-The documents are Markdown files in `docs/src/` (`NN_name.md`, one `# NN Title` heading each). `docs/tools/build_docs.py` turns the figure fences (`pins`, `hflow`, `flow`, `tree`, `wave`, `schemdraw`) into drawings and prints each document to a PDF with headless Chrome. The writing rules are in `docs/tools/STYLE_GUIDE.md`.
+The documents are Markdown files in `docs/src/` (`NN_name.md`, one `# NN Title` heading each). `docs/tools/build_docs.py` turns the figure fences (`pins`, `hflow`, `flow`, `tree`, `wave`, `schemdraw`) into drawings and prints each document to a PDF with headless Chrome. These PDFs are not kept in the repository. The writing rules are in `docs/tools/STYLE_GUIDE.md`.
 
 ```bash
 cd docs

@@ -147,7 +147,7 @@ Why this arrangement (verdicts D1, D3 and D8 to D10 above): the macros on the ed
 
 ## 7. Flow runs: place-and-route journal (Tiny Tapeout LibreLane flow on GitHub Actions)
 
-Every run of the competition flow, what it showed, and what was changed because of it. The flow is LibreLane 3.1.0.dev4 with OpenROAD, PDK ihp-sg13cmos5l, tt-gds-action `ttihp27a`, die 1724.16 x 710.64 um (8x4 tiles). The flow runs on GitHub Actions (the `gds` workflow, see 16 Tools, commands and reports); a run that is still going after 6 hours is stopped by GitHub.
+Every run of the competition flow, what it showed, and what was changed because of it. The flow is LibreLane 3.1.0.dev4 (3.1.0 from section 15 on) with OpenROAD, PDK ihp-sg13cmos5l, tt-gds-action `ttihp27a`, die 1724.16 x 710.64 um (8x4 tiles). The flow runs on GitHub Actions (the `gds` workflow, see 16 Tools, commands and reports); a run that is still going after 6 hours is stopped by GitHub.
 
 ### The steps of the flow
 
@@ -508,7 +508,7 @@ Because the worst path is now about 18.5 ns, run 16 (`exp-td-20`) signed off at 
 
 Moving the SRAMs to where the placer puts their engines gains about 2 ns; letting the placer weight the critical nets gains about 6 ns. Both keep the floorplan routable without fences. The combination at 20 ns (run 18, `exp-2x2-td-20`) did not add up: it left one detailed-routing violation and had less slack (+0.67 ns against +0.92 ns). With timing-driven placement, the cells of the critical paths already sit close together, so moving two SRAMs to the top edge brought no further timing gain and only added Metal3 traffic. Run 16 was the design of record until the final design in section 14.
 
-## 14. The final design (branch `ppa-v2-final`)
+## 14. The design before the larger engines (branch `ppa-v2-final`)
 
 The final design adds clock gating, SRAM read gating, the packet buffer and Manchester receive to run 16 (18 and 19 describe each change and its measurements). Putting them together created a routing problem that none of them had alone.
 
@@ -575,3 +575,26 @@ The area grew by 12,810 um^2, a little more than the 9,900 um^2 that synthesis e
 
 **The critical path and the capture register.** The packet-buffer build alone had only 0.12 ns of setup slack. Its timing report showed why: the worst path started at engine 0's SRAM output and ended in engine 0's pin-direction register, as in run 16, but the instruction net now also fed engine 1's buffer data. The tool added a max-capacitance buffer and a long-wire buffer on that net, 0.55 ns together. A capture register next to each memory now carries the buffer word, so the instruction net gets one short extra load (08).
 
+## 15. The final design with the larger engines (branch `rtl-v3`)
+
+The engines now have 256-word memories, arithmetic, far calls, timeouts and the other additions of 12 and 20. The table compares the chip before (section 14), the first layout of the new RTL that passed every check, and the final layout. The RTL of the last two is the same; only the flow settings differ.
+
+| Result | Before (run 43752726760) | New RTL, first layout (run 52476433244) | New RTL, final layout (run 52606977837, commit `11116a4`) |
+|---|---|---|---|
+| Setup slack, slow / typical / fast corner | +1.80 / +8.68 / +12.39 ns | +0.78 / +8.08 / +12.15 ns | +2.11 / +8.79 / +12.27 ns |
+| Hold slack, smallest corner | +0.06 ns | +0.09 ns | +0.26 ns |
+| Slew violations, slow corner (own limit) | not compared | 1,605 at 1 ns | 28 at 0.5 ns |
+| Memory inputs over the 0.595 ns slope limit, slow corner | 15, worst 0.92 ns | 15, worst 1.71 ns | none, slowest 0.5948 ns |
+| Pins over their load limit | 18 | 14 | 0 |
+| Standard cells | 32,988 cells, 454,255 um^2 | 37,000 cells, 500,940 um^2 | 43,498 cells, 585,365 um^2 |
+| Flip-flops, clock gates | 2,637, 68 | 2,767, 68 | 2,767, 68 |
+| Utilisation | 42.6% | 50.8% | 57.8% |
+| Wirelength | 2,228 mm | 2,133 mm | 2,204 mm |
+| Routing DRC, LVS, antenna | 0, match, 0 | 0, match, 0 | 0, match, 0 |
+| Precheck, gate-level test | pass | pass | pass |
+
+**Where the area goes.** The logic is the same in both new layouts. The final one spends 156,046 um^2 on repair buffers, the first one 71,556 um^2. That buys wires that are driven as they should be, more setup slack, and a hold check that passes on real numbers. The four steps that led there are PD8 to PD11 in 13; the trials are rows 26 to 31 of the table in 17.
+
+**Timing inside the characterised range.** The library tables of the memory end at an input slope of 0.595 ns in the slow corner, 0.476 ns in the typical and 0.380 ns in the fast one. In both earlier layouts up to 15 inputs were slower than that, so their setup and hold numbers were extrapolated. In the final layout no memory input is over its limit in any corner; the slowest is 0.5948 ns in the slow corner. The 28 slew violations left are against our own 0.5 ns target, not against a library limit.
+
+**Power.** The activity model with the clock tree of this layout gives 2.3 to 4.0 mW on protocol traffic, and 17.8 mW with every clock gate open and every memory reading. A read of a 256-word memory costs 14.19 pJ against 11.02 pJ for the 64-word one; the memory is read only when an engine needs a new word.

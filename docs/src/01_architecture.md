@@ -10,7 +10,7 @@ A protocol is a pattern of pin changes in time plus some data processing. PEMU s
 |---|---|---|
 | Timing and pin pattern | the engine program, one instruction per tick, each instruction exactly one tick plus an optional delay | timing is exact by construction, so any clocked or timed protocol can be written as a program |
 | Bit-level processing that a program would be too slow for | fixed hardware inside each engine: line coder (NRZI, Manchester, bit stuffing, differential pair), clock recovery, CRC unit | these run every bit at line rate; a program would need several instructions per bit |
-| Bytes and packets | the host, through 4-word FIFOs, or a 128-byte packet buffer for line-rate bursts | the host is fast at data, the engine at timing |
+| Bytes and packets | the host, through 4-word FIFOs, or a 512-byte packet buffer for line-rate bursts | the host is fast at data, the engine at timing |
 
 The features each protocol class relies on:
 
@@ -39,7 +39,7 @@ The features each protocol class relies on:
 | Design | What it is | What PEMU does differently |
 |---|---|---|
 | Bit-banging on a CPU | pins toggled by load, mask, store and branch instructions | a CPU needs several instructions per pin edge and its timing depends on interrupts and the pipeline. PEMU instructions take exactly one tick and run without a CPU. |
-| RP2040 / RP2350 PIO (Raspberry Pi) | state machines with a small pin-oriented instruction set, side-set, delays, shift registers with autopush and autopull, 4-word FIFOs, a fractional clock divider. A 32-instruction memory is shared by the 4 state machines of a block. | PEMU keeps this proven engine model and adds per-engine hardware for the physical layer: line coder, receive clock recovery, CRC unit, pin-event vector and cycle timer. Each PEMU engine has its own 64-instruction SRAM. On PIO, USB and Ethernet line coding and CRC are done by instructions or by the CPU. |
+| RP2040 / RP2350 PIO (Raspberry Pi) | state machines with a small pin-oriented instruction set, side-set, delays, shift registers with autopush and autopull, 4-word FIFOs, a fractional clock divider. A 32-instruction memory is shared by the 4 state machines of a block. | PEMU keeps this proven engine model and adds per-engine hardware for the physical layer: line coder, receive clock recovery, CRC unit, pin-event vector and cycle timer. Each PEMU engine has its own 256-instruction SRAM. On PIO, USB and Ethernet line coding and CRC are done by instructions or by the CPU. |
 | TI PRU-ICSS | 32-bit deterministic RISC cores with direct pin access, programmed in C or assembly | the PRU is a general processor, so protocols are firmware loops. PEMU engines are much smaller, their timing is exact by construction, and line coding and CRC are hardware. |
 | NXP FlexIO | configurable shifters and timers that are wired together to emulate UART, SPI, I2C and similar | FlexIO is configured, not programmed, so protocol logic beyond what the shifters and timers express needs the CPU. PEMU engines run programs with branches, waits and events. |
 | XMOS xCORE | multicore processors with hardware threads and ports that serialize, buffer and timestamp pin data | xCORE is a full processor family; protocols are software on threads. PEMU is a small fixed-function co-processor next to a host, with line coding and CRC in hardware. |
@@ -53,7 +53,7 @@ The comparison is limited to features we are sure of from the public description
 | Line coder in every engine | NRZ, NRZI and Manchester transmit, bit stuffing with either the USB rule (0 after six 1s) or the CAN rule (opposite bit after N equal bits), a differential pin pair, and raw writes that wait for the coder to drain (06) | One program can speak USB, Ethernet or CAN-style framing at line rate, and the program stays a plain data loop |
 | Edge-timed Manchester receive built from existing counters | every accepted mid-bit edge delivers its bit, a 3/4-bit window (CLKDIV minus CLKDIV/4) rejects boundary edges, and the de-stuffing counter is reused to detect end of frame (06) | receive works with a 4 to 5 clock per bit budget and tolerates 1% rate error at 50 MHz, with no new flip-flops |
 | CRC width taken from the polynomial | the highest set bit of POLY gives the width, so the same unit computes CRC5, CRC16 and CRC32, fed by the bits sent or received (05) | any CRC-protected protocol works without a protocol-specific checker |
-| Packet buffer by lending a stopped engine's SRAM | an engine reads and writes its partner's 64 x 16 program memory with MEM instructions (02, 08) | line-rate bursts longer than the FIFOs (full Ethernet frames) without adding storage |
+| Packet buffer by lending a stopped engine's SRAM | an engine reads and writes its partner's 256 x 16 program memory with MEM instructions (02, 08) | line-rate bursts longer than the FIFOs (full Ethernet frames) without adding storage |
 | Pin-event vector | a chosen pin edge makes the engine jump from any state, one shot, re-armed by the program (03) | the start of a packet or a chip select is never missed, even during a wait or a delay |
 
 ## Blocks
@@ -70,7 +70,7 @@ The blocks:
 | Engine slice | `src/pemu_slice.v` | 4 | one engine plus its own configuration registers and register read mux |
 | Engine | `src/pemu_engine.v` | 4 (one per slice) | runs the protocol program: PC, X, Y, OSR, ISR, timer, CRC, line coder, event vector, packet-buffer pointer |
 | FIFO | `src/pemu_fifo.v` | 8 (TX and RX per engine) | 4 words of 16 bits between host and engine |
-| Program memory | `src/pemu_imem.v` | 4 | 64 x 16-bit IHP SRAM macro `RM_IHPSG13_1P_64x16_c2`, one per engine, also the packet buffer of the partner engine while its owner is stopped |
+| Program memory | `src/pemu_imem.v` | 4 | 256 x 16-bit IHP SRAM macro `RM_IHPSG13_1P_256x16_c2_bm_bist`, one per engine, also the packet buffer of the partner engine while its owner is stopped |
 | Clock gate | `src/pemu_cg.v` | 64 | latch-based IHP clock gate `sg13cmos5l_lgcp_1` in front of each register group (03, 14) |
 
 ### Hierarchy
@@ -84,7 +84,7 @@ tt_um_pemu_protocol_emulator | src/project.v: global registers, IRQ flags, pin c
       u_txf : pemu_fifo | TX FIFO, host to engine, 4 x 16 | obj
       u_rxf : pemu_fifo | RX FIFO, engine to host, 4 x 16 | obj
   imem0 .. imem3 : pemu_imem | program memory of engine 0 .. 3 | comp
-    u_sram : RM_IHPSG13_1P_64x16_c2 | IHP SRAM macro, 64 x 16, synchronous | hw
+    u_sram : RM_IHPSG13_1P_256x16_c2_bm_bist | IHP SRAM macro, 256 x 16, synchronous | hw
 ```
 
 The instance names `imem0.u_sram` to `imem3.u_sram` are the names the physical design flow uses to place the four macros (`src/config.json`); see 08 Program memory and SRAM.
@@ -118,8 +118,8 @@ u_host | program load | comp -write, read-> imem0 .. imem3 | one SRAM per engine
 | top | slice e | `en[e]`, `restart[e]`, `fclear[e]` | run, restart, clear FIFOs (from CTRL and CMD) |
 | top | slice e | `cfg_we`, `cfg_addr[3:0]`, `cfg_wdata[15:0]` | the slice's own register write port (already decoded for this slice) |
 | slice e | top | `cfg_rdata[15:0]` | the slice's selected register, for the 4-way read select |
-| slice e | `imem` e | `fetch_pc[5:0]`, `fetch_en` | address of the instruction the engine will need next clock, and whether the PC can change (read enable) |
-| slice e | `imem` e^1 | `buf_addr[5:0]`, `buf_we`, `buf_wdata[15:0]`, `buf_act`, `buf_rd` | packet buffer: the partner's memory, used only while the partner is stopped (08) |
+| slice e | `imem` e | `fetch_pc[7:0]`, `fetch_en` | address of the instruction the engine will need next clock, and whether the PC can change (read enable) |
+| slice e | `imem` e^1 | `buf_addr[7:0]`, `buf_we`, `buf_wdata[15:0]`, `buf_act`, `buf_rd` | packet buffer: the partner's memory, used only while the partner is stopped (08) |
 | top capture register | slice e | `buf_q[15:0]`, `buf_ok`, `buf_rvalid` | buffer word captured one clock after the partner's memory output, and whether it is valid |
 | `imem` e | slice e | `instr[15:0]` | the instruction at the engine's PC |
 | slice e | crossbar | `pins_out[15:0]`, `pins_dir[15:0]`, `own[15:0]` | the engine's pin values, directions, and which pins it owns |
@@ -143,7 +143,7 @@ in: pins_in[15:0] | u_sync | all 16 synchronized pins
 in: irq_in[7:0] | top | shared IRQ flags
 in: tx_push, tx_wdata[15:0], rx_pop | u_host | FIFO traffic from the host
 out: cfg_rdata[15:0] | top read select | the addressed engine register
-out: fetch_pc[5:0], fetch_en | imem e | next instruction address, read enable
+out: fetch_pc[7:0], fetch_en | imem e | next instruction address, read enable
 out: buf_addr, buf_we, buf_wdata, buf_act, buf_rd | imem e^1 | packet-buffer access
 out: pins_out, pins_dir, own | pin crossbar | values, directions, owned pins
 out: irq_set[7:0], irq_clr[7:0] | top IRQ flags | flag requests
@@ -192,7 +192,7 @@ Things to notice:
 
 ### Who drives a pin: ownership
 
-Each engine has a 16-bit `OWN` register. For every pin, the crossbar in `src/project.v` takes the value and direction from the **highest-numbered engine** whose `OWN` contains that pin. A pin owned by nobody is an input on `uio` (`uio_oe = 0`) and drives 0 on `uo_out`. The priority is fixed and deterministic, so a "supervisor" engine 3 can override a pin of engine 0. When the host restarts an engine, its owned pins become outputs (direction 1), so push-pull programs need no setup instruction.
+Each engine has a 16-bit `OWN` register. For every pin, the crossbar in `src/project.v` combines the engines whose `OWN` contains that pin like chips on an open-drain wire: a 0 from any of them wins, and an engine that has released the pin leaves it to the others (09). A pin owned by nobody is an input on `uio` (`uio_oe = 0`) and drives 0 on `uo_out`. When the host restarts an engine, its owned pins become outputs (direction 1), so push-pull programs need no setup instruction.
 
 ## Data flow
 
@@ -212,7 +212,7 @@ Each engine has a 16-bit `OWN` register. For every pin, the crossbar in `src/pro
 
 ### Program load
 
-The host writes words with WRITE_IMEM (`0x5_`, address, high, low, ...). Address bits [7:6] select the engine and [5:0] the word. Each SRAM has one port. The owner engine fetches from it while running, the host may use it only while that engine is stopped (an access to a running engine's memory is refused and sets `HOST_ERR`), and the partner engine may borrow it as a packet buffer while it is stopped and the host is not using it. The host has priority over the borrowing engine, and an engine whose memory was lent waits one clock after it is enabled so that its own instruction is fetched again (08).
+The host writes words with WRITE_IMEM (`0x5_`, address, high, low, ...). The low two command bits select the 64-word page, address bits [7:6] the engine and [5:0] the word. Each SRAM has one port. The owner engine fetches from it while running, the host may use it only while that engine is stopped (an access to a running engine's memory is refused and sets `HOST_ERR`), and the partner engine may borrow it as a packet buffer while it is stopped and the host is not using it. The host has priority over the borrowing engine, and an engine whose memory was lent waits one clock after it is enabled so that its own instruction is fetched again (08).
 
 ## Register map
 
@@ -228,6 +228,8 @@ The host reads and writes 16-bit registers by an 8-bit address over SPI (command
 | 0x03 | STATUS | read only | [3:0] TX FIFO full; [7:4] RX FIFO not empty; [11:8] engine stalled; [12] `HOST_ERR` |
 | 0x04 | ID | read only | 0x5045 (the letters "PE") |
 | 0x05 | PINS | read only | the 16 synchronized engine input pins |
+| 0x06 | TXLEVEL | read only | words waiting in each TX FIFO, 4 bits per engine, engine 0 in [3:0] |
+| 0x07 | RXLEVEL | read only | words waiting in each RX FIFO, 4 bits per engine |
 
 **Restart** (CMD bit e) puts engine e at `PC = START`; clears X, Y, the shift registers and their counts, the delay, the timer and the line coders; preloads the clock divider so the first instruction runs on the next clock after the engine is enabled; sets the engine's pin directions to `OWN`; and arms the pin-event vector. It does not change the configuration registers, the program, or the pin values already written. The usual start sequence (as in `tb/common/chip.py`) is: write CMD = `(mask << 4) | mask` to restart and clear the FIFOs, then set the bits in CTRL.
 
@@ -240,9 +242,9 @@ Engine e (0 to 3) has 16 registers at `0x10 * (e + 1) + offset`: engine 0 at 0x1
 | Offset | Name | Access | Bits |
 |---|---|---|---|
 | 0x0 | CLKDIV | r/w | [15:0] a tick every `CLKDIV + 1` clocks |
-| 0x1 | WRAP | r/w | [13:8] `WRAP_TOP`, [5:0] `WRAP_BOTTOM`. After the instruction at `WRAP_TOP` the PC goes to `WRAP_BOTTOM`. Reset: top 63, bottom 0 |
-| 0x2 | START | r/w | [5:0] PC loaded by restart |
-| 0x3 | OUTCFG | r/w | [3:0] `OUT_BASE`; [8:4] `OUT_COUNT` (number of pins written by `MOV PINS` and `MOV PINDIRS`; `OUT` uses its own bit count) |
+| 0x1 | WRAP | r/w | [15:8] `WRAP_TOP`, [7:0] `WRAP_BOTTOM`. After the instruction at `WRAP_TOP` the PC goes to `WRAP_BOTTOM`. Reset: top 63, bottom 0 |
+| 0x2 | START | r/w | [7:0] PC loaded by restart; [11:8] `CLKFRAC`; [14] `TMR_TICK` |
+| 0x3 | OUTCFG | r/w | [3:0] `OUT_BASE`; [8:4] `OUT_COUNT` (number of pins written by `MOV PINS` and `MOV PINDIRS`; `OUT` uses its own bit count); [9] `OUT_PHASE`; [10] `REL_START` |
 | 0x4 | SETCFG | r/w | [3:0] `SET_BASE`; [6:4] `SET_COUNT` (pins written by `SET PINS` and `SET PINDIRS`; the SET data is 6 bits, so 0 to 6 are useful); line coder: [8:7] `TX_MODE` (0 off, 1 serial, 2 NRZI, 3 Manchester), [9] `TX_DIFF`, [12:10] `STUFF_N` (0 off), [13] `STUFF_ANY`, [14] `RX_SYNC`, [15] `RX_CODE` |
 | 0x5 | SIDECFG | r/w | [3:0] `SIDE_BASE`; [5:4] `SIDE_COUNT` (0 to 3 side-set bits); [6] `SIDE_DIR` (side-set drives pin directions, for open-drain clocks) |
 | 0x6 | INCFG | r/w | [3:0] `IN_BASE`; [7:4] `JMP_PIN` |
@@ -253,8 +255,8 @@ Engine e (0 to 3) has 16 registers at `0x10 * (e + 1) + offset`: engine 0 at 0x1
 | 0xB | CRC_LO | read only | CRC register bits [15:0] |
 | 0xC | CRC_HI | read only | CRC register bits [31:16] |
 | 0xD | X | read only | the X register, for debug |
-| 0xE | EVCFG | r/w | pin-event vector: [15] `EV_EN`, [14] `EV_POL`, [11:8] `EV_PIN`, [5:0] `EV_PC` (other bits read 0) |
-| 0xF | STATE | read only | [5:0] PC; [8] stalled; [9] delay pending |
+| 0xE | EVCFG | r/w | pin-event vector: [15] `EV_EN`, [14] `EV_POL`, [13:12] `EV_SRC`, [11:8] `EV_PIN`, [7:0] `EV_PC` |
+| 0xF | STATE | read only | [7:0] PC; [8] stalled; [9] delay pending |
 
 The meaning of each field is taught where it is used: shift and FIFO fields in 04, CRC fields in 05, line coder fields in 06, pin and IRQ fields in 09, and the instruction fields (`*_BASE`, `*_COUNT`, `JMP_PIN`, `EVCFG`) in 02.
 
@@ -278,7 +280,7 @@ Nothing relies on power-up values, because flip-flops do not power up at 0 on a 
 
 There is one clock, `clk`, at 50 MHz (`CLOCK_PERIOD` 20 ns). Everything, including the SRAMs, runs on it.
 
-- **Clock gating.** 64 latch-based clock gates (`sg13cmos5l_lgcp_1`) stop the clock of register groups that are idle: per engine the instruction registers, timer and divider, CRC, transmit coder, receive coder, buffer pointer, the configuration registers and each FIFO word, and per memory the buffer capture register. 2,344 of the 2,541 flip-flops sit behind a gate. Each gate's enable is the exact condition under which its registers can change, so the gated design behaves like the ungated one (proven by equivalence for the first version, 11). The clock tree is level balanced through the gates. The power saving is 3.4 to 6 times on protocol traffic (14, 18).
+- **Clock gating.** 68 latch-based clock gates (`sg13cmos5l_lgcp_1`) stop the clock of register groups that are idle: per engine the instruction registers, timer and divider, CRC, transmit coder, receive coder, buffer pointer, the configuration registers and each FIFO word, and per memory the buffer capture register. Each gate's enable is the exact condition under which its registers can change, so the gated design behaves like the ungated one (proven by equivalence for the first version, 11). The clock tree is level balanced through the gates. The power saving is 4.4 to 7.8 times on protocol traffic (14, 18).
 - **The host SPI clock is not a clock.** SCK is sampled through the synchronizer and its edges are found by comparing with the previous sample. This keeps one clock domain at the price of SCK at most clk / 8.
 - **Engine ticks are enables, not clocks.** Each engine's 16-bit divider (with a 4-bit fraction) produces a one-clock `tick` every `CLKDIV + 1 + CLKFRAC/16` clocks on average.
 - **Asynchronous inputs** (all 16 engine pins) pass through the two-flop synchronizer before any logic uses them.
