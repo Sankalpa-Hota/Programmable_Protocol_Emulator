@@ -110,12 +110,5 @@ Fork the repository, enable Actions, and set Pages to "GitHub Actions". Every pu
 
 We used Claude from Anthropic, through Claude Code, for documentation, for checking the report logs, and for finding, checking and fixing bugs in the RTL and the tests. Models: Claude Opus 5.5, Claude Opus 5.6 and Claude Fable 5.1. The numbers come from the EDA tools, and their raw reports are in [results](results/README.md).
 
-## Ideas to make it better
-
-- Run it on an FPGA with real devices.
-- Full-speed USB. Only low speed is verified.
-- Frames longer than the 512-byte packet buffer.
-- Deeper FIFOs. Near 1 Mbit/s a program must pack two bytes per word.
-- A third counter, a multi-bit shift and a 16-bit constant would make programs shorter.
 
 Apache 2.0, see [LICENSE](LICENSE).
