@@ -10,7 +10,7 @@ A protocol is a pattern of pin changes in time plus some data processing. PEMU s
 |---|---|---|
 | Timing and pin pattern | the engine program, one instruction per tick, each instruction exactly one tick plus an optional delay | timing is exact by construction, so any clocked or timed protocol can be written as a program |
 | Bit-level processing that a program would be too slow for | fixed hardware inside each engine: line coder (NRZI, Manchester, bit stuffing, differential pair), clock recovery, CRC unit | these run every bit at line rate; a program would need several instructions per bit |
-| Bytes and packets | the host, through 4-word FIFOs, or a 128-byte packet buffer for line-rate bursts | the host is fast at data, the engine at timing |
+| Bytes and packets | the host, through 4-word FIFOs, or a 512-byte packet buffer for line-rate bursts | the host is fast at data, the engine at timing |
 
 The features each protocol class relies on:
 
@@ -39,7 +39,7 @@ The features each protocol class relies on:
 | Design | What it is | What PEMU does differently |
 |---|---|---|
 | Bit-banging on a CPU | pins toggled by load, mask, store and branch instructions | a CPU needs several instructions per pin edge and its timing depends on interrupts and the pipeline. PEMU instructions take exactly one tick and run without a CPU. |
-| RP2040 / RP2350 PIO (Raspberry Pi) | state machines with a small pin-oriented instruction set, side-set, delays, shift registers with autopush and autopull, 4-word FIFOs, a fractional clock divider. A 32-instruction memory is shared by the 4 state machines of a block. | PEMU keeps this proven engine model and adds per-engine hardware for the physical layer: line coder, receive clock recovery, CRC unit, pin-event vector and cycle timer. Each PEMU engine has its own 64-instruction SRAM. On PIO, USB and Ethernet line coding and CRC are done by instructions or by the CPU. |
+| RP2040 / RP2350 PIO (Raspberry Pi) | state machines with a small pin-oriented instruction set, side-set, delays, shift registers with autopush and autopull, 4-word FIFOs, a fractional clock divider. A 32-instruction memory is shared by the 4 state machines of a block. | PEMU keeps this proven engine model and adds per-engine hardware for the physical layer: line coder, receive clock recovery, CRC unit, pin-event vector and cycle timer. Each PEMU engine has its own 256-instruction SRAM. On PIO, USB and Ethernet line coding and CRC are done by instructions or by the CPU. |
 | TI PRU-ICSS | 32-bit deterministic RISC cores with direct pin access, programmed in C or assembly | the PRU is a general processor, so protocols are firmware loops. PEMU engines are much smaller, their timing is exact by construction, and line coding and CRC are hardware. |
 | NXP FlexIO | configurable shifters and timers that are wired together to emulate UART, SPI, I2C and similar | FlexIO is configured, not programmed, so protocol logic beyond what the shifters and timers express needs the CPU. PEMU engines run programs with branches, waits and events. |
 | XMOS xCORE | multicore processors with hardware threads and ports that serialize, buffer and timestamp pin data | xCORE is a full processor family; protocols are software on threads. PEMU is a small fixed-function co-processor next to a host, with line coding and CRC in hardware. |
@@ -192,7 +192,7 @@ Things to notice:
 
 ### Who drives a pin: ownership
 
-Each engine has a 16-bit `OWN` register. For every pin, the crossbar in `src/project.v` combines the engines whose `OWN` contains that pin like chips on an open-drain wire: a 0 from any of them wins, and an engine that has released the pin leaves it to the others (09). A pin owned by nobody is an input on `uio` (`uio_oe = 0`) and drives 0 on `uo_out`. The priority is fixed and deterministic, so a "supervisor" engine 3 can override a pin of engine 0. When the host restarts an engine, its owned pins become outputs (direction 1), so push-pull programs need no setup instruction.
+Each engine has a 16-bit `OWN` register. For every pin, the crossbar in `src/project.v` combines the engines whose `OWN` contains that pin like chips on an open-drain wire: a 0 from any of them wins, and an engine that has released the pin leaves it to the others (09). A pin owned by nobody is an input on `uio` (`uio_oe = 0`) and drives 0 on `uo_out`. When the host restarts an engine, its owned pins become outputs (direction 1), so push-pull programs need no setup instruction.
 
 ## Data flow
 
@@ -280,7 +280,7 @@ Nothing relies on power-up values, because flip-flops do not power up at 0 on a 
 
 There is one clock, `clk`, at 50 MHz (`CLOCK_PERIOD` 20 ns). Everything, including the SRAMs, runs on it.
 
-- **Clock gating.** 64 latch-based clock gates (`sg13cmos5l_lgcp_1`) stop the clock of register groups that are idle: per engine the instruction registers, timer and divider, CRC, transmit coder, receive coder, buffer pointer, the configuration registers and each FIFO word, and per memory the buffer capture register. 2,344 of the 2,541 flip-flops sit behind a gate. Each gate's enable is the exact condition under which its registers can change, so the gated design behaves like the ungated one (proven by equivalence for the first version, 11). The clock tree is level balanced through the gates. The power saving is 3.4 to 6 times on protocol traffic (14, 18).
+- **Clock gating.** 68 latch-based clock gates (`sg13cmos5l_lgcp_1`) stop the clock of register groups that are idle: per engine the instruction registers, timer and divider, CRC, transmit coder, receive coder, buffer pointer, the configuration registers and each FIFO word, and per memory the buffer capture register. Each gate's enable is the exact condition under which its registers can change, so the gated design behaves like the ungated one (proven by equivalence for the first version, 11). The clock tree is level balanced through the gates. The power saving is 4.4 to 7.8 times on protocol traffic (14, 18).
 - **The host SPI clock is not a clock.** SCK is sampled through the synchronizer and its edges are found by comparing with the previous sample. This keeps one clock domain at the price of SCK at most clk / 8.
 - **Engine ticks are enables, not clocks.** Each engine's 16-bit divider (with a 4-bit fraction) produces a one-clock `tick` every `CLKDIV + 1 + CLKFRAC/16` clocks on average.
 - **Asynchronous inputs** (all 16 engine pins) pass through the two-flop synchronizer before any logic uses them.

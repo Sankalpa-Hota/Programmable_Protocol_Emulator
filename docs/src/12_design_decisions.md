@@ -307,7 +307,7 @@ Measured before the decision: with only FIFOs and the host link, at most 7 words
 
 ## D18. Clock gating by register group, not by register
 
-**Decision:** 64 latch-based clock gates, one per group of registers that change under the same condition (03), with a level-balanced clock tree.
+**Decision:** 68 latch-based clock gates, one per group of registers that change under the same condition (03), with a level-balanced clock tree.
 
 | Option | Measured | Verdict |
 |---|---|---|

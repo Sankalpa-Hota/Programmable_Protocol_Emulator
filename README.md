@@ -14,6 +14,8 @@ Built for IHP 130 nm CMOS through Tiny Tapeout, 8x4 tiles, 50 MHz.
 
 **[Explore the chip in 3D](https://sankalpa-hota.github.io/Programmable_Protocol_Emulator/)** in the Tiny Tapeout GDS viewer: rotate, zoom and toggle metal layers in the browser.
 
+**[Project report (PDF)](docs/PEMU_Project_Report.pdf)**: architecture, protocols, verification and layout in one document.
+
 ## What we built
 
 PEMU has no protocol built into the hardware. Four programmable engines run small programs, loaded over SPI, that drive the pins. With these programs the chip speaks UART, SPI as controller and target, I2C, JTAG, PS/2, WS2812, low-speed USB and 10 Mbit Ethernet, in both directions. The same silicon also runs an 8-bit parallel bus, CAN-style frames with arbitration, plain NRZ, SWD and 1-Wire. Line coding, bit stuffing, CRC and clock recovery are done in hardware inside each engine.
@@ -111,7 +113,7 @@ python -m pemu sim examples/tutorial_pulse_tx.pasm --cfg set_base=0,set_count=1,
 | Fan-in | Removed the adders and subtractors that sat in front of shifter and mask select lines. Wide functions such as the 8-way source mux and the 16-bit compares synthesise to balanced trees. | Shallower select paths into the shifters |
 | Fan-out and buffering | Fan-out limited to 10 and transition time to 1.0 ns, with slew and capacitance repair after global routing. The buffer data for a second engine goes through a capture register so it does not load the critical instruction net. | The capture register removed 0.55 ns of repair buffering from the most critical SRAM output net |
 | Resource sharing and merging | One shift datapath serves both IN and OUT, one rotate-and-mask unit does every pin write (seven 16-bit crossbars became two), one right-justification shifter serves push. The 12 configuration clock gates of each engine were merged into one. | Fewer cells on the critical paths, and 44 fewer clock gates |
-| Clock gating | 64 latch-based clock gates cover 2,344 of the 2,541 flip-flops, grouped by function (instruction registers, timer, CRC, transmit coder, receive coder, configuration, FIFO words, buffer). The clock tree is level balanced through the gates. | 3.4 to 6 times lower power on every protocol |
+| Clock gating | 68 latch-based clock gates serve the 2,767 flip-flops, grouped by function (instruction registers, timer, CRC, transmit coder, receive coder, configuration, FIFO words, buffer). The clock tree is level balanced through the gates. | 4.4 to 7.8 times lower power than with every gate open, from the activity model |
 | SRAM read gating | A memory reads only when the PC or the buffer pointer can change | No read energy while an engine waits |
 | Reset only where needed | FIFO data words carry no reset because a word is always written before it is read | Their clock gates open only on writes |
 | Shift-only arithmetic | The receive window is CLKDIV minus CLKDIV/4, a shift and one subtractor, instead of the exact form that also needs an incrementer | Same results from 5 to 10 clocks per bit with one adder less |
