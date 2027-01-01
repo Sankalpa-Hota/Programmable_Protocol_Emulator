@@ -18,7 +18,7 @@ To test that this is general, we listed 52 protocols and let a script draw 12 th
 
 | What | Result |
 |---|---|
-| Core protocols | UART, SPI, I2C, JTAG, PS/2, WS2812, low-speed USB, 10 Mbit Ethernet, CAN-style frames, SWD, 1-Wire, NRZ, 8-bit parallel bus |
+| Protocols | 65: 13 core, 12 probes, 40 written after the RTL freeze ([list](#protocols-verified)) |
 | Flexibility study on the RTL | 60 of 60: 12 probes, 40 held-out protocols, 8 device roles |
 | cocotb | 163 of 163 runs, 29 of 29 planted bugs caught |
 | UVM | 171 of 171 runs on the RTL and again on gates |
@@ -28,7 +28,42 @@ To test that this is general, we listed 52 protocols and let a script draw 12 th
 | Hold slack | +1.06 ns slow, +0.57 ns typical, +0.26 ns fast |
 | Power | 2.3 to 4.0 mW on protocol traffic (estimate from the activity model) |
 
-These are simulation, proof and layout results. The chip has not been tested on an FPGA or in silicon yet. The raw reports are in [results](results/README.md).
+These are simulation, proof and layout results. The raw reports are in [results](results/README.md).
+
+## Protocols verified
+
+65 protocols, all in simulation, against device models written from the bus rules.
+
+**Core set (13)**
+
+- On the RTL and on gates: UART with auto-baud, SPI modes 0 to 3 (controller and target), I2C controller, JTAG, PS/2, WS2812, low-speed USB, 10 Mbit Ethernet. The PS/2 host and JTAG data register tests run on the RTL only.
+- On the RTL: 8-bit parallel bus, CAN-style frames with arbitration, NRZ, SWD, 1-Wire.
+
+**Probes that shaped the RTL (12):** ARINC 429 transmit, I2S transmit, HDLC receive, DMX512, HDQ, ISO 7816, PSI5, quadrature decoder, J1850 VPW, SENT, SWIM, infrared NEC receive.
+
+**Written after the RTL was frozen (40)**
+
+| Group | Protocols |
+|---|---|
+| Processor and instrument buses | 8080, Z80 memory, IEEE 488 listener, MIL-STD-1553B, ARINC 429 receive |
+| Industry, car, building | Modbus RTU, LIN, FlexRay (send only), DALI, SMBus, MDIO |
+| Memory and programming | SD card (SPI mode), quad SPI flash, Microwire EEPROM, AVR programmer |
+| Sensors and input | DHT22, HX711, BiSS-C, SSI, PDM microphone, Wiegand, NES gamepad |
+| Audio and video | S/PDIF, I2S receive, TDM, MIDI, HDMI-CEC |
+| Infrared and tags | NEC transmit, RC5, SIRC, RC6, IrDA, EM4100 |
+| Motors, models, displays | DShot600, servos, stepper, DCC, SBUS, HD44780, TM1637 |
+
+**Device roles (8 more cases):** I2C device, SPI device in all four modes, low-speed USB device at three host clock speeds.
+
+**At the same time:** UART, I2C, SPI and WS2812 run together in one test.
+
+**Not verified yet**
+
+- Nothing has run on an FPGA or in silicon.
+- The parallel bus, CAN, NRZ, SWD and 1-Wire have cocotb tests but no UVM tests.
+- The 12 probes, the 40 later protocols and the device roles run on the RTL, not on gates.
+- Two formal checks (clock gating, known state after reset) are bounded, not full proofs.
+- Full-speed USB is not verified. CAN is frames and arbitration, not a full CAN controller.
 
 ## Setup
 
