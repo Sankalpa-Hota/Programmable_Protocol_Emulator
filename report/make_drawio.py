@@ -171,7 +171,7 @@ d.box("sy", 230, 270, 200, 56, "<b>Whole chip, real pins</b><br>31 + 60 protocol
 d.box("fv", 450, 270, 190, 56, "<b>Formal</b><br>induction, 39 covers", "p")
 d.e("cm", "sy", "", B, T); d.e("pm", "sy", "", R, L, (), BI); d.e("rt", "fv", "", (.75, 1), (.75, 0))
 d.box("gd", 230, 366, 200, 50, "<b>GDS flow</b><br>LibreLane, OpenROAD", "g")
-d.box("gl", 20, 366, 190, 50, "<b>Netlist runs</b><br>171 UVM, 2 template", "o")
+d.box("gl", 20, 366, 190, 50, "<b>Netlist runs</b><br>187 UVM, 2 template", "o")
 d.box("so", 450, 366, 190, 50, "<b>Sign-off</b><br>STA, DRC, LVS, precheck", "o")
 d.e("sy", "gd", "", B, T); d.e("fv", "gd", "", (.2, 1), (.9, 0), [(488, 346), (410, 346)]); d.e("gd", "gl", "", L, R); d.e("gd", "so", "", R, L)
 d.save()

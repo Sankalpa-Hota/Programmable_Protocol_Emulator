@@ -14,10 +14,10 @@ Every UVM bench was run again on gates instead of RTL. These results are kept ap
 | `04_imem_cg` | program memory (IHP SRAM macro model) and clock gate | 3 | 3 | 100% (9/9) |
 | `05_engine` | engine synthesised (with its FIFOs and clock gates); every register compared with the reference model every clock | 106 | 106 | 100% (175/175) |
 | `06_chip` | post-PnR chip netlist | 27 | 27 | 96.9% (31/32) |
-| `07_system` | post-PnR chip netlist, every protocol and packet type | 20 | 20 | 100% (51/51) |
-| **Total** | | **171** | **171** | |
+| `07_system` | post-PnR chip netlist, every protocol and packet type | 36 | 36 | 100% (89/89) |
+| **Total** | | **187** | **187** | |
 
-The same 171 runs pass on RTL (`../uvm/`). No gate-level build compiles any file from `src/`.
+The same 187 runs pass on RTL (`../uvm/`). No gate-level build compiles any file from `src/`.
 
 ## Where the netlists come from
 

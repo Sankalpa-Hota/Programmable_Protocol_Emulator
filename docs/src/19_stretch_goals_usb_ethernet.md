@@ -1,4 +1,4 @@
-# 19 Stretch goals: low-speed USB and 10 Mbit Ethernet
+# 19 Stretch goals: USB and 10 Mbit Ethernet
 
 The competition lists low-speed USB and 10 Mbit Ethernet as stretch goals: protocols that need line coding, checksums and clock recovery on the chip. PEMU has the hardware for all three (06 Line coder, 05 CRC unit), tested inside one engine. This document plans the full demonstrations: the whole chip, driven only through its pins, talking to an independent model of the other device written from the standard. It is a plan first; results are added as each part is done.
 
@@ -160,3 +160,25 @@ With 4 clocks a boundary edge one clock late and a mid-bit edge one clock early 
 | planted bug `BUG_MANCH_RX_NO_WINDOW` (boundary edges accepted) | found |
 
 Limits, for later work: a frame longer than 128 bytes overwrites the buffer from word 0 (the ring buffer in the alternatives table). The length of an odd frame is told by its frame check sequence, because the program stores whole words. A receive bit counter readable by `MOV` would remove both.
+
+## 6. Full-speed USB (12 Mbit/s)
+
+The line coder settings are the same as for low speed. Three things change:
+
+| Point | Low speed | Full speed |
+|---|---|---|
+| Idle level (J) | D- high | D+ high, so the two pins are exchanged |
+| Clocks per bit | 33.3 at 50 MHz | 5 at 60 MHz |
+| Where the packet waits | host FIFO | the engine's own program memory, because the line is faster than the host port |
+
+- **Send** (`usb_fs_tx.pasm`, 24 words): the host pushes the packet, the program stores it behind its own code and then sends it without a gap. The CRC unit adds the CRC16.
+- **Receive** (`usb_fs_rx.pasm`, 40 words): the program stores the decoded words until it sees SE0. It then gives the host the CRC16 register, the word count and the words.
+
+**Why 60 MHz.** A model sweep of the receiver used four clock phases, a sender 0.25% fast and slow (the USB limit) and edge jitter of 0, 4 and 8 ns. At 60 MHz all 108 cases decode. At 48 MHz there are 4 clocks per bit, the sample falls on the last clock of the bit, and cases with jitter fail. Timing at 60 MHz (16.67 ns) is met in the typical corner (worst path about 11.2 ns) and the fast corner. The slow corner needs about 17.9 ns, so it covers 50 MHz and not 60 MHz.
+
+| Test | What it checks |
+|---|---|
+| `test_usb_fs_tx` (cocotb and UVM) | packets up to 64 data bytes, with bit stuffing; SYNC, PID, CRC16 and end of packet read by an independent receiver |
+| `test_usb_fs_rx` (cocotb and UVM) | even and odd lengths, 64 bytes, stuffing, a handshake, a bad CRC16, the sender 0.25% fast and slow |
+
+Simulation runs at a 60 MHz clock. The gate-level runs have no delays, so the timing statement above comes from static timing analysis.

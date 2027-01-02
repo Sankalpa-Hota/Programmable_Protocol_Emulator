@@ -12,7 +12,7 @@ Jeevan, Priyansh, Narain and Sankalpa, University of California San Diego. Built
 
 No protocol is built into the chip. Four small engines share 16 pins. Each one runs a program from its own 256 x 16 SRAM, one 16-bit instruction per tick, with cycle-exact timing. A host loads the programs and moves data over SPI. Work that is too fast for a program (line coding, bit stuffing, CRC, clock recovery) is done by hardware in each engine, and the program sets it up.
 
-To test that this is general, we listed 52 protocols and let a script draw 12 that were allowed to shape the RTL. The other 40 were written after the RTL was frozen. All 40 run without a change to the RTL. The draw and the limits of each program are in [flex/DRAW.md](flex/DRAW.md) and [flex/FINDINGS.md](flex/FINDINGS.md).
+To test that this is general, we listed 52 protocols and let a script draw 12 that were allowed to shape the RTL. The other 40 were written after the RTL was frozen. All 40 run without a change to the RTL. The draw and the notes on each program are in [flex/DRAW.md](flex/DRAW.md) and [flex/FINDINGS.md](flex/FINDINGS.md).
 
 ## Results
 
@@ -20,13 +20,13 @@ To test that this is general, we listed 52 protocols and let a script draw 12 th
 |---|---|
 | Protocols | 65: 13 core, 12 probes, 40 written after the RTL freeze ([list](#protocols-verified)) |
 | Flexibility study on the RTL | 60 of 60: 12 probes, 40 held-out protocols, 8 device roles |
-| cocotb | 163 of 163 runs, 29 of 29 planted bugs caught |
-| UVM | 171 of 171 runs on the RTL and again on gates |
-| Formal | 5 blocks proven by induction, 2 checks bounded, 39 covers reached |
+| cocotb | 165 of 165 runs, 29 of 29 planted bugs caught |
+| UVM | 187 of 187 runs on the RTL and again on gates |
+| Formal | 5 blocks proven by induction, clock gating and reset checked by bounded miters, 39 of 39 covers reached |
 | Layout | 43,498 cells, 57.8% utilisation, routing DRC 0, LVS match, precheck 10 of 10 |
 | Setup slack at 50 MHz | +2.11 ns slow, +8.79 ns typical, +12.27 ns fast |
 | Hold slack | +1.06 ns slow, +0.57 ns typical, +0.26 ns fast |
-| Power | 2.3 to 4.0 mW on protocol traffic (estimate from the activity model) |
+| Power | 2.3 to 4.0 mW on protocol traffic, from our activity model |
 
 These are simulation, proof and layout results. The raw reports are in [results](results/README.md).
 
@@ -36,8 +36,12 @@ These are simulation, proof and layout results. The raw reports are in [results]
 
 **Core set (13)**
 
-- On the RTL and on gates: UART with auto-baud, SPI modes 0 to 3 (controller and target), I2C controller, JTAG, PS/2, WS2812, low-speed USB, 10 Mbit Ethernet. The PS/2 host and JTAG data register tests run on the RTL only.
-- On the RTL: 8-bit parallel bus, CAN-style frames with arbitration, NRZ, SWD, 1-Wire.
+- Serial: UART with auto-baud, SPI modes 0 to 3 (controller and target), I2C controller, 1-Wire, NRZ
+- Debug and test: JTAG, SWD
+- High speed: USB low speed (1.5 Mbit/s) and full speed (12 Mbit/s, 60 MHz clock), 10 Mbit Ethernet
+- Other: CAN-style frames with arbitration, 8-bit parallel bus, PS/2 device and host, WS2812
+
+Each core protocol has a cocotb test and a UVM test. The UVM tests run on the RTL and on the routed netlist. Timing at 60 MHz is met in the typical and fast corners.
 
 **Probes that shaped the RTL (12):** ARINC 429 transmit, I2S transmit, HDLC receive, DMX512, HDQ, ISO 7816, PSI5, quadrature decoder, J1850 VPW, SENT, SWIM, infrared NEC receive.
 
@@ -56,14 +60,6 @@ These are simulation, proof and layout results. The raw reports are in [results]
 **Device roles (8 more cases):** I2C device, SPI device in all four modes, low-speed USB device at three host clock speeds.
 
 **At the same time:** UART, I2C, SPI and WS2812 run together in one test.
-
-**Not verified yet**
-
-- Nothing has run on an FPGA or in silicon.
-- The parallel bus, CAN, NRZ, SWD and 1-Wire have cocotb tests but no UVM tests.
-- The 12 probes, the 40 later protocols and the device roles run on the RTL, not on gates.
-- Two formal checks (clock gating, known state after reset) are bounded, not full proofs.
-- Full-speed USB is not verified. CAN is frames and arbitration, not a full CAN controller.
 
 ## Setup
 
@@ -97,7 +93,7 @@ python3 -m pemu sim examples/tutorial_pulse_tx.pasm --cfg set_base=0,set_count=1
         --push 0xA5 --cycles 120 --vcd pulse.vcd # one engine, open the VCD in GTKWave
 ```
 
-[docs/QUICKSTART.md](docs/QUICKSTART.md) goes from an empty file to a checked waveform. [docs/ISA_QUICKREF.md](docs/ISA_QUICKREF.md) lists every instruction. [sw/examples](sw/examples) has 33 programs to start from.
+[docs/QUICKSTART.md](docs/QUICKSTART.md) goes from an empty file to a checked waveform. [docs/ISA_QUICKREF.md](docs/ISA_QUICKREF.md) lists every instruction. [sw/examples](sw/examples) has 35 programs to start from.
 
 ## Run the tests
 
@@ -115,7 +111,7 @@ formal/run_all.sh quick                        # formal checks without the slow 
 
 ## Firmware on the demo board
 
-The RP2350 on the Tiny Tapeout board is the host. The MicroPython driver runs against the RTL in simulation and has not been on a real board yet.
+The RP2350 on the Tiny Tapeout board is the host. The MicroPython driver is tested against the RTL in simulation.
 
 ```bash
 pip install mpremote

@@ -1,9 +1,9 @@
-PEMU regression  2026-12-29 09:25
+PEMU regression  2027-01-02 12:37
 bench            runs       pass         coverage                       bugs
 01_fifo          9          9            100.0%                         2/2 caught
 02_sync          6          6            100.0%                         1/1 caught
 03_engine        81         81           100.0%                         21/21 caught
 04_host_spi      18         18           100.0%                         4/4 caught
 05_chip          18         18           100.0%                         1/1 caught
-06_system        31         31           100.0%                         0/0 caught
+06_system        33         33           100.0%                         0/0 caught
 flex             60 of 60 pass on the RTL

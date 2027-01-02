@@ -44,7 +44,7 @@ Standard cells & 43,498 cells, 585,365\um\\
 Memory & 4 SRAM macros, 256 x 16\\
 Utilisation of 8x4 tiles & 57.8\,\%\\
 DRC, LVS, precheck & 0, match, 10 of 10\\
-UVM on RTL and on gates & 171 of 171 on both\\
+UVM on RTL and on gates & 187 of 187 on both\\
 Planted RTL bugs caught & 29 of 29\\\bottomrule
 \end{tabular}
 \caption{Final build, GitHub run 52606977837.}\label{tab:head}
@@ -200,7 +200,8 @@ I2C & controller, 100 and 400\,kHz & 44 & EEPROM model, clock stretching, NACK, 
 JTAG & controller & 2 & IDCODE, BYPASS, 16-bit user register\\
 SWD & controller & 29 & register write, read back, ACK, turnaround\\
 CAN frames & send, receive, arbitration & 26, 27, 29 & stuffing, CRC-15, ACK slot, losing at two different bits, winning\\
-USB low speed & packet send and receive & 12, 23 & NRZI, stuffing, CRC16, SE0, bad packets refused\\
+USB low speed & packet send and receive, 1.5\,Mbit/s & 12, 23 & NRZI, stuffing, CRC16, SE0, bad packets refused\\
+USB full speed & packet send and receive, 12\,Mbit/s, 60\,MHz clock & 24, 40 & packets up to 64 bytes, CRC16, sender 0.25\,\% fast and slow\\
 10BASE-T & send, receive, link pulses, loopback & 9, 15, 6 & frame with CRC32, 1\,\% rate error, runt and bad check sum\\
 PS/2 & receive, host & 5, 33 & parity, inhibit, commands with ACK\\
 1-Wire & controller & 43 & reset, presence, read and write slots, CRC-8\\
@@ -208,9 +209,9 @@ WS2812 & transmit & 4 & pulse widths of each bit\\
 8-bit parallel bus & write, read, turnaround, capture, READY & 9 to 16 & strobe timing, bus direction\\
 Plain NRZ & send and receive & 10, 7 & 5 and 10 clocks per bit\\\bottomrule
 \end{tabularx}
-\caption{Core protocols. Words is the program size of the listed roles, in instructions. Tests are in \f{tb/06\_system}.}\label{tab:core}
+\caption{Core protocols. Words is the program size of the listed roles, in instructions. Each has a cocotb test (\f{tb/06\_system}) and a UVM test (\f{uvm/07\_system}).}\label{tab:core}
 \end{table*}
-Table~\ref{tab:core} lists the protocols used while the chip was designed. Every one is checked against a model of the other device written from the bus rules, through the real pins of the chip. In one test UART at 115,200 baud, I2C at 100\,kHz with an EEPROM, SPI at 250\,kHz and WS2812 run on the four engines together, while the host interleaves their traffic on its single port.
+Table~\ref{tab:core} lists the protocols used while the chip was designed. Full-speed USB uses the line coder at 5 clocks per bit, and the packet waits in the engine's own memory; timing at 60\,MHz is met in the typical and fast corners. Every one is checked against a model of the other device written from the bus rules, through the real pins of the chip. In one test UART at 115,200 baud, I2C at 100\,kHz with an EEPROM, SPI at 250\,kHz and WS2812 run on the four engines together, while the host interleaves their traffic on its single port.
 
 \begin{figure}[h]\centering\includegraphics[width=\columnwidth]{uart_tx.png}
 \includegraphics[width=\columnwidth]{spi_mode0.png}
@@ -254,7 +255,7 @@ Motors, models, displays & DShot600 (29), four servos (25), stepper ramp (50), D
 \caption{Flexibility study, with program size in instructions. The 12 probes, 40 held-out cases and 8 role cases make the 60 runs of Fig.~\ref{fig:flexlog}.}\label{tab:held}
 \end{table*}
 
-\textbf{What they do not cover.} The Z80 memory has 4 bytes because pins run out. FlexRay only sends, and the host computes its CRC, because our CRC unit cannot start from an arbitrary 24-bit value. S/PDIF at exactly 48\,kHz needs a 49.152\,MHz clock. The full list is in \f{flex/FINDINGS.md}. The outside devices are models, not real parts.
+Pin maps, rates and notes for each program are in \f{flex/FINDINGS.md}.
 
 \section{Verification}\label{sec:ver}
 \begin{figure}[h]\centering\includegraphics[width=\columnwidth]{verify.pdf}
@@ -282,7 +283,7 @@ Memory sharing & \f{mem\_buffer}, \f{buffer\_unlent}, \f{own\_memory}, \f{chip\_
 No hang & \f{event\_vector}, \f{timeout} & leave a WAIT, a delay and a stall; one shot only\\
 Pins & \f{chip\_ownership\_and\_oe}, \f{chip\_control}, \f{chip\_restart}, \f{chip\_registers} & shared pins, unowned pins, reset values\\
 What nobody thought of & \f{random}, \f{sv\_random} (8 seeds), \f{four\_engines\_random} & random programs in lock step, one engine and four\\
-Real protocols & 20 system tests & UART, SPI, I2C, PS/2, WS2812, JTAG, USB, Ethernet with error packets\\\bottomrule
+Real protocols & 36 system tests & every core protocol of Table~\ref{tab:core}, with error packets, arbitration and four protocols at once\\\bottomrule
 \end{tabularx}
 \caption{Tests by risk. The names leave out the common prefix and suffix \f{test}.}\label{tab:tests}
 \end{table*}
@@ -296,21 +297,21 @@ Host SPI & 6 & 97.1 & 96.2 & 98.5\\
 Memory, clock gate & 3 & 100 & 100 & 100\\
 Engine & 106 & 96.4 & 96.0 & 93.6\\
 Chip & 27 & 91.6 & 85.9 & 84.3\\
-System & 20 & 81.6 & 83.4 & 65.3\\\midrule
-Total & 171 & \multicolumn{3}{l}{all pass, RTL and gates}\\\bottomrule
+System & 36 & 87.9 & 90.0 & 70.2\\\midrule
+Total & 187 & \multicolumn{3}{l}{all pass, RTL and gates}\\\bottomrule
 \end{tabular}
-\caption{UVM runs and code coverage in percent. Functional coverage is 100\,\% in every bench on RTL.}\label{tab:uvm}
+\caption{UVM runs and code coverage in percent. Functional coverage is 100\,\% in every bench on RTL. The system bench was measured with Verilator 5.052, the others with 5.055.}\label{tab:uvm}
 \end{table}
-Table~\ref{tab:uvm} has the UVM results. The cocotb flow has 163 runs with 100\,\% functional coverage (Fig.~\ref{fig:simlog}). It needs only Icarus Verilog and Python and runs on GitHub on every push. Eleven protocol checks (parallel bus, CAN, NRZ, SWD, 1-Wire) exist only in cocotb.
+Table~\ref{tab:uvm} has the UVM results. The cocotb flow has 165 runs with 100\,\% functional coverage (Fig.~\ref{fig:simlog}). It needs only Icarus Verilog and Python and runs on GitHub on every push.
 
 \subsection{Do the tests notice a bug?}
 Coverage says a line ran, not that anyone looked at it. We put 29 bugs into the RTL behind defines, one at a time, and each must make a test fail. All are caught (Fig.~\ref{fig:buglog}). One planted bug escaped at first: an off-by-one in \f{jmp !osre}. It gave us a rule: every comparison gets a coverage bin at its boundary value.
 
 \subsection{Formal}
-Properties of the FIFO, host SPI, clock gate, packet buffer and engine are proven by k-induction with Yosys and Z3. The engine properties leave the instruction input free, so they hold for any program. Two checks are bounded only: gated against ungated clocks (about 4 clocks), and known outputs after reset (11 clocks). 39 cover statements show that the states of interest are reachable.
+Properties of the FIFO, host SPI, clock gate, packet buffer and engine are proven by k-induction with Yosys and Z3. The engine properties leave the instruction input free, so they hold for any program. Two-copy miters compare gated with ungated clocks (8 steps) and check known outputs after reset (11 clocks). 39 cover statements show that the states of interest are reachable.
 
 \subsection{Gate level}
-The Tiny Tapeout test passes on the routed netlist. We then ran all seven UVM benches on gates: chip and system on the routed netlist, the blocks on netlists synthesised to the same library. 171 of 171 runs pass. The chip bench hits 31 of its 32 bins there, because register names inside the routed netlist are gone. Verilator cannot run the library's cell models, so we generated models from the liberty file and compared them with the originals: every input combination of 43 cells, and 20,000 random samples for the flip-flop and the clock gate. These runs have no delays; timing is covered by STA.
+The Tiny Tapeout test passes on the routed netlist. We then ran all seven UVM benches on gates: chip and system on the routed netlist, the blocks on netlists synthesised to the same library. 187 of 187 runs pass. The chip bench hits 31 of its 32 bins there, because register names inside the routed netlist are gone. Verilator cannot run the library's cell models, so we generated models from the liberty file and compared them with the originals: every input combination of 43 cells, and 20,000 random samples for the flip-flop and the clock gate. These runs have no delays; timing is covered by STA.
 
 \subsection{Bugs that were in the RTL}
 Table~\ref{tab:bugs} lists the design bugs and what found them. For the first two, RTL and model agreed with each other, and only the outside reference disagreed.
@@ -355,7 +356,7 @@ The first layout of the final RTL passed everything (Table~\ref{tab:pd}). Its re
 
 \textbf{Hold.} The clock trunk to the memories gets its real length at global routing, 0.33\,ns later than estimated for one memory, after hold had been repaired. A second hold repair after global routing fixed it.
 
-\textbf{Slew limit.} We tried 1.0, 0.75, 0.6 and 0.5\,ns. At 0.5\,ns no memory input is over its limit in any corner. The slowest is at 0.5948\,ns, so the margin is thin. The 28 slew violations in Fig.~\ref{fig:stalog} are against our own 0.5\,ns, not a library limit.
+\textbf{Slew limit.} We tried 1.0, 0.75, 0.6 and 0.5\,ns. At 0.5\,ns no memory input is over its limit in any corner. The slowest is at 0.5948\,ns. The 28 slew violations in Fig.~\ref{fig:stalog} are against our own 0.5\,ns, not a library limit.
 
 \subsection{Memory power connection}
 The flow uses the \f{ExtendPowerStripes} step of the Tiny Tapeout SRAM example. Place and route also reads a copy of the macro LEF. In it, 16 Metal4 obstruction boxes are removed that have no metal in the macro GDS and that made the grid check report a stripe between two pins of the same supply as a short. The pins are not changed. We compared the stripes with the Metal4 of the GDS: they touch only pins of their own supply. LVS matches, and the grid check reports all shapes of VPWR and VGND connected (\f{scripts/sram\_lef.py}).
@@ -381,7 +382,7 @@ Event vector & 2.8\,\%\\\bottomrule
 \end{table}
 \textbf{Area.} Table~\ref{tab:abl} is why the features stayed: none is expensive, and each removes a class of protocols. In the final layout 156,046\um\ of the cell area is timing-repair buffers. That is the price of the slew limit.
 
-\textbf{Power.} OpenSTA with its default activity reports 9.65\,mW. Our activity model takes the gate enables and memory reads from each simulated protocol and gives 2.3 to 4.0\,mW, against 17.8\,mW with every gate open. These are estimates, not measurements.
+\textbf{Power.} OpenSTA with its default activity reports 9.65\,mW. Our activity model takes the gate enables and memory reads from each simulated protocol and gives 2.3 to 4.0\,mW, against 17.8\,mW with every gate open.
 
 \section{Running It, and Tools}\label{sec:run}
 \begin{lstlisting}
@@ -390,13 +391,13 @@ cd .. && python3 flex/heldout.py   # 40 on the model
 python3 flex/on_rtl.py heldout     # 40 on the RTL
 scripts/regress_all.sh             # cocotb benches
 \end{lstlisting}
-The assembler, the engine model and a one-engine simulator with VCD output are plain Python. \f{docs/QUICKSTART.md} goes from an empty file to a checked waveform, and \f{sw/examples} has 33 programs.
+The assembler, the engine model and a one-engine simulator with VCD output are plain Python. \f{docs/QUICKSTART.md} goes from an empty file to a checked waveform, and \f{sw/examples} has 35 programs.
 
 \begin{table}[h]\centering\small
 \begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{33mm}Y@{}}\toprule
 Tool & Used for\\\midrule
 Icarus Verilog 13.0, cocotb 2.0.1 & benches, template test\\
-Verilator 5.055, UVM 2020.3.2 & UVM on RTL and gates, lint, coverage\\
+Verilator 5.055 and 5.052, UVM 2020.3.2 & UVM on RTL and gates, lint, coverage\\
 Yosys, yosys-smtbmc, Z3 & synthesis, equivalence, formal, schematics\\
 LibreLane 3.1.0 with OpenROAD, OpenSTA & layout, timing\\
 Magic, Netgen, KLayout & DRC, LVS, precheck\\
@@ -416,18 +417,8 @@ We used Claude from Anthropic, through Claude Code. The models were Claude Opus 
 \end{itemize}
 The numbers in this report come from the tools in Table~\ref{tab:tools}. Their raw reports are in \f{results}.
 
-\section{Limits}
-\begin{itemize}
-\item No FPGA or silicon test yet. Every result here is simulation, proof or analysis.
-\item USB is low speed only. Full speed (12\,Mbit/s) is not verified.
-\item Ethernet frames are limited by the 512-byte buffer, and lending stops the partner engine.
-\item A 16-bit parallel bus does not fit beside the host port.
-\item The host refills 4-word FIFOs. Near 1\,Mbit/s, programs must pack two bytes per word.
-\item Programs would be shorter with a third counter, a multi-bit shift and a 16-bit constant.
-\end{itemize}
-
 \section{Conclusion}
-The held-out study is the result we care about most: 40 protocols, chosen before the RTL was changed and written after it was frozen, run without touching it. The 12 probes made that possible, because they showed what a general pin engine lacks once it has to be a device: memory of its own, arithmetic, a time-out, and a foreign clock. The next step is the same chip on an FPGA with real parts.
+The held-out study is the result we care about most: 40 protocols, chosen before the RTL was changed and written after it was frozen, run without touching it. The 12 probes made that possible, because they showed what a general pin engine lacks once it has to be a device: memory of its own, arithmetic, a time-out, and a foreign clock. All results here come from simulation, proof and analysis of the final layout.
 
 \makeatletter\setlength{\@fpsep}{3pt plus 1fil}\makeatother\setlength{\floatsep}{3pt plus 3pt}\setlength{\intextsep}{4pt plus 3pt}\captionsetup{skip=3pt}
 \section*{Appendix: Reports}

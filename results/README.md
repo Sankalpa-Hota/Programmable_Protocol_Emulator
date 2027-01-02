@@ -8,7 +8,7 @@ Flow reports below are from the final build of this branch: GitHub run 526069778
 | `pnr/` | Flow metrics, synthesis statistics, global-routing congestion, detailed-routing DRC, LVS, layout render | 0 routing DRC violations, 0 global-routing overflow, LVS: circuits match uniquely |
 | `precheck/` | Tiny Tapeout precheck: KLayout DRC, pin, boundary, layer, cell name and Verilog checks | All checks pass |
 | `gl/` | Template gate-level test on the routed netlist, same run | 2 of 2 tests pass |
-| `gls/` | Every UVM bench on gates: routed chip netlist and synthesised blocks, cell-model checks, findings | 171 of 171 runs pass |
+| `gls/` | Every UVM bench on gates: routed chip netlist and synthesised blocks, cell-model checks, findings | 187 of 187 runs pass |
 | `lint/` | Verilator lint from the flow | No errors |
 | `synth/` | Local Yosys area studies and equivalence proofs | see the files |
 | `power/` | Gate activity per protocol (`activity_final/`) and the activity-based power model with the clock tree of the final netlist (`power_model_final.txt`) | 2.3 to 4.0 mW on protocol traffic |

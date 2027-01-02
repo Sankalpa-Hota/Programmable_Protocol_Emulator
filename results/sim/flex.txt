@@ -26,14 +26,14 @@ pass  IrDA SIR, 115.2 kbit/s, both ways: pass
 pass  DCC track signal: pass
 pass  TDM audio transmit, 4 x 16 bit, 48.8 kHz: pass
 pass  Stepper step and direction ramp: pass
-pass  HX711 weighing scale: pass
 pass  DHT22 humidity sensor: pass
+pass  HX711 weighing scale: pass
 pass  I2S receive, 1.56 MHz, one lost clock: pass
 pass  MIDI receive with running status: pass
 pass  Servo pulses, four channels: pass
 pass  SBUS receive, 16 channels: pass
-pass  ARINC 429 receive, bad words left out: pass
 pass  Infrared RC6 receive, remotes 3 % off: pass
+pass  ARINC 429 receive, bad words left out: pass
 pass  SSI encoder, 13 bits, Gray to binary: pass
 pass  BiSS-C encoder, 2.5 MHz: pass
 pass  PDM microphone with sinc2 decimation: pass
@@ -50,8 +50,8 @@ pass  FlexRay frame, 10 Mbit/s: pass
 pass  EM4100 125 kHz tag: pass
 pass  8080 bus peripheral, 400 ns strobes: pass
 pass  Z80 bus memory with WAIT, 2.5 MHz: pass
-pass  IEEE 488 listener: pass
 pass  S/PDIF transmit, 48 kHz at 49.152 MHz: pass
+pass  IEEE 488 listener: pass
 pass  SMBus with packet error check: pass
 pass  LIN responder, 19.2 kbit/s, 1.5 % off: pass
 pass  MIL-STD-1553B remote terminal: pass
