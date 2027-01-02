@@ -29,8 +29,8 @@ bit times after a packet (the bus allows 7.5), with the USB host's clock up to 1
 # What the held-out programs say about the chip
 
 The 40 held-out protocols were drawn before the RTL was changed and written after it was frozen (DRAW.md). All 40 run,
-on the cycle-exact model and on the RTL of the whole chip, and the RTL did not have to change: the sources still have the
-hash of the freeze. Each needs one engine (IrDA uses one per direction), so other protocols can run beside it.
+on the cycle-exact model and on the RTL of the whole chip, and the RTL did not have to change: the logic is that
+of the freeze (only two comments were corrected since, see DRAW.md). Each needs one engine (IrDA uses one per direction), so other protocols can run beside it.
 The programs are in `programs/`, the outside devices and the checks in `heldout.py`:
 
     python3 flex/heldout.py                # model, a few seconds

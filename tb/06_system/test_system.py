@@ -27,7 +27,9 @@ BINS = ["usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop", "usb_ls_
         "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud", "ps2_rx", "ps2_bad_parity_seen", "ws2812",
         "jtag_idcode", "jtag_bypass",
         "par8_write", "par8_read", "par8_bus_turnaround", "can_tx_ack", "can_tx_stuffing", "can_tx_noack",
-        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast", "par8_ready_wait", "par8_ready_back_to_back", "swd_read", "swd_write_read", "onewire_presence", "onewire_no_device", "onewire_write_read", "jtag_user_dr", "ps2_host_rx", "ps2_host_reset", "ps2_host_leds", "concurrent_four_protocols", "can_rx_ack_full_slot"]
+        "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "nrz_5clk", "nrz_10clk", "can_arb_lost", "can_arb_won", "par8_capture", "par8_capture_fast", "par8_ready_wait", "par8_ready_back_to_back", "swd_read", "swd_write_read", "onewire_presence", "onewire_no_device", "onewire_write_read", "jtag_user_dr", "ps2_host_rx", "ps2_host_reset", "ps2_host_leds", "concurrent_four_protocols", "can_rx_ack_full_slot",
+        "usb_fs_tx_short", "usb_fs_tx_stuffing", "usb_fs_tx_64_bytes", "usb_fs_rx_even", "usb_fs_rx_odd_stuffing", "usb_fs_rx_handshake",
+        "usb_fs_rx_bad_crc", "usb_fs_rx_64_bytes", "usb_fs_rx_rate_fast", "usb_fs_rx_rate_slow"]
 
 # engine pin assignment used by the system tests
 TX, RX = 9, 11              # uo[1], ui[3]
@@ -690,6 +692,94 @@ async def test_usb_ls_rx(dut):
             chk.check("%s: CRC16 register" % bin_, got[3] if got else None, want_crc)
         cov.hit(bin_, ok)
         await Timer(10_000, unit="ns")                                          # idle J between packets
+    await chip.stop(0b0001)
+    await end(chip, wave, chk, cov)
+
+
+USB_FS_PERIOD_NS = 16.666   # 60 MHz: 5 clocks per 12 Mbit/s bit
+FS_64 = [(37 * k + 11) & 0xFF for k in range(48)] + [0xFF] * 16       # the longest full-speed bulk packet
+
+
+@cocotb.test()
+async def test_usb_fs_tx(dut):
+    """Full-speed USB (12 Mbit/s) packets from engine 0, up to 64 data bytes, collected in the engine's own
+    memory and sent without a gap. The receiver model is the low-speed one with D+ and D- exchanged, which is
+    how the two speeds differ on the wire."""
+    chip, bus, chk, cov = await start(dut, period_ns=USB_FS_PERIOD_NS)
+    wave = EventWave([("d-", lambda: bus.line(USB_DP)), ("d+", lambda: bus.line(USB_DM))])
+    wave.start()
+    await chip.load(0, load_example("usb_fs_tx"), Config(out_right=1, out_base=USB_DP, set_base=USB_DP, set_count=2,
+                    tx_mode=2, tx_diff=1, stuff_n=6, stuff_any=0, crc_on_out=1, poly=0xA001),
+                    own=(1 << USB_DP) | (1 << USB_DM), clkdiv=4)
+    await chip.start(0b0001)
+    await Timer(2000, unit="ns")
+    mon = UsbLsMonitor(bus, USB_DP, USB_DM, bitrate=12e6)
+    cases = [("usb_fs_tx_short", 0xC3, [0x5A]), ("usb_fs_tx_stuffing", 0x4B, [0xFF, 0xFF, 0x7E, 0x3F, 0x00, 0xFF]),
+             ("usb_fs_tx_64_bytes", 0xC3, FS_64)]
+    for bin_, pid, data in cases:
+        p = data + [0] * (len(data) % 2)
+        words = [(pid << 8) | 0x80] + [p[i] | (p[i + 1] << 8) for i in range(0, len(p), 2)]
+        await chip.push_flow(0, [len(words) - 1] + words + [len(data) - 1])
+        await Timer(int(1e9 / 12e6 * (8 * (len(data) + 4) * 7 // 6 + 6)) + 3000, unit="ns")
+        got = mon.packets[-1] if mon.packets else None
+        chk.check("%s: packet decoded" % bin_, got, (pid, data))
+        cov.hit(bin_, got == (pid, data) and not mon.errors)
+    chk.check("packets on the line", len(mon.packets), len(cases))
+    chk.check("USB receiver errors", mon.errors, [])
+    mon.task.cancel()
+    await chip.stop(0b0001)
+    await end(chip, wave, chk, cov)
+
+
+async def usb_fs_collect(chip, eng):
+    """Host side of usb_fs_rx: (bytes after SYNC and PID, PID, SYNC, CRC16 register) of one packet."""
+    head = await chip.pop_wait(eng, 3, timeout_cycles=100_000)
+    if len(head) < 3:
+        return None
+    odd, crc, n = head
+    words = await chip.pop_wait(eng, n, timeout_cycles=100_000)
+    by = [b for w in words for b in (w & 0xFF, w >> 8)]
+    return by[1], by[0], by[2:len(by) - odd], crc
+
+
+@cocotb.test()
+async def test_usb_fs_rx(dut):
+    """Full-speed USB (12 Mbit/s) packets into engine 0: even and odd lengths, stuffing, a handshake, a bad
+    CRC16, 64 data bytes, and the sender 0.25 % fast and slow (the limit of the standard)."""
+    chip, bus, chk, cov = await start(dut, period_ns=USB_FS_PERIOD_NS)
+    bus.drive(USB_DP, 0)                                # D-: idle J is D+ high
+    bus.drive(USB_DM, 1)
+    wave = EventWave([("d-", lambda: bus.line(USB_DP)), ("d+", lambda: bus.line(USB_DM))])
+    wave.start()
+    prog = load_example("usb_fs_rx")
+    await chip.load(0, prog, Config(in_base=USB_DP, in_right=1, out_base=12, tx_mode=2, stuff_n=6, stuff_any=0,
+                                    rx_sync=1, rx_code=1, crc_on_in=1, poly=0xA001, ev_en=1, ev_pol=1,
+                                    ev_pin=USB_DP, ev_pc=prog.labels["sop"]), own=0, clkdiv=4)
+    await chip.start(0b0001)
+    await Timer(2000, unit="ns")
+    cases = [("usb_fs_rx_even", 0xC3, [1, 2, 3, 4, 5, 6, 7, 8], 12e6, False),
+             ("usb_fs_rx_odd_stuffing", 0x4B, [0xFF, 0xFF, 0x7E, 0x3F, 0x00], 12e6, False),
+             ("usb_fs_rx_handshake", 0xD2, [], 12e6, False),
+             ("usb_fs_rx_bad_crc", 0xC3, [0xA5, 0x5A], 12e6, True),
+             ("usb_fs_rx_64_bytes", 0x4B, FS_64, 12e6, False),
+             ("usb_fs_rx_rate_fast", 0xC3, FS_64[::-1], 12e6 * 1.0025, False),
+             ("usb_fs_rx_rate_slow", 0x4B, FS_64[::-1], 12e6 * 0.9975, False)]
+    for bin_, pid, data, rate, bad in cases:
+        sender = cocotb.start_soon(usb_ls_send(bus, USB_DP, USB_DM, pid, data, bitrate=rate, crc_error=bad))
+        got = await usb_fs_collect(chip, 0)
+        await sender
+        want = list(data)
+        if (pid & 3) == 3:
+            crc = usb_crc16(data) ^ (1 if bad else 0)
+            want += [crc & 0xFF, crc >> 8]
+        want_crc = 0xB001 if want else 0xFFFF
+        ok = got is not None and got[:3] == (pid, 0x80, want) and (got[3] == want_crc) != bad
+        chk.check("%s: PID, SYNC and bytes" % bin_, got[:3] if got else None, (pid, 0x80, want))
+        chk.check("%s: CRC16 register shows a good packet" % bin_, got[3] == want_crc if got else None, not bad)
+        await chip.wait(200)
+        chk.check("%s: packet flag" % bin_, await chip.rd(REG_IRQ) & 1, 1)
+        await chip.wr(REG_IRQ, 0x0001)
+        cov.hit(bin_, ok)
     await chip.stop(0b0001)
     await end(chip, wave, chk, cov)
 

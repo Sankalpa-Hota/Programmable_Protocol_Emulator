@@ -2,4 +2,4 @@
 
 | Test | Issue | Status |
 |---|---|---|
-| all 20 tests | none found | |
+| all 36 tests | none found | |

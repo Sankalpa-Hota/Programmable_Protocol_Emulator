@@ -57,7 +57,7 @@ VFLAGS = --binary -j $(BUILD_JOBS) --timing --assert --timescale 1ns/1ps -Wno-fa
 
 .PHONY: build run regress bug clean
 
-$(OBJ)/vtb: $(RTL) $(TB_FILES) $(wildcard *.sv) $(wildcard $(ROOT)/uvm/common/*.sv)
+$(OBJ)/vtb: $(RTL) $(TB_FILES) $(wildcard *.sv *.svh) $(wildcard $(ROOT)/uvm/common/*.sv $(ROOT)/uvm/common/*.svh)
 	@echo "building $(MOD) $(DEFS)"; verilator $(VFLAGS) $(UVM_HOME)/uvm_pkg.sv $(RTL) $(TB_FILES) $(DPI_SRC) > build.log 2>&1 || (tail -40 build.log; exit 1)
 
 build: $(OBJ)/vtb

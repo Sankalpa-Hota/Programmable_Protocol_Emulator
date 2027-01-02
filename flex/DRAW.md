@@ -65,3 +65,6 @@ Pool of 52, seed commit 7e024d7. Made by `flex/draw.py`.
 The behaviour of the RTL was frozen at tag `rtl-v3-freeze` before any held-out program was written
 (`cat src/*.v | shasum -a 256` starts with 2c37d6f07b8617ac). Work on the layout may still change flow settings. If a held-out
 protocol shows a fault in the RTL, the fault, the fix and the new freeze are recorded in FINDINGS.md.
+
+After the study two comments in `src/project.v` and `src/pemu_engine.v` were corrected (the file names of two documents).
+No logic changed. With these comments the hash starts with 7c989c3212b56044.

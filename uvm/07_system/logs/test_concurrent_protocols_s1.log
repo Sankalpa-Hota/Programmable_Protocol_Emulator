@@ -1,0 +1,135 @@
+%Warning: System has stack size 65520 kb which may be too small; failed to request more using 'ulimit -s 161703400'
+UVM_INFO ./uvm/lib/base/uvm_root.svh(457) @ 0: reporter [UVM/RELNOTES] 
+  ***********       IMPORTANT RELEASE NOTES         ************
+
+  This implementation of the UVM Library deviates from the 1800.2-2020
+  standard.  See the DEVIATIONS.md file contained in the release
+  for more details.
+
+----------------------------------------------------------------
+Accellera:1800.2:UVM:2020.3.2
+
+All copyright owners for this kit are listed in NOTICE.txt
+All Rights Reserved Worldwide
+----------------------------------------------------------------
+
+      (Specify +UVM_NO_RELNOTES to turn off this notice)
+
+UVM_WARNING ./uvm/lib/base/uvm_test_runner.svh(207) @ 0: reporter [NO_DPI_USED] We are thinking of removing support for UVM_NO_DPI.  Please try this test without it and evaluate the impact
+UVM_INFO ./uvm/lib/base/uvm_test_runner.svh(210) @ 0: reporter [NO_DPI_TSTNAME] UVM_NO_DPI defined--getting UVM_TESTNAME directly, without DPI
+UVM_INFO @ 0: reporter [RNTST] Running test test_concurrent_protocols...
+UVM_INFO ./uvm/lib/base/uvm_traversal.svh(345) @ 0: reporter [UVM/COMP/NAMECHECK] This implementation of the component name checks requires DPI to be enabled
+UVM_WARNING ./uvm/lib/base/uvm_traversal.svh(314) @ 0: reporter [NO_VISIT_CHECK] Because UVM_REGEX_NO_DPI is defined, no uvm component name constraints will be checked
+UVM_INFO sys_tests.svh(66) @ 2743000000: uvm_test_top [SB] checks=20 mismatches=0
+UVM_INFO sys_tests.svh(67) @ 2743000000: uvm_test_top [COV] functional coverage = 1.1%
+    usb_ls_tx_data0              0
+    usb_ls_tx_data1_stuffing     0
+    usb_ls_tx_eop                0
+    usb_ls_rx_even               0
+    usb_ls_rx_odd_stuffing       0
+    usb_ls_rx_handshake          0
+    usb_ls_rx_bad_crc            0
+    usb_ls_rx_rate_fast          0
+    usb_ls_rx_rate_slow          0
+    eth10_frame                  0
+    eth10_tp_idl                 0
+    eth10_link_pulse             0
+    eth10_link_interval          0
+    eth10_buf_min_frame          0
+    eth10_buf_max_frame          0
+    eth10_rx_min_frame           0
+    eth10_rx_odd_frame           0
+    eth10_rx_max_frame           0
+    eth10_rx_rate_fast           0
+    eth10_rx_rate_slow           0
+    eth10_loopback               0
+    uart_tx_115200               0
+    uart_tx_1M                   0
+    uart_rx_115200               0
+    uart_rx_1M                   0
+    uart_rx_framing_error        0
+    uart_concurrent              0
+    spi_mode0                    0
+    spi_mode1                    0
+    spi_mode2                    0
+    spi_mode3                    0
+    i2c_100k                     0
+    i2c_400k                     0
+    i2c_stretch                  0
+    i2c_nack_addr                0
+    i2c_repeated_start           0
+    spi_target                   0
+    spi_target_filler            0
+    spi_target_rearm             0
+    spi_target_abort             0
+    i2c_stop_after_nack          0
+    uart_autobaud                0
+    ps2_rx                       0
+    ps2_bad_parity_seen          0
+    ws2812                       0
+    jtag_idcode                  0
+    jtag_bypass                  0
+    uart_rx_break                0
+    eth10_rx_bad_fcs             0
+    eth10_rx_runt                0
+    usb_ls_tx_bad_pid_rejected   0
+    par8_write                   0
+    par8_read                    0
+    par8_bus_turnaround          0
+    par8_capture                 0
+    par8_capture_fast            0
+    par8_ready_wait              0
+    par8_ready_back_to_back      0
+    can_tx_ack                   0
+    can_tx_stuffing              0
+    can_tx_noack                 0
+    can_rx                       0
+    can_rx_stuffing              0
+    can_rx_bad_crc               0
+    can_rx_ack_full_slot         0
+    can_arb_lost                 0
+    can_arb_won                  0
+    nrz_5clk                     0
+    nrz_10clk                    0
+    swd_read                     0
+    swd_write_read               0
+    onewire_presence             0
+    onewire_write_read           0
+    onewire_no_device            0
+    jtag_user_dr                 0
+    ps2_host_rx                  0
+    ps2_host_reset               0
+    ps2_host_leds                0
+    concurrent_four_protocols    1
+    usb_fs_tx_short              0
+    usb_fs_tx_stuffing           0
+    usb_fs_tx_64_bytes           0
+    usb_fs_rx_even               0
+    usb_fs_rx_odd_stuffing       0
+    usb_fs_rx_handshake          0
+    usb_fs_rx_bad_crc            0
+    usb_fs_rx_64_bytes           0
+    usb_fs_rx_rate_fast          0
+    usb_fs_rx_rate_slow          0
+UVM_INFO ./uvm/lib/base/uvm_report_server.svh(1009) @ 2743000000: reporter [UVM/REPORT/SERVER] 
+--- UVM Report Summary ---
+
+** Report counts by severity
+UVM_INFO :    6
+UVM_WARNING :    2
+UVM_ERROR :    0
+UVM_FATAL :    0
+** Report counts by id
+[COV]     1
+[NO_DPI_TSTNAME]     1
+[NO_DPI_USED]     1
+[NO_VISIT_CHECK]     1
+[RNTST]     1
+[SB]     1
+[UVM/COMP/NAMECHECK]     1
+[UVM/RELNOTES]     1
+
+- ./uvm/lib/base/uvm_test_runner.svh:297: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.052 2026-09-05
+- Verilator: $finish at 3ms; walltime 2.376 s; speed 1.154 ms/s
+- Verilator: cpu 2.174 s on 1 threads; allocated 69 MB

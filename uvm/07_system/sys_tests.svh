@@ -21,7 +21,14 @@ string BINS[$] = '{"usb_ls_tx_data0", "usb_ls_tx_data1_stuffing", "usb_ls_tx_eop
   "spi_target", "spi_target_filler", "spi_target_rearm", "spi_target_abort", "i2c_stop_after_nack", "uart_autobaud",
   "ps2_rx", "ps2_bad_parity_seen", "ws2812", "jtag_idcode", "jtag_bypass",
   // new in the UVM bench
-  "uart_rx_break", "eth10_rx_bad_fcs", "eth10_rx_runt", "usb_ls_tx_bad_pid_rejected"};
+  "uart_rx_break", "eth10_rx_bad_fcs", "eth10_rx_runt", "usb_ls_tx_bad_pid_rejected",
+  // protocols beyond the core set (sys_tests2.svh)
+  "par8_write", "par8_read", "par8_bus_turnaround", "par8_capture", "par8_capture_fast", "par8_ready_wait", "par8_ready_back_to_back",
+  "can_tx_ack", "can_tx_stuffing", "can_tx_noack", "can_rx", "can_rx_stuffing", "can_rx_bad_crc", "can_rx_ack_full_slot",
+  "can_arb_lost", "can_arb_won", "nrz_5clk", "nrz_10clk", "swd_read", "swd_write_read", "onewire_presence", "onewire_write_read",
+  "onewire_no_device", "jtag_user_dr", "ps2_host_rx", "ps2_host_reset", "ps2_host_leds", "concurrent_four_protocols",
+  "usb_fs_tx_short", "usb_fs_tx_stuffing", "usb_fs_tx_64_bytes", "usb_fs_rx_even", "usb_fs_rx_odd_stuffing", "usb_fs_rx_handshake",
+  "usb_fs_rx_bad_crc", "usb_fs_rx_64_bytes", "usb_fs_rx_rate_fast", "usb_fs_rx_rate_slow"};
 
 function automatic iq q3(int a, int b, int c); iq r; r.push_back(a); r.push_back(b); r.push_back(c); return r; endfunction
 

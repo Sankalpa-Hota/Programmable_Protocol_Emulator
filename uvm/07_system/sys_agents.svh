@@ -255,11 +255,11 @@ class ws2812_mon;
   endtask
 endclass
 
-// ---------------- JTAG TAP (IEEE 1149.1), 4-bit IR: IDCODE 0001, BYPASS 1111 ----------------
+// ---------------- JTAG TAP (IEEE 1149.1), 4-bit IR: IDCODE 0001, USER 1000 (16-bit read/write), BYPASS 1111 ----------------
 class jtag_tap;
   typedef enum {TLR, RTI, SDS, CDR, SDR, E1D, PDR, E2D, UDR, SIS, CIR, SIR, E1I, PIR, E2I, UIR} st_e;
   int tck, tms, tdi, tdo; int unsigned idcode; st_e state = TLR; int ir = 1, ir_sh, dr_len = 32;
-  longint unsigned dr; bit stopped;
+  longint unsigned dr; int user = 0; bit stopped;
   function new(int tck_, int tms_, int tdi_, int tdo_, int unsigned id);
     tck = tck_; tms = tms_; tdi = tdi_; tdo = tdo_; idcode = id; bv.drive(tdo, 1);
   endfunction
@@ -282,9 +282,10 @@ class jtag_tap;
       else if (state == SIR) ir_sh = (ir_sh >> 1) | (d << 3);
       state = nxt(state, m);
       if (state == TLR) ir = 1;
-      else if (state == CDR) begin if (ir == 1) begin dr = idcode; dr_len = 32; end else begin dr = 0; dr_len = 1; end end
+      else if (state == CDR) begin if (ir == 1) begin dr = idcode; dr_len = 32; end else if (ir == 8) begin dr = user; dr_len = 16; end else begin dr = 0; dr_len = 1; end end
       else if (state == CIR) ir_sh = 1;
       else if (state == UIR) ir = ir_sh;
+      else if (state == UDR && ir == 8) user = dr;
       wait_level(tck, 0, stopped); if (stopped) return;
       if (state == SDR) bv.drive(tdo, dr & 1);
       else if (state == SIR) bv.drive(tdo, ir_sh & 1);

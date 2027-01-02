@@ -7,7 +7,7 @@
 
 // PEMU: programmable protocol emulator. Four protocol engines with 256 words of
 // memory each; a host loads programs and moves data over an SPI target.
-// See docs/01_architecture.pdf.
+// See docs/src/01_architecture.md.
 //
 // Parameters (the defaults are the taped-out chip; the port list never changes):
 //   NUM_ENGINES     1 to 4  engines built. Engine g >= NUM_ENGINES is absent: its CTRL enable bit

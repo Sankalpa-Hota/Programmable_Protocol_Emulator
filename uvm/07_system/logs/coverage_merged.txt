@@ -1,4 +1,4 @@
-merged functional coverage = 100.0% (51/51 bins)
+merged functional coverage = 100.0% (89/89 bins)
   usb_ls_tx_data0                1
   usb_ls_tx_data1_stuffing       1
   usb_ls_tx_eop                  1
@@ -50,3 +50,41 @@ merged functional coverage = 100.0% (51/51 bins)
   eth10_rx_bad_fcs               1
   eth10_rx_runt                  1
   usb_ls_tx_bad_pid_rejected     1
+  par8_write                     1
+  par8_read                      1
+  par8_bus_turnaround            1
+  par8_capture                   1
+  par8_capture_fast              1
+  par8_ready_wait                1
+  par8_ready_back_to_back        1
+  can_tx_ack                     2
+  can_tx_stuffing                2
+  can_tx_noack                   1
+  can_rx                         2
+  can_rx_stuffing                2
+  can_rx_bad_crc                 1
+  can_rx_ack_full_slot           4
+  can_arb_lost                   2
+  can_arb_won                    1
+  nrz_5clk                       1
+  nrz_10clk                      1
+  swd_read                       1
+  swd_write_read                 1
+  onewire_presence               1
+  onewire_write_read             1
+  onewire_no_device              1
+  jtag_user_dr                   1
+  ps2_host_rx                    1
+  ps2_host_reset                 1
+  ps2_host_leds                  1
+  concurrent_four_protocols      1
+  usb_fs_tx_short                1
+  usb_fs_tx_stuffing             1
+  usb_fs_tx_64_bytes             1
+  usb_fs_rx_even                 1
+  usb_fs_rx_odd_stuffing         1
+  usb_fs_rx_handshake            1
+  usb_fs_rx_bad_crc              1
+  usb_fs_rx_64_bytes             1
+  usb_fs_rx_rate_fast            1
+  usb_fs_rx_rate_slow            1

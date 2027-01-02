@@ -11,32 +11,35 @@
         module pemu_fifo #(
             parameter DEPTH = 4
         ) (
- 5682256     input  wire        clk,
-~000160     input  wire        rst_n,
- 000058     input  wire        clear,
- 000244     input  wire        push,
- 015192     input  wire [15:0] din,
- 000244     input  wire        pop,
- 000082     output wire [15:0] dout,
- 000020     output wire        full,
- 000314     output wire        empty
+ 18354520     input  wire        clk,
+~000288     input  wire        rst_n,
+ 000110     input  wire        clear,
+ 000831     input  wire        push,
+ 050631     input  wire [15:0] din,
+ 000831     input  wire        pop,
+ 000274     output wire [15:0] dout,
+ 000154     output wire        full,
+ 000798     output wire        empty,
+~000831     output wire [3:0]  level     // words in the FIFO (15 also stands for 16)
         );
         
           localparam AW = (DEPTH <= 2) ? 1 : (DEPTH <= 4) ? 2 : (DEPTH <= 8) ? 3 : 4;
- 000130   reg [AW-1:0] rd_ptr;
- 000130   reg [AW-1:0] wr_ptr;
- 000244   reg [AW:0]   count;
+ 000430   reg [AW-1:0] rd_ptr;
+ 000430   reg [AW-1:0] wr_ptr;
+ 000831   reg [AW:0]   count;
         
         `ifdef BUG_FIFO_PUSH_FULL
           wire do_push = push;                  // planted bug: writes over the oldest entry when full
         `else
- 000244   wire do_push = push && !full;
+ 000831   wire do_push = push && !full;
         `endif
- 000244   wire do_pop  = pop && !empty;
+ 000831   wire do_pop  = pop && !empty;
         
           assign full  = (count == DEPTH[AW:0]);
+~000831   wire [4:0] count5 = {{(4-AW){1'b0}}, count};
+~18354808   assign level = count5[4] ? 4'd15 : count5[3:0];
           assign empty = (count == {(AW+1){1'b0}});
- 000023   wire [15:0] words [0:DEPTH-1];
+ 000061   wire [15:0] words [0:DEPTH-1];
           assign dout  = words[rd_ptr];
         
           // Each 16-bit word has its own clock gate: clocked only when it is written.
@@ -50,40 +53,40 @@
             for (gw = 0; gw < DEPTH; gw = gw + 1) begin : g_word
               // no reset: a word is read only after a push has written it (an empty FIFO's output is never
               // used: the host reads 0, a pull waits), so the gate opens only on a push
- 000072       wire en_w = do_push && !clear && (wr_ptr == gw);
- 000072       wire gclk_w;
+ 000226       wire en_w = do_push && !clear && (wr_ptr == gw);
+ 000226       wire gclk_w;
               pemu_cg u_cg (.clk(clk), .en(en_w), .gclk(gclk_w));
- 000023       reg [15:0] word;                  // one register per word, each on its own gated clock
-~000244       always @(posedge gclk_w) if (`PEMU_CG_ON(en_w)) word <= din;
+ 000061       reg [15:0] word;                  // one register per word, each on its own gated clock
+~000831       always @(posedge gclk_w) if (`PEMU_CG_ON(en_w)) word <= din;
               assign words[gw] = word;
             end
           endgenerate
         `undef PEMU_CG_ON
         
- 5682256   always @(posedge clk) begin
- 000800     if (!rst_n) begin
- 000800       rd_ptr <= {AW{1'b0}};
- 000800       wr_ptr <= {AW{1'b0}};
- 000800       count  <= {(AW+1){1'b0}};
- 5681398     end else if (clear) begin
- 000058       rd_ptr <= {AW{1'b0}};
- 000058       wr_ptr <= {AW{1'b0}};
- 000058       count  <= {(AW+1){1'b0}};
- 5681398     end else begin
- 5681154       if (do_push) begin
- 000244         wr_ptr      <= wr_ptr + 1'b1;
+ 18354520   always @(posedge clk) begin
+ 001440     if (!rst_n) begin
+ 001440       rd_ptr <= {AW{1'b0}};
+ 001440       wr_ptr <= {AW{1'b0}};
+ 001440       count  <= {(AW+1){1'b0}};
+ 18352970     end else if (clear) begin
+ 000110       rd_ptr <= {AW{1'b0}};
+ 000110       wr_ptr <= {AW{1'b0}};
+ 000110       count  <= {(AW+1){1'b0}};
+ 18352970     end else begin
+ 18352139       if (do_push) begin
+ 000831         wr_ptr      <= wr_ptr + 1'b1;
               end
- 5681154       if (do_pop) begin
- 000244         rd_ptr <= rd_ptr + 1'b1;
+ 18352139       if (do_pop) begin
+ 000831         rd_ptr <= rd_ptr + 1'b1;
               end
         `ifdef BUG_FIFO_COUNT
               if (do_push) begin                // planted bug: a simultaneous push and pop is counted as a push
         `else
- 000244       if (do_push && !do_pop) begin
+ 000831       if (do_push && !do_pop) begin
         `endif
- 000244         count <= count + 1'b1;
- 5680910       end else if (do_pop && !do_push) begin
- 000244         count <= count - 1'b1;
+ 000831         count <= count + 1'b1;
+ 18351308       end else if (do_pop && !do_push) begin
+ 000831         count <= count - 1'b1;
               end
             end
           end

@@ -1,4 +1,4 @@
-%Warning: System has stack size 65520 kb which may be too small; failed to request more using 'ulimit -s 143326164'
+%Warning: System has stack size 65520 kb which may be too small; failed to request more using 'ulimit -s 161703400'
 UVM_INFO ./uvm/lib/base/uvm_root.svh(457) @ 0: reporter [UVM/RELNOTES] 
   ***********       IMPORTANT RELEASE NOTES         ************
 
@@ -20,8 +20,8 @@ UVM_INFO ./uvm/lib/base/uvm_test_runner.svh(210) @ 0: reporter [NO_DPI_TSTNAME] 
 UVM_INFO @ 0: reporter [RNTST] Running test test_spi_target...
 UVM_INFO ./uvm/lib/base/uvm_traversal.svh(345) @ 0: reporter [UVM/COMP/NAMECHECK] This implementation of the component name checks requires DPI to be enabled
 UVM_WARNING ./uvm/lib/base/uvm_traversal.svh(314) @ 0: reporter [NO_VISIT_CHECK] Because UVM_REGEX_NO_DPI is defined, no uvm component name constraints will be checked
-UVM_INFO sys_tests.svh(59) @ 353200000: uvm_test_top [SB] checks=11 mismatches=0
-UVM_INFO sys_tests.svh(60) @ 353200000: uvm_test_top [COV] functional coverage = 7.8%
+UVM_INFO sys_tests.svh(66) @ 353200000: uvm_test_top [SB] checks=11 mismatches=0
+UVM_INFO sys_tests.svh(67) @ 353200000: uvm_test_top [COV] functional coverage = 4.5%
     usb_ls_tx_data0              0
     usb_ls_tx_data1_stuffing     0
     usb_ls_tx_eop                0
@@ -73,6 +73,44 @@ UVM_INFO sys_tests.svh(60) @ 353200000: uvm_test_top [COV] functional coverage =
     eth10_rx_bad_fcs             0
     eth10_rx_runt                0
     usb_ls_tx_bad_pid_rejected   0
+    par8_write                   0
+    par8_read                    0
+    par8_bus_turnaround          0
+    par8_capture                 0
+    par8_capture_fast            0
+    par8_ready_wait              0
+    par8_ready_back_to_back      0
+    can_tx_ack                   0
+    can_tx_stuffing              0
+    can_tx_noack                 0
+    can_rx                       0
+    can_rx_stuffing              0
+    can_rx_bad_crc               0
+    can_rx_ack_full_slot         0
+    can_arb_lost                 0
+    can_arb_won                  0
+    nrz_5clk                     0
+    nrz_10clk                    0
+    swd_read                     0
+    swd_write_read               0
+    onewire_presence             0
+    onewire_write_read           0
+    onewire_no_device            0
+    jtag_user_dr                 0
+    ps2_host_rx                  0
+    ps2_host_reset               0
+    ps2_host_leds                0
+    concurrent_four_protocols    0
+    usb_fs_tx_short              0
+    usb_fs_tx_stuffing           0
+    usb_fs_tx_64_bytes           0
+    usb_fs_rx_even               0
+    usb_fs_rx_odd_stuffing       0
+    usb_fs_rx_handshake          0
+    usb_fs_rx_bad_crc            0
+    usb_fs_rx_64_bytes           0
+    usb_fs_rx_rate_fast          0
+    usb_fs_rx_rate_slow          0
 UVM_INFO ./uvm/lib/base/uvm_report_server.svh(1009) @ 353200000: reporter [UVM/REPORT/SERVER] 
 --- UVM Report Summary ---
 
@@ -93,5 +131,5 @@ UVM_FATAL :    0
 
 - ./uvm/lib/base/uvm_test_runner.svh:297: Verilog $finish
 - S i m u l a t i o n   R e p o r t: Verilator 5.052 2026-09-05
-- Verilator: $finish at 353us; walltime 0.245 s; speed 1.443 ms/s
-- Verilator: cpu 0.240 s on 1 threads; allocated 66 MB
+- Verilator: $finish at 353us; walltime 0.510 s; speed 692.796 us/s
+- Verilator: cpu 0.461 s on 1 threads; allocated 69 MB

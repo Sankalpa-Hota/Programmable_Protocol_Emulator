@@ -31,12 +31,13 @@ def load(eng, name, origin=-1, clkdiv=0, clkfrac=-1, own=0, ev_label=None, **cfg
     if clkfrac >= 0:
         c.clkfrac = clkfrac
     b = 0x10 * (eng + 1)
-    regs = [c.clkdiv, (c.wrap_top << 8) | c.wrap_bot, (c.clkfrac << 8) | c.start, (c.out_count << 4) | c.out_base,
+    regs = [c.clkdiv, (c.wrap_top << 8) | c.wrap_bot, (c.tmr_tick << 14) | (c.clkfrac << 8) | c.start,
+            (c.rel_start << 10) | (c.out_phase << 9) | (c.out_count << 4) | c.out_base,
             (c.rx_code << 15) | (c.rx_sync << 14) | (c.stuff_any << 13) | (c.stuff_n << 10) | (c.tx_diff << 9)
             | (c.tx_mode << 7) | (c.set_count << 4) | c.set_base,
             (c.rx_nrzi << 7) | (c.side_dir << 6) | (c.side_count << 4) | c.side_base, (c.jmp_pin << 4) | c.in_base,
             c.shiftcfg(), own, c.poly & 0xFFFF, (c.poly >> 16) & 0xFFFF]
-    ev = (c.ev_en << 15) | (c.ev_pol << 14) | (c.ev_pin << 8) | c.ev_pc
+    ev = (c.ev_en << 15) | (c.ev_pol << 14) | (c.ev_src << 12) | (c.ev_pin << 8) | c.ev_pc
     return "%d|%s|%d|%s|%d|%d" % ((eng << 8) | prog.origin, ints(prog.words), b, ints(regs), b + 0xE, ev)
 
 
@@ -87,6 +88,22 @@ def jtag_bypass_words(pattern):
 def jtag_bypass_decode(words):
     tdo = jtag_tdo_bits([int(x) for x in words.split(",")], JT["bn"])
     return ints(tdo[JT["bfirst"]:JT["bfirst"] + JT["blen"]])
+
+
+def jtag_user_select_words():
+    """Test-Logic-Reset, Run-Test/Idle, then the user data register (IR = 0b1000)."""
+    return ints(jtag_words([(1, 0)] * 5 + [(0, 0)] * 3 + jtag_shift_ir_sequence(0b1000)))
+
+
+def jtag_user_words(value):
+    p, first = jtag_shift_dr_sequence(16, [(value >> k) & 1 for k in range(16)], from_reset=False)
+    JT["un"], JT["ufirst"] = len(p), first
+    return ints(jtag_words(p))
+
+
+def jtag_user_decode(words):
+    tdo = jtag_tdo_bits([int(x) for x in words.split(",")], JT["un"])
+    return sum(b << k for k, b in enumerate(tdo[JT["ufirst"]:JT["ufirst"] + 16]))
 
 
 def eth_frame(dst, src, ethertype, payload, bad_fcs=0):
